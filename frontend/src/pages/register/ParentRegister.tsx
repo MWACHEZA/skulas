@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
+import TurnstileWidget from '../../components/shared/TurnstileWidget';
+import { PolicyConsentCheckbox } from '../../components/shared';
 import '../../styles/registration.css';
 
 const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
@@ -10,6 +12,9 @@ export default function ParentRegister() {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -51,12 +56,16 @@ export default function ParentRegister() {
       return;
     }
 
+    if (!termsAccepted) { showToast('You must accept the Terms of Service and Privacy Policy to register.', 'warning'); return; }
+    if (!turnstileToken) { showToast('Please complete the security verification challenge.', 'warning'); return; }
     setLoading(true);
     try {
-      await api.post('/api/auth/register-user', { ...formData, role: 'PARENT' });
+      await api.post('/api/auth/register-user', { ...formData, role: 'PARENT', turnstileToken, termsAccepted: true });
       showToast('Parent account created successfully! Enrollment request submitted to school.', 'success');
       navigate('/parent/login');
     } catch (err: any) {
+      setTurnstileToken('');
+      setTurnstileResetKey(k => k + 1);
       showToast(err.response?.data?.error || 'Registration failed', 'error');
     } finally {
       setLoading(false);
@@ -67,7 +76,9 @@ export default function ParentRegister() {
     <div className="register-page-wrapper">
       <div className="register-container" style={{ maxWidth: 550 }}>
         <div className="register-header" style={{ background: '#0f172a' }}>
-          <img src="/images/logo.png" alt="School Logo" />
+          <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.15)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+            <i className="fas fa-users" style={{ fontSize: '1.75rem', color: '#ffffff' }} />
+          </div>
           <h2>Parent Enrollment</h2>
           <p>Create a global account and link to your children's school</p>
         </div>
@@ -135,6 +146,8 @@ export default function ParentRegister() {
               </div>
             </div>
 
+<TurnstileWidget onVerify={setTurnstileToken} resetKey={turnstileResetKey} />
+            <PolicyConsentCheckbox checked={termsAccepted} onChange={setTermsAccepted} />
             <button type="submit" className="btn-next" style={{ width: '100%', marginTop: 20 }} disabled={loading}>
               {loading ? 'Creating Account...' : 'Register Parent Account'}
             </button>

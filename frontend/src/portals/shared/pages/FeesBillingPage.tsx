@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Pagination } from '../../../components/shared/Pagination';
-import { Link } from 'react-router-dom';
 import api from '../../../lib/api';
 import { useToast } from '../../../context/ToastContext';
 import { formatCurrency } from '../../../utils/formatters';
 import '../../../styles/portal.css';
 import { useTerminology } from '../../../hooks/useTerminology';
+import BulkInvoicesPage from './BulkInvoicesPage';
 
 const exportToCSV = (title: string, headers: string[], dataRows: string[][]) => {
   const content = [
@@ -85,12 +85,13 @@ interface ClassEntity {
   name: string;
 }
 
-export default function FeesBillingPage() {
+export default function FeesBillingPage({ initialSubTab = 'standard' }: { initialSubTab?: 'standard' | 'custom' | 'batch-history' }) {
   const { t } = useTerminology();
   const { showToast } = useToast();
 
   // Mode: standard bulk invoicing vs custom ad-hoc billing
-  const [activeTab, setActiveTab] = useState<'standard' | 'custom'>('standard');
+  const [activeTab, setActiveTab] = useState<'standard' | 'custom' | 'batch-history'>(initialSubTab);
+  useEffect(() => { setActiveTab(initialSubTab); }, [initialSubTab]);
   const [feeGroups, setFeeGroups] = useState<FeeGroup[]>([]);
   const [classes, setClasses] = useState<ClassEntity[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
@@ -473,30 +474,35 @@ export default function FeesBillingPage() {
           <span>Custom Ad-Hoc Billing</span>
         </button>
 
-        <Link
-          to="/bursar/fee-groups"
+        <button
+          type="button"
+          onClick={() => setActiveTab('batch-history')}
           style={{
             padding: '8px 16px',
             borderRadius: '10px',
-            textDecoration: 'none',
+            border: 'none',
+            cursor: 'pointer',
             fontSize: '0.86rem',
-            fontWeight: 600,
-            color: '#475569',
+            fontWeight: activeTab === 'batch-history' ? 700 : 600,
+            color: activeTab === 'batch-history' ? '#0369a1' : '#64748b',
+            backgroundColor: activeTab === 'batch-history' ? '#ffffff' : 'transparent',
+            boxShadow: activeTab === 'batch-history' ? '0 2px 6px -1px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.05)' : 'none',
             display: 'inline-flex',
             alignItems: 'center',
             gap: '7px',
             transition: 'all 0.15s ease'
           }}
-          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#ffffff'; e.currentTarget.style.color = '#0284c7'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.color = '#475569'; }}
         >
-          <span>⚙️</span>
-          <span>Configure Fee Groups</span>
-          <span style={{ fontSize: '11px', color: '#94a3b8' }}>↗</span>
-        </Link>
+          <span>📦</span>
+          <span>Bulk Batch History & Flat Runs</span>
+        </button>
       </div>
 
-      {/* Recipient Registry Card */}
+      {activeTab === 'batch-history' ? (
+        <BulkInvoicesPage />
+      ) : (
+        <>
+        {/* Recipient Registry Card */}
       <div style={{
         backgroundColor: '#ffffff',
         border: '1px solid #e2e8f0',
@@ -1078,6 +1084,9 @@ export default function FeesBillingPage() {
           </button>
         </div>
       </div>
+
+              </>
+      )}
 
       {/* REDESIGNED BILLING PARAMETERS & AUTHORIZATION MODAL */}
       {isModalOpen && (

@@ -161,7 +161,8 @@ export default function BursarSDCFunding() {
           </button>
         </div>
         <div className="portal-card-body" style={{ padding: 0 }}>
-          <PaginatedTable className="portal-table">
+          <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+          <PaginatedTable className="portal-table" style={{ minWidth: 520 }}>
             <thead>
               <tr>
                 <th>Project</th>
@@ -195,6 +196,7 @@ export default function BursarSDCFunding() {
             </tbody>
           </PaginatedTable>
         </div>
+      </div>
       </div>
 
       {showModal && (

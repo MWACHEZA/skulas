@@ -10,7 +10,7 @@ import { useLedgerSSE } from '../../hooks/useLedgerSSE';
 import ErrorBoundary from '../shared/ErrorBoundary';
 import type { NavGroup } from '../../config/navGenerator';
 import { PAGE_REGISTRY } from '../../config/pageRegistry';
-import { getTutorialForRole } from '../../tutorials';
+import { getTutorialForRole, type TutorialStep } from '../../tutorials';
 import TutorialChecklist from './shared/TutorialChecklist';
 import TutorialRunner from './shared/TutorialRunner';
 import './portal.css';
@@ -51,6 +51,8 @@ export interface NavItem {
   to: string;
   section?: string; // optional section header above this item
   requiredSecondaryRoles?: string[]; // only visible if user has one of these roles
+  badge?: string | number;
+  badgeVariant?: 'danger' | 'info';
   subItems?: { label: string; to: string; icon?: string }[];
 }
 
@@ -113,13 +115,51 @@ export default function DashboardLayout({
   if (navGroups && navGroups.length > 0) {
     lastValidNavGroupsRef.current = navGroups;
   }
-  const effectiveNavGroups = (navGroups && navGroups.length > 0) ? navGroups : lastValidNavGroupsRef.current;
+  const rawEffectiveNavGroups = (navGroups && navGroups.length > 0) ? navGroups : lastValidNavGroupsRef.current;
+
+  // Enforce School Mode & Enabled Modules system-wide (Day vs Boarding vs Day & Boarding)
+  const isSuperAdminPortal = portalName.toLowerCase().includes('acadex') || (user?.role || '').toUpperCase() === 'SUPER_ADMIN';
+  const schoolModules: Record<string, boolean> = React.useMemo(() => {
+    if (isSuperAdminPortal) return {};
+    return {
+      ...(user?.school?.modules || {}),
+      ...(user?.school?.subscription?.modules || {}),
+      ...(user?.schoolModules || {})
+    };
+  }, [isSuperAdminPortal, user?.school?.modules, user?.school?.subscription?.modules, user?.schoolModules]);
+
+  const isRouteAllowedByModules = useCallback((path?: string) => {
+    if (isSuperAdminPortal || !path) return true;
+    const p = path.toLowerCase();
+    if (schoolModules.boarding === false && (p.includes('/boarding') || p.includes('/hostel') || p.includes('/dorm') || p.includes('/exeat'))) return false;
+    if (schoolModules.dining === false && p.includes('/dining')) return false;
+    if (schoolModules.transport === false && p.includes('/transport')) return false;
+    if (schoolModules.farm === false && p.includes('/farm')) return false;
+    if (schoolModules.clinic === false && p.includes('/clinic')) return false;
+    if (schoolModules.tuckshop === false && p.includes('/tuckshop')) return false;
+    if (schoolModules.uniforms === false && p.includes('/uniforms')) return false;
+    return true;
+  }, [isSuperAdminPortal, schoolModules]);
+
+  const effectiveNavGroups = React.useMemo(() => {
+    if (!rawEffectiveNavGroups || rawEffectiveNavGroups.length === 0) return rawEffectiveNavGroups;
+    return rawEffectiveNavGroups
+      .map(g => ({ ...g, items: g.items.filter(item => isRouteAllowedByModules(item.to)) }))
+      .filter(g => g.items.length > 0);
+  }, [rawEffectiveNavGroups, isRouteAllowedByModules]);
+
+  const filteredNavItems = React.useMemo(() => {
+    if (!navItems) return undefined;
+    return navItems
+      .filter(item => isRouteAllowedByModules(item.to))
+      .map(item => item.subItems ? { ...item, subItems: item.subItems.filter(sub => isRouteAllowedByModules(sub.to)) } : item);
+  }, [navItems, isRouteAllowedByModules]);
 
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {
     try {
       const saved = localStorage.getItem(storageKey);
       if (saved) return JSON.parse(saved);
-    } catch (e) {
+    } catch {
       // ignore
     }
     const initial: Record<string, boolean> = {};
@@ -139,29 +179,33 @@ export default function DashboardLayout({
       const next = { ...prev, [groupId]: !prev[groupId] };
       try {
         localStorage.setItem(storageKey, JSON.stringify(next));
-      } catch (e) {}
+      } catch {
+        /* ignore */
+      }
       return next;
     });
   };
 
-  // Auto-expand group if active child route changes
+  // Auto-expand group only when active child route changes (allow manual collapse)
   useEffect(() => {
     if (!effectiveNavGroups) return;
-    effectiveNavGroups.forEach(g => {
-      const hasActiveChild = g.items.some(item => 
+    const activeGroup = effectiveNavGroups.find(g =>
+      g.items.some(item =>
         location.pathname === item.to || (item.to !== '/' && item.to !== '/admin' && location.pathname.startsWith(item.to + '/'))
-      );
-      if (hasActiveChild && !expandedGroups[g.id]) {
-        setExpandedGroups(prev => {
-          const next = { ...prev, [g.id]: true };
-          try {
-            localStorage.setItem(storageKey, JSON.stringify(next));
-          } catch (e) {}
-          return next;
-        });
+      )
+    );
+    if (!activeGroup) return;
+    setExpandedGroups(prev => {
+      if (prev[activeGroup.id]) return prev;
+      const next = { ...prev, [activeGroup.id]: true };
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {
+        /* ignore */
       }
+      return next;
     });
-  }, [location.pathname, effectiveNavGroups]);
+  }, [location.pathname, effectiveNavGroups, storageKey]);
 
   // Keyboard shortcut Ctrl+K / Cmd+K to focus nav search
   useEffect(() => {
@@ -210,17 +254,16 @@ export default function DashboardLayout({
   const isStaffUser = user && !['STUDENT', 'PARENT', 'SUPPLIER', 'ALUMNI', 'SUPER_ADMIN'].includes(user.role);
 
   // ── Role Tutorial State ──
-  const secRolesStr = JSON.stringify(user?.secondaryRoles || []);
   const tutorialConfig = React.useMemo(() => {
     return getTutorialForRole(user?.role, user?.secondaryRoles || []);
-  }, [user?.role, secRolesStr]);
+  }, [user?.role, user?.secondaryRoles]);
 
   const [tutorialState, setTutorialState] = useState<{
     status: 'pending' | 'in_progress' | 'completed' | 'dismissed';
     completedStepIds: string[];
   }>({ status: 'dismissed', completedStepIds: [] });
 
-  const [activeTourStep, setActiveTourStep] = useState<any | null>(null);
+  const [activeTourStep, setActiveTourStep] = useState<TutorialStep | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -234,7 +277,7 @@ export default function DashboardLayout({
         }
       })
       .catch(() => {});
-  }, [user?.id, user?.role]);
+  }, [user]);
 
   const isTourLandingRoute = React.useMemo(() => {
     const currentPath = location.pathname;
@@ -308,7 +351,7 @@ export default function DashboardLayout({
     }
   };
 
-  const handleReplayTutorial = async () => {
+  const handleReplayTutorial = useCallback(async () => {
     try {
       await api.post('/api/users/me/tutorial/reset');
       setTutorialState({ status: 'pending', completedStepIds: [] });
@@ -318,7 +361,15 @@ export default function DashboardLayout({
     } catch (e) {
       console.error('Failed to reset tutorial for replay', e);
     }
-  };
+  }, [tutorialConfig?.landingRoute, navigate]);
+
+  useEffect(() => {
+    const onReplayEvent = () => {
+      handleReplayTutorial();
+    };
+    window.addEventListener('acadex:replay-tutorial', onReplayEvent);
+    return () => window.removeEventListener('acadex:replay-tutorial', onReplayEvent);
+  }, [handleReplayTutorial]);
 
   const [clockInSnoozed, setClockInSnoozed] = useState<boolean>(() => {
     try {
@@ -388,6 +439,24 @@ export default function DashboardLayout({
   // Use activeEntity branding if available, otherwise fallback to props
   const displaySchoolName = activeEntity?.schoolName || branding?.schoolName || user?.schoolName || 'Acadex School';
   const displayLogo = activeEntity?.schoolLogo || branding?.logo || user?.schoolBranding?.logo || portalIcon;
+
+  const currentPageTitle = React.useMemo(() => {
+    if (activeEntity?.name) return activeEntity.name;
+    const currentPath = location.pathname;
+    if (effectiveNavGroups && effectiveNavGroups.length > 0) {
+      for (const grp of effectiveNavGroups) {
+        const found = grp.items.find(i => i.to === currentPath || (i.to !== '/' && i.to !== '/admin' && currentPath.startsWith(i.to + '/')));
+        if (found) return found.label;
+      }
+    }
+    if (navItems && navItems.length > 0) {
+      const found = navItems.find(i => i.to === currentPath || (i.to !== '/' && currentPath.startsWith(i.to + '/')));
+      if (found) return found.label;
+    }
+    const regMatch = PAGE_REGISTRY.find(p => p.route === currentPath);
+    if (regMatch) return regMatch.label;
+    return 'Dashboard';
+  }, [activeEntity?.name, location.pathname, effectiveNavGroups, navItems]);
 
   return (
     <div className={`portal-root ${className}`}>
@@ -525,9 +594,9 @@ export default function DashboardLayout({
                 </div>
               )}
             </>
-          ) : navItems ? (
+          ) : filteredNavItems ? (
             <ul>
-              {navItems.map((item, idx) => {
+              {filteredNavItems.map((item, idx) => {
                 // 1. Check if item should be visible based on roles
                 if (item.requiredSecondaryRoles && item.requiredSecondaryRoles.length > 0) {
                   const userRoles = user?.secondaryRoles || [];
@@ -581,6 +650,22 @@ export default function DashboardLayout({
                         >
                           <i className={item.icon}></i>
                           <span className="portal-nav-label">{item.label}</span>
+                          {item.badge !== undefined && item.badge !== null && Number(item.badge) !== 0 && String(item.badge) !== '' && (
+                            <span
+                              style={{
+                                marginLeft: 'auto',
+                                padding: '2px 7px',
+                                borderRadius: 999,
+                                fontSize: '0.68rem',
+                                fontWeight: 800,
+                                background: item.badgeVariant === 'info' ? '#2563eb' : '#dc2626',
+                                color: '#fff',
+                                lineHeight: 1.2
+                              }}
+                            >
+                              {item.badge}
+                            </span>
+                          )}
                         </NavLink>
                       </li>
                     )}
@@ -595,7 +680,7 @@ export default function DashboardLayout({
           <div className="portal-user-card" onClick={handleLogout} title="Click to logout">
             <div className="portal-user-avatar">
               {user?.avatar ? (
-                <img src={getAvatarUrl(user.avatar, user?.schoolCode, (user as any)?.updatedAt || (user as any)?.id) || ''} alt="" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
+                <img src={getAvatarUrl(user.avatar, user?.schoolCode, user?.updatedAt || user?.id) || ''} alt="" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
               ) : (
                 initials
               )}
@@ -666,48 +751,21 @@ export default function DashboardLayout({
               <i className="fas fa-bars"></i>
             </button>
             <div className="portal-breadcrumb">
-              <span>{portalName}</span>
-              <i className="fas fa-chevron-right"></i>
-              <span className="current">{activeEntity?.name || 'Dashboard'}</span>
+              <span className="portal-breadcrumb-root">{portalName}</span>
+              <i className="fas fa-chevron-right portal-breadcrumb-root"></i>
+              <span className="current">{currentPageTitle}</span>
               {activeEntity?.status === 'PENDING' && (
                 <span className="portal-badge warning" style={{ marginLeft: 10 }}>Verification Pending</span>
               )}
             </div>
           </div>
-          <div className="portal-topbar-right">
-            {tutorialConfig && (
-              <button
-                type="button"
-                className="portal-btn-ghost"
-                onClick={handleReplayTutorial}
-                style={{ padding: '6px 12px', fontSize: '0.8rem', color: '#2563eb', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}
-                title="Replay role onboarding tutorial"
-              >
-                <i className="fas fa-redo-alt" /> Replay Tutorial
-              </button>
-            )}
-            <div className="portal-topbar-user">
-              <div style={{ width: 32, height: 32, borderRadius: '50%', overflow: 'hidden', background: '#e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 900, color: '#64748b' }}>
-                {user?.avatar ? (
-                  <img src={getAvatarUrl(user.avatar, user?.schoolCode, (user as any)?.updatedAt || (user as any)?.id) || ''} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                ) : (
-                  initials
-                )}
-              </div>
-              <span>{user?.name}</span>
-              <span className="portal-role-badge">{roleBadge}</span>
-            </div>
-            <button className="portal-logout-btn" onClick={handleLogout}>
-              <i className="fas fa-sign-out-alt"></i>
-              Logout
-            </button>
-          </div>
+          <div className="portal-topbar-right" />
         </div>
 
         {/* Page content */}
         <div className="portal-content" style={{ display: 'flex', flexDirection: 'column', minHeight: 'calc(100vh - var(--portal-header-height))', minWidth: 0, maxWidth: '100%', overflowX: 'hidden', boxSizing: 'border-box' }}>
           {shouldShowTutorialChecklist && tutorialConfig && (
-            <div className="no-print" style={{ padding: '0 24px', marginTop: 16, maxWidth: '100%', boxSizing: 'border-box' }}>
+            <div className="no-print" style={{ marginBottom: 16, maxWidth: '100%', boxSizing: 'border-box' }}>
               <TutorialChecklist
                 tutorial={tutorialConfig}
                 completedStepIds={tutorialState.completedStepIds}
@@ -718,7 +776,7 @@ export default function DashboardLayout({
           )}
 
           {isStaffUser && (
-            <div className="no-print" style={{ padding: '0 24px', marginTop: '16px', maxWidth: '100%', boxSizing: 'border-box' }}>
+            <div className="no-print" style={{ marginBottom: '16px', maxWidth: '100%', boxSizing: 'border-box' }}>
               {!todayAttendance ? (
                 <div style={{
                   background: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
@@ -787,7 +845,7 @@ export default function DashboardLayout({
           )}
 
           {reflection && reflection.id !== dismissedReflectionId && (
-            <div className="no-print" style={{ padding: '0 24px', marginTop: '16px' }}>
+            <div className="no-print" style={{ marginBottom: '16px' }}>
               <div style={{
                 background: 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)',
                 border: '1px solid #bbf7d0',
@@ -861,7 +919,9 @@ export default function DashboardLayout({
           onClose={() => {
             try {
               sessionStorage.setItem('clock_in_snoozed_until', String(Date.now() + 15 * 60 * 1000));
-            } catch {}
+            } catch {
+              /* ignore */
+            }
             setClockInSnoozed(true);
           }}
           onSuccess={fetchTodayAttendance}

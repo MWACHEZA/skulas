@@ -293,4 +293,55 @@ router.get('/teacher-personal', requireAuth, requireRole('TEACHER'), async (req:
   }
 });
 
+/**
+ * @route   GET /api/timetable/config
+ * @desc    Get institutional timetable structure (active days, sessions, period breakdown)
+ */
+router.get('/config', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const schoolId = req.user!.schoolId!;
+    const school = await prisma.school.findUnique({
+      where: { id: schoolId },
+      select: { settings: true }
+    });
+    const settingsJson = (school?.settings as Record<string, any>) || {};
+    res.json(settingsJson.timetableConfig || null);
+  } catch (error) {
+    console.error('Timetable Config Fetch Error:', error);
+    res.status(500).json({ error: 'Failed to load timetable configuration' });
+  }
+});
+
+/**
+ * @route   PUT /api/timetable/config
+ * @desc    Save institutional timetable structure (active days, sessions, period breakdown)
+ */
+router.put('/config', requireAuth, requireRole('SCHOOL_ADMIN'), async (req: AuthRequest, res: Response) => {
+  try {
+    const schoolId = req.user!.schoolId!;
+    const config = req.body;
+
+    const school = await prisma.school.findUnique({
+      where: { id: schoolId },
+      select: { settings: true }
+    });
+    const currentSettings = (school?.settings as Record<string, any>) || {};
+
+    await prisma.school.update({
+      where: { id: schoolId },
+      data: {
+        settings: {
+          ...currentSettings,
+          timetableConfig: config
+        }
+      }
+    });
+
+    res.json({ success: true, config });
+  } catch (error) {
+    console.error('Timetable Config Save Error:', error);
+    res.status(500).json({ error: 'Failed to save timetable configuration' });
+  }
+});
+
 export default router;

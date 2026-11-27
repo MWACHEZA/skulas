@@ -43,9 +43,18 @@ export default function TeacherGrades() {
   const [saving, setSaving] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [releaseState, setReleaseState] = useState<{
+    isTertiary: boolean;
+    subjectTeacherReleased: boolean;
+    classTeacherReleased: boolean;
+    visibleToParents: boolean;
+    reportsReleased: boolean;
+    permissions?: { isAdmin: boolean; isClassTeacher: boolean; isSubjectTeacher: boolean };
+  } | null>(null);
+  const [togglingRelease, setTogglingRelease] = useState(false);
 
   const { t: trans } = useTranslation();
-  const { t, isUniversity } = useTerminology();
+  const { t } = useTerminology();
   const { showToast } = useToast();
 
   const selectedClass = classes.find(c => c.id === selectedClassId);
@@ -178,10 +187,50 @@ export default function TeacherGrades() {
 
       setStudents(mapped);
       setHasUnsavedChanges(false);
+      fetchReleaseStatus();
     } catch (err) {
       showToast('Failed to fetch student grades', 'error');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchReleaseStatus = async () => {
+    if (!selectedClassId || !selectedSubjectId) return;
+    try {
+      const res = await api.get('/api/reports/release-status', {
+        params: { classId: selectedClassId, subjectId: selectedSubjectId, term, year }
+      });
+      setReleaseState(res.data);
+    } catch {
+      setReleaseState(null);
+    }
+  };
+
+  const toggleMarksVisibility = async (
+    scope: 'SUBJECT_TEACHER' | 'CLASS_TEACHER' | 'TERTIARY_COURSE',
+    released: boolean
+  ) => {
+    if (!selectedClassId || !selectedSubjectId) return;
+    setTogglingRelease(true);
+    try {
+      await api.post('/api/reports/release-marks', {
+        classId: selectedClassId,
+        subjectId: selectedSubjectId,
+        term,
+        year,
+        scope,
+        released
+      });
+      showToast(
+        released ? 'Marks made available for this step.' : 'Marks hidden from parent view.',
+        'success'
+      );
+      await fetchReleaseStatus();
+    } catch (err: any) {
+      showToast(err.response?.data?.error || 'Failed to update marks release', 'error');
+    } finally {
+      setTogglingRelease(false);
     }
   };
 
@@ -269,6 +318,7 @@ export default function TeacherGrades() {
       const draftKey = `draft_grades_${selectedClassId}_${selectedSubjectId}_${term}_${year}`;
       localStorage.removeItem(draftKey);
       setHasUnsavedChanges(false);
+      fetchReleaseStatus();
     } catch (err: any) {
       showToast(err.response?.data?.error || 'Failed to save grades', 'error');
     } finally {
@@ -539,6 +589,81 @@ export default function TeacherGrades() {
             ))}
           </div>
         </div>
+
+        {/* Marks Release / Parent Visibility Control Bar */}
+        {releaseState && (
+          <div
+            style={{
+              padding: '12px 20px',
+              background: releaseState.visibleToParents ? '#ecfdf5' : '#fffbeb',
+              borderBottom: '1px solid #e2e8f0',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 12
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: '0.82rem' }}>
+              <span className={`portal-badge ${releaseState.visibleToParents ? 'success' : 'warning'}`} style={{ fontWeight: 800 }}>
+                <i className={`fas ${releaseState.visibleToParents ? 'fa-eye' : 'fa-eye-slash'}`} style={{ marginRight: 5 }}></i>
+                {releaseState.isTertiary
+                  ? releaseState.visibleToParents ? 'Results Visible on Transcript' : 'Course Results Draft (Hidden)'
+                  : releaseState.visibleToParents ? 'Marks Visible to Parents' : 'Marks Hidden from Parents'}
+              </span>
+              {!releaseState.isTertiary && (
+                <>
+                  <span style={{ color: '#475569', fontWeight: 600 }}>
+                    Subject Teacher: <strong style={{ color: releaseState.subjectTeacherReleased ? '#059669' : '#b45309' }}>{releaseState.subjectTeacherReleased ? 'Published ✓' : 'Draft'}</strong>
+                  </span>
+                  <span style={{ color: '#cbd5e1' }}>•</span>
+                  <span style={{ color: '#475569', fontWeight: 600 }}>
+                    Class Teacher: <strong style={{ color: releaseState.classTeacherReleased ? '#059669' : '#b45309' }}>{releaseState.classTeacherReleased ? 'Approved ✓' : 'Pending Approval'}</strong>
+                  </span>
+                </>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                disabled={togglingRelease}
+                onClick={() =>
+                  toggleMarksVisibility(
+                    releaseState.isTertiary ? 'TERTIARY_COURSE' : 'SUBJECT_TEACHER',
+                    !releaseState.subjectTeacherReleased
+                  )
+                }
+                className={releaseState.subjectTeacherReleased ? 'portal-btn-secondary' : 'portal-btn-primary'}
+                style={{ padding: '6px 12px', fontSize: '0.78rem', fontWeight: 700 }}
+              >
+                <i className={`fas ${releaseState.subjectTeacherReleased ? 'fa-eye-slash' : 'fa-check-circle'}`} style={{ marginRight: 6 }}></i>
+                {releaseState.isTertiary
+                  ? (releaseState.subjectTeacherReleased ? 'Withdraw Course Marks' : 'Make Course Marks Available')
+                  : (releaseState.subjectTeacherReleased ? 'Withdraw Subject Marks' : 'Subject Teacher: Make Marks Available')}
+              </button>
+
+              {!releaseState.isTertiary && releaseState.permissions?.isClassTeacher && (
+                <button
+                  type="button"
+                  disabled={togglingRelease}
+                  onClick={() => toggleMarksVisibility('CLASS_TEACHER', !releaseState.classTeacherReleased)}
+                  className={releaseState.classTeacherReleased ? 'portal-btn-secondary' : 'portal-btn-primary'}
+                  style={{
+                    padding: '6px 12px',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    background: !releaseState.classTeacherReleased ? '#059669' : undefined,
+                    borderColor: !releaseState.classTeacherReleased ? '#047857' : undefined
+                  }}
+                >
+                  <i className={`fas ${releaseState.classTeacherReleased ? 'fa-lock' : 'fa-user-check'}`} style={{ marginRight: 6 }}></i>
+                  {releaseState.classTeacherReleased ? 'Hold from Parents' : 'Class Teacher: Show to Parents'}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Table Body */}
         <div className="portal-card-body" style={{ padding: 0, overflowX: 'auto' }}>

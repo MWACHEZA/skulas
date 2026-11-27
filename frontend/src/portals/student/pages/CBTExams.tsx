@@ -66,7 +66,7 @@ export default function CBTExams() {
   }
 
   return (
-    <div className="portal-container">
+    <div className="portal-container student-cbt-page">
       {/* Header */}
       <div className="portal-page-header" style={{ marginBottom: 20 }}>
         <div>
@@ -88,7 +88,7 @@ export default function CBTExams() {
       </div>
 
       {/* Filter Tabs */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 24, borderBottom: '1px solid #e2e8f0', paddingBottom: 12 }}>
+      <div className="cbt-filter-tabs" style={{ display: 'flex', gap: 8, marginBottom: 24, borderBottom: '1px solid #e2e8f0', paddingBottom: 12 }}>
         <button
           onClick={() => setFilterTab('all')}
           style={{
@@ -167,7 +167,7 @@ export default function CBTExams() {
       ) : (
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
           gap: 20
         }}>
           {filtered.map(exam => {
@@ -353,6 +353,28 @@ export default function CBTExams() {
           })}
         </div>
       )}
+    
+      <style>{`
+        @media (max-width: 640px) {
+          .cbt-filter-tabs {
+            overflow-x: auto !important;
+            -webkit-overflow-scrolling: touch !important;
+            scrollbar-width: none !important;
+            gap: 6px !important;
+            padding-bottom: 8px !important;
+            margin-bottom: 16px !important;
+          }
+          .cbt-filter-tabs::-webkit-scrollbar {
+            display: none !important;
+          }
+          .cbt-filter-tabs button {
+            flex: 0 0 auto !important;
+            padding: 7px 14px !important;
+            font-size: 0.8rem !important;
+            white-space: nowrap !important;
+          }
+        }
+      `}</style>
     </div>
   );
 }

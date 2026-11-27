@@ -173,7 +173,7 @@ export default function AdminGateDashboard() {
   };
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <div style={{ padding: '16px 0', maxWidth: '1400px', margin: '0 auto', fontFamily: 'Inter, system-ui, sans-serif' }}>
       {/* Top Header */}
       <div style={{
         display: 'flex',
@@ -184,9 +184,9 @@ export default function AdminGateDashboard() {
         marginBottom: '24px'
       }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '24px' }}>🛡️</span>
-            <h1 style={{ fontSize: '24px', fontWeight: '800', margin: 0, color: '#0f172a' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+            <span style={{ fontSize: '22px', lineHeight: 1.2 }}>🛡️</span>
+            <h1 style={{ fontSize: '1.35rem', fontWeight: '800', margin: 0, color: '#0f172a', lineHeight: 1.25 }}>
               Gate Security & Real-Time Campus Attendance
             </h1>
           </div>
@@ -195,7 +195,7 @@ export default function AdminGateDashboard() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <input
             type="date"
             value={selectedDate}
@@ -222,7 +222,8 @@ export default function AdminGateDashboard() {
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: '6px'
+              gap: '6px',
+              whiteSpace: 'nowrap'
             }}
           >
             Launch Gate Scanner PWA ↗
@@ -238,7 +239,8 @@ export default function AdminGateDashboard() {
               borderRadius: '8px',
               fontSize: '13px',
               fontWeight: '600',
-              cursor: 'pointer'
+              cursor: 'pointer',
+              whiteSpace: 'nowrap'
             }}
           >
             🪪 Printable ID QR Cards
@@ -254,7 +256,8 @@ export default function AdminGateDashboard() {
               borderRadius: '8px',
               fontSize: '13px',
               fontWeight: '600',
-              cursor: 'pointer'
+              cursor: 'pointer',
+              whiteSpace: 'nowrap'
             }}
           >
             ↻ Refresh
@@ -383,18 +386,21 @@ export default function AdminGateDashboard() {
           display: 'flex',
           borderBottom: '1px solid #e2e8f0',
           backgroundColor: '#f8fafc',
-          padding: '0 16px',
-          gap: '8px'
+          padding: '4px 12px 0',
+          gap: '4px 8px',
+          flexWrap: 'wrap',
+          overflowX: 'auto'
         }}>
           <button
             onClick={() => setActiveTab('on_campus')}
             style={{
-              padding: '14px 18px',
+              padding: '10px 12px',
               border: 'none',
               background: 'none',
-              fontSize: '14px',
+              fontSize: '13px',
               fontWeight: '700',
               cursor: 'pointer',
+              whiteSpace: 'nowrap',
               color: activeTab === 'on_campus' ? '#0284c7' : '#64748b',
               borderBottom: activeTab === 'on_campus' ? '3px solid #0284c7' : '3px solid transparent'
             }}
@@ -405,12 +411,13 @@ export default function AdminGateDashboard() {
           <button
             onClick={() => setActiveTab('not_arrived')}
             style={{
-              padding: '14px 18px',
+              padding: '10px 12px',
               border: 'none',
               background: 'none',
-              fontSize: '14px',
+              fontSize: '13px',
               fontWeight: '700',
               cursor: 'pointer',
+              whiteSpace: 'nowrap',
               color: activeTab === 'not_arrived' ? '#d97706' : '#64748b',
               borderBottom: activeTab === 'not_arrived' ? '3px solid #d97706' : '3px solid transparent'
             }}
@@ -421,12 +428,13 @@ export default function AdminGateDashboard() {
           <button
             onClick={() => setActiveTab('denied')}
             style={{
-              padding: '14px 18px',
+              padding: '10px 12px',
               border: 'none',
               background: 'none',
-              fontSize: '14px',
+              fontSize: '13px',
               fontWeight: '700',
               cursor: 'pointer',
+              whiteSpace: 'nowrap',
               color: activeTab === 'denied' ? '#dc2626' : '#64748b',
               borderBottom: activeTab === 'denied' ? '3px solid #dc2626' : '3px solid transparent'
             }}
@@ -437,12 +445,13 @@ export default function AdminGateDashboard() {
           <button
             onClick={() => setActiveTab('all_scans')}
             style={{
-              padding: '14px 18px',
+              padding: '10px 12px',
               border: 'none',
               background: 'none',
-              fontSize: '14px',
+              fontSize: '13px',
               fontWeight: '700',
               cursor: 'pointer',
+              whiteSpace: 'nowrap',
               color: activeTab === 'all_scans' ? '#475569' : '#64748b',
               borderBottom: activeTab === 'all_scans' ? '3px solid #475569' : '3px solid transparent'
             }}
@@ -461,7 +470,7 @@ export default function AdminGateDashboard() {
           gap: '16px',
           flexWrap: 'wrap'
         }}>
-          <div style={{ width: '320px' }}>
+          <div style={{ flex: '1 1 220px', maxWidth: '320px', width: '100%' }}>
             <SearchInput
               value={search}
               onChange={setSearch}
@@ -479,8 +488,8 @@ export default function AdminGateDashboard() {
 
         {/* Tab 1: On Campus Now */}
         {activeTab === 'on_campus' && (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
+          <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <table style={{ width: '100%', minWidth: '680px', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
               <thead>
                 <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569' }}>
                   <th style={{ padding: '12px 16px', fontWeight: '700' }}>Student</th>
@@ -546,8 +555,8 @@ export default function AdminGateDashboard() {
 
         {/* Tab 2: Not Yet Arrived */}
         {activeTab === 'not_arrived' && (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
+          <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <table style={{ width: '100%', minWidth: '680px', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
               <thead>
                 <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569' }}>
                   <th style={{ padding: '12px 16px', fontWeight: '700' }}>Student Name</th>
@@ -625,8 +634,8 @@ export default function AdminGateDashboard() {
 
         {/* Tab 3: Denied Today */}
         {activeTab === 'denied' && (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
+          <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <table style={{ width: '100%', minWidth: '680px', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
               <thead>
                 <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569' }}>
                   <th style={{ padding: '12px 16px', fontWeight: '700' }}>Student Name</th>
@@ -702,8 +711,8 @@ export default function AdminGateDashboard() {
 
         {/* Tab 4: All Scans Timeline */}
         {activeTab === 'all_scans' && (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
+          <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <table style={{ width: '100%', minWidth: '680px', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
               <thead>
                 <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569' }}>
                   <th style={{ padding: '12px 16px', fontWeight: '700' }}>Time</th>

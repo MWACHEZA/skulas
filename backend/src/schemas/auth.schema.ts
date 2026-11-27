@@ -5,9 +5,12 @@ import { z } from 'zod';
  */
 export const LoginSchema = z.object({
   body: z.object({
-    email: z.string().email('Invalid email format').trim().toLowerCase(),
+    email: z.string().trim().toLowerCase().email('Invalid email format'),
     password: z.string().min(1, 'Password is required'),
     schoolCode: z.string().optional(),
+    subdomain: z.string().optional(),
+    portal: z.enum(['super_admin', 'school', 'parent', 'student']).optional(),
+    turnstileToken: z.string().optional(),
   }),
 });
 
@@ -16,7 +19,8 @@ export const LoginSchema = z.object({
  */
 export const RegisterUserSchema = z.object({
   body: z.object({
-    email: z.string().email('Invalid email format').trim().toLowerCase(),
+    turnstileToken: z.string().optional(),
+    email: z.string().trim().toLowerCase().email('Invalid email format'),
     password: z.string().min(8, 'Password must be at least 8 characters long'),
     name: z.string().min(2, 'Name is too short'),
     role: z.enum(['STUDENT', 'TEACHER', 'PARENT', 'SCHOOL_ADMIN', 'SUPER_ADMIN', 'BURSAR', 'LIBRARIAN', 'ANCILLARY', 'SUPPLIER', 'ALUMNI', 'CLINIC']),
@@ -110,6 +114,13 @@ export const RegisterUserSchema = z.object({
     // Extra fields passed from various forms
     firstName: z.string().optional(),
     lastName: z.string().optional(),
+
+    // Legal Compliance & Policy Consents
+    termsAccepted: z.union([z.boolean(), z.string()]).optional(),
+    parentalConsent: z.union([z.boolean(), z.string()]).optional(),
+    parentGuardianName: z.string().optional(),
+    parentGuardianEmail: z.string().optional(),
+    parentGuardianPhone: z.string().optional(),
   }),
 });
 

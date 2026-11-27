@@ -30,7 +30,7 @@ export default function AcadexLanding() {
             From Primary schools to Research Universities, Acadex provides the infrastructure to manage every portal, role, and academic regulation in one unified, secure ecosystem.
           </p>
           <div className="hero-btns">
-            <Link to="/register/school" className="btn-hero-primary">
+            <Link to="/request-trial" className="btn-hero-primary">
               <span>Start Your Free Institutional Trial</span>
               <i className="fas fa-arrow-right"></i>
             </Link>
@@ -189,7 +189,7 @@ function PricingCard({ plan }: { plan: Tier }) {
         )}
       </ul>
       <Link
-        to={`/register/school?plan=${plan.name.toLowerCase()}`}
+        to="/request-trial"
         className={`btn-premium ${isPro ? 'btn-primary-premium' : 'btn-outline-premium'}`}
         style={{ width: '100%', textAlign: 'center', display: 'block', marginTop: 'auto' }}
       >

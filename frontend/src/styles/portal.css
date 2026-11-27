@@ -2931,3 +2931,213 @@ progress.portal-setup-banner-progress::-moz-progress-bar {
   flex-direction: column;
   gap: 16px;
 }
+
+/* ========================================================
+   MOBILE MODAL & FORM GRID RESPONSIVENESS
+   ======================================================== */
+@media (max-width: 768px) {
+  .portal-modal-overlay,
+  .portal-modal-backdrop,
+  .modal-overlay {
+    padding: 10px !important;
+  }
+  .portal-modal,
+  .portal-modal-card,
+  .portal-modal-content,
+  .modal-content,
+  .modal-card,
+  .modal-dialog,
+  .modal-container,
+  .user-edit-modal {
+    width: 96% !important;
+    max-width: 96vw !important;
+    border-radius: 16px !important;
+  }
+  .portal-modal-header,
+  .modal-header,
+  .panel-header {
+    padding: 16px 48px 16px 16px !important;
+  }
+  .modal-tabs {
+    padding: 0 12px !important;
+    gap: 12px !important;
+    overflow-x: auto !important;
+    overscroll-behavior-x: contain;
+    white-space: nowrap;
+  }
+  .modal-body,
+  .portal-modal-body {
+    padding: 16px !important;
+  }
+  .modal-form-grid,
+  .portal-modal-grid-2 {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+  .modal-form-grid > * {
+    grid-column: 1 / -1 !important;
+    grid-row: auto !important;
+  }
+  .modal-footer,
+  .portal-modal-footer,
+  .portal-modal-footer-flex {
+    flex-wrap: wrap !important;
+    padding: 12px 16px !important;
+    gap: 10px !important;
+  }
+  .detail-panel {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    right: -100vw;
+  }
+}
+
+/* ═══════════ PORTAL TABS & TABLE SCROLL CONTAINER ═══════════ */
+.portal-table-container {
+  width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.portal-tabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 2px solid #e2e8f0;
+  margin-bottom: 20px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  padding-bottom: 2px;
+}
+
+.portal-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+  font-family: inherit;
+}
+
+.portal-tab:hover {
+  color: #1e293b;
+  background: #f8fafc;
+  border-radius: 8px 8px 0 0;
+}
+
+.portal-tab.active {
+  color: var(--portal-primary, #2563eb);
+  font-weight: 700;
+  border-bottom-color: var(--portal-primary, #2563eb);
+}
+
+
+/* ========================================================
+   MOBILE RESPONSIVE ENHANCEMENTS FOR TABLES & KPI GRIDS
+   ======================================================== */
+.portal-mobile-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+@media (max-width: 640px) {
+  .portal-mobile-stats-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 10px !important;
+  }
+  .portal-mobile-stats-grid .portal-card,
+  .portal-mobile-stats-grid > div {
+    padding: 12px 14px !important;
+    min-width: 0 !important;
+  }
+  .portal-mobile-stats-grid > div > div:nth-child(2) {
+    font-size: 1.35rem !important;
+  }
+  .portal-mobile-stats-grid > div > div:nth-child(1) {
+    font-size: 0.7rem !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.portal-table-scroll-hint {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .portal-table-scroll-hint {
+    display: flex;
+    align-items: center;
+    justifyContent: space-between;
+    padding: 8px 14px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #64748b;
+  }
+}
+
+.portal-scroll-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.portal-scroll-tabs::-webkit-scrollbar {
+  display: none;
+}
+.portal-scroll-tabs button,
+.portal-scroll-tabs a {
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+}
+
+@media (max-width: 640px) {
+  .portal-mobile-filter-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+  .portal-mobile-filter-bar > * {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .portal-mobile-filter-row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+  .portal-mobile-filter-row > div {
+    flex: 1 1 140px !important;
+    min-width: 0 !important;
+  }
+  .portal-mobile-filter-row select {
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .payroll-catalogs-grid {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+}

@@ -4,6 +4,7 @@ import api from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import PasswordChangeModal from '../shared/PasswordChangeModal';
+import TurnstileWidget from '../shared/TurnstileWidget';
 import './portal.css';
 
 interface PortalLoginProps {
@@ -21,11 +22,15 @@ export default function PortalLoginPage({ portalName, portalIcon, roleBadge, all
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [form, setForm] = useState({ schoolCode: '', email: '', password: '' });
+  const [isSchoolLocked, setIsSchoolLocked] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   
   const [showPasswordModal, setShowPasswordModal] = useState(false);
-  const [pendingAuth, setPendingAuth] = useState<any>(null);
+  const [pendingAuth, setPendingAuth] = useState<{ token: string; user: Record<string, unknown> } | null>(null);
+  const [requiresTurnstile, setRequiresTurnstile] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -33,16 +38,19 @@ export default function PortalLoginPage({ portalName, portalIcon, roleBadge, all
     if (urlSchoolCode) {
       const codeUpper = urlSchoolCode.trim().toUpperCase();
       setForm(f => ({ ...f, schoolCode: codeUpper }));
+      setIsSchoolLocked(true);
       localStorage.setItem('last_school_code', codeUpper);
     } else {
       const stored = localStorage.getItem('last_school_code');
       if (stored) {
         setForm(f => ({ ...f, schoolCode: stored.trim().toUpperCase() }));
+        setIsSchoolLocked(true);
       }
     }
   }, []);
 
   const handleSchoolCodeChange = (val: string) => {
+    if (isSchoolLocked) return;
     setForm(f => ({ ...f, schoolCode: val }));
     if (val.trim()) {
       localStorage.setItem('last_school_code', val.trim().toUpperCase());
@@ -55,12 +63,19 @@ export default function PortalLoginPage({ portalName, portalIcon, roleBadge, all
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (requiresTurnstile && !turnstileToken) {
+      const msg = 'Please complete the security verification challenge.';
+      setError(msg);
+      showToast(msg, 'warning');
+      return;
+    }
     setLoading(true);
     try {
       const { data } = await api.post('/api/auth/login', {
         email: form.email.trim().toLowerCase(),
         password: form.password,
         schoolCode: form.schoolCode.trim().toUpperCase(),
+        ...(requiresTurnstile ? { turnstileToken } : {}),
       });
       
       const roles = Array.isArray(allowedRole) ? allowedRole : [allowedRole];
@@ -78,9 +93,18 @@ export default function PortalLoginPage({ portalName, portalIcon, roleBadge, all
       }
 
       finalizeLogin(data);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Login detailed error:', err);
-      const msg = err.response?.data?.error || 'Login failed. Connection error or invalid credentials.';
+      const axiosErr = err as { response?: { data?: { error?: string; requiresTurnstile?: boolean } } };
+      if (axiosErr.response?.data?.requiresTurnstile) {
+        setRequiresTurnstile(true);
+        setTurnstileToken('');
+        setTurnstileResetKey(k => k + 1);
+      } else if (requiresTurnstile) {
+        setTurnstileToken('');
+        setTurnstileResetKey(k => k + 1);
+      }
+      const msg = axiosErr.response?.data?.error || 'Login failed. Connection error or invalid credentials.';
       setError(msg);
       showToast(msg, 'error');
     } finally {
@@ -88,8 +112,8 @@ export default function PortalLoginPage({ portalName, portalIcon, roleBadge, all
     }
   };
 
-  const finalizeLogin = (data: any) => {
-    login(data.token, { ...data.user });
+  const finalizeLogin = (data: { token: string; user: Record<string, unknown> }) => {
+    login(data.token, { ...data.user } as never);
     showToast('Login successful! Welcome back.', 'success');
     navigate(dashboardPath);
   };
@@ -117,12 +141,30 @@ export default function PortalLoginPage({ portalName, portalIcon, roleBadge, all
           <form onSubmit={handleSubmit}>
             {allowedRole !== 'SUPER_ADMIN' && allowedRole !== 'PARENT' && allowedRole !== 'SUPPLIER' && (
               <div className="portal-form-group">
-                <label htmlFor="schoolCode">School Access Code</label>
+                <label htmlFor="schoolCode" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>School Access Code</span>
+                  {isSchoolLocked && (
+                    <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#059669', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <i className="fas fa-lock"></i> Verified Link
+                    </span>
+                  )}
+                </label>
                 <div className="portal-input-wrap">
-                  <input id="schoolCode" type="text" placeholder="e.g. AX-EMBAKWE"
-                    value={form.schoolCode} onChange={e => handleSchoolCodeChange(e.target.value)}
-                    required style={{ textTransform: 'uppercase' }} />
-                  <i className="fas fa-school"></i>
+                  <input
+                    id="schoolCode"
+                    type="text"
+                    placeholder="e.g. AX-EMBAKWE"
+                    value={form.schoolCode}
+                    onChange={e => handleSchoolCodeChange(e.target.value)}
+                    readOnly={isSchoolLocked}
+                    disabled={isSchoolLocked}
+                    required
+                    style={{
+                      textTransform: 'uppercase',
+                      ...(isSchoolLocked ? { background: '#f1f5f9', color: '#475569', cursor: 'not-allowed', fontWeight: 700 } : {})
+                    }}
+                  />
+                  <i className={`fas ${isSchoolLocked ? 'fa-lock' : 'fa-school'}`}></i>
                 </div>
               </div>
             )}
@@ -142,6 +184,12 @@ export default function PortalLoginPage({ portalName, portalIcon, roleBadge, all
                 <i className="fas fa-lock"></i>
               </div>
             </div>
+            {requiresTurnstile && (
+              <TurnstileWidget
+                onVerify={setTurnstileToken}
+                resetKey={turnstileResetKey}
+              />
+            )}
             <button type="submit" className="portal-login-btn" disabled={loading}>
               {loading ? <><i className="fas fa-spinner fa-spin"></i> Signing in...</> : <><i className="fas fa-sign-in-alt"></i> Sign In</>}
             </button>
@@ -150,8 +198,14 @@ export default function PortalLoginPage({ portalName, portalIcon, roleBadge, all
 
         <div className="portal-login-footer">
           {registrationPath && (
-            <p style={{ marginBottom: 15, fontSize: '0.9rem' }}>
-              Don't have an account? <Link to={`${registrationPath}${backCode ? `?school=${backCode}` : ''}`} style={{ color: 'var(--portal-primary)', fontWeight: 700 }}>Register Now</Link>
+            <p style={{ marginBottom: 12, fontSize: '0.88rem' }}>
+              Don't have an account?{' '}
+              <Link
+                to={`${registrationPath}${backCode ? `?school=${backCode}` : ''}`}
+                style={{ color: 'var(--portal-primary)', fontWeight: 700, whiteSpace: 'nowrap' }}
+              >
+                Register Now
+              </Link>
             </p>
           )}
           <Link to={backPath}><i className="fas fa-arrow-left"></i> Back to School Website</Link>

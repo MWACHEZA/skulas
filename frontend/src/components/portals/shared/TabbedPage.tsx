@@ -90,6 +90,7 @@ export default function TabbedPage({
 
       {/* Tabs Navigation Bar */}
       <div 
+        className="portal-scroll-tabs"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -97,8 +98,8 @@ export default function TabbedPage({
           borderBottom: '2px solid #e2e8f0',
           marginBottom: 24,
           overflowX: 'auto',
+          overscrollBehaviorX: 'contain',
           scrollbarWidth: 'none',
-          WebkitOverflowScrolling: 'touch',
           paddingBottom: 2
         }}
       >

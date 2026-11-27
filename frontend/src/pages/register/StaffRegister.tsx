@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
+import TurnstileWidget from '../../components/shared/TurnstileWidget';
+import { PolicyConsentCheckbox } from '../../components/shared';
 import '../../styles/registration.css';
 
 
@@ -68,11 +70,15 @@ export function SupplierRegister() {
   const { showToast } = useToast();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [categories, setCategories] = useState<string[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<any[]>([]);
   const [paymentCurrency, setPaymentCurrency] = useState<'USD' | 'ZiG'>('USD');
   const [categoryDisclaimer, setCategoryDisclaimer] = useState(false);
   const [declarationChecked, setDeclarationChecked] = useState(false);
+  const [isSchoolLocked, setIsSchoolLocked] = useState(false);
 
   const [docs, setDocs] = useState<any>({
     taxClearance: null,
@@ -139,7 +145,9 @@ export function SupplierRegister() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const urlSchoolCode = params.get('school') || params.get('code') || localStorage.getItem('last_school_code');
+    const explicitUrlCode = params.get('school') || params.get('code');
+    const urlSchoolCode = explicitUrlCode || localStorage.getItem('last_school_code');
+    if (explicitUrlCode) setIsSchoolLocked(true);
     if (urlSchoolCode) {
       const codeUpper = urlSchoolCode.trim().toUpperCase();
       setFormData(prev => ({ ...prev, schoolCode: codeUpper }));
@@ -168,6 +176,7 @@ export function SupplierRegister() {
 
   const handleInputChange = (e: any) => {
     const { name, value } = e.target;
+    if (name === 'schoolCode' && isSchoolLocked) return;
     if (name === 'schoolCode') {
       localStorage.setItem('last_school_code', value.toUpperCase());
     }
@@ -298,7 +307,12 @@ export function SupplierRegister() {
       showToast('Please check the declaration box before completing registration.', 'warning');
       return;
     }
+    if (!termsAccepted) {
+      showToast('You must accept the Terms of Service and Privacy Policy to register.', 'warning');
+      return;
+    }
 
+    if (!turnstileToken) { showToast('Please complete the security verification challenge.', 'warning'); return; }
     setLoading(true);
     try {
       const payload = {
@@ -308,6 +322,8 @@ export function SupplierRegister() {
         phone: formData.mobileNumber,
         role: 'SUPPLIER',
         schoolCode: formData.schoolCode,
+        turnstileToken,
+        termsAccepted: true,
         metadata: {
             ...formData,
             category: selectedCategories[0]?.name || '', // primary category for compatibility
@@ -327,6 +343,8 @@ export function SupplierRegister() {
       showToast('Supplier registration submitted successfully! Pending verification.', 'success');
       navigate('/supplier/login');
     } catch (err: any) {
+      setTurnstileToken('');
+      setTurnstileResetKey(k => k + 1);
       showToast(err.response?.data?.error || 'Registration failed', 'error');
     } finally {
       setLoading(false);
@@ -334,12 +352,17 @@ export function SupplierRegister() {
   };
 
   return (
-    <div className="register-page-wrapper">
-      <div className="register-container" style={{ maxWidth: step === 3 ? 700 : 850 }}>
-        <div className="register-header" style={{ background: '#334155' }}>
-          <i className="fas fa-truck-loading" style={{ fontSize: '2.5rem', marginBottom: 15 }}></i>
-          <h2>Supplier Registration</h2>
-          <p>Official School Vendor Enrollment</p>
+    <div className="register-page-wrapper supplier-reg-modern" style={{ background: 'linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%)', padding: '32px 16px' }}>
+      <div className="register-container" style={{ maxWidth: step === 3 ? 780 : 940, borderRadius: 18, overflow: 'hidden', boxShadow: '0 20px 45px -10px rgba(15, 23, 42, 0.18)', border: '1px solid #e2e8f0' }}>
+        <div className="register-header" style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%)', padding: '34px 32px', textAlign: 'center', color: '#fff' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.22)', padding: '4px 12px', borderRadius: 20, fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 12 }}>
+            <i className="fas fa-shield-alt" style={{ color: '#60a5fa' }} /> Official Procurement &amp; Vendor Portal
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12, marginBottom: 6 }}>
+            <i className="fas fa-truck-loading" style={{ fontSize: '2rem', color: '#93c5fd' }}></i>
+            <h2 style={{ margin: 0, fontSize: '1.85rem', fontWeight: 800, letterSpacing: '-0.02em' }}>Supplier Registration</h2>
+          </div>
+          <p style={{ margin: 0, color: '#cbd5e1', fontSize: '0.92rem' }}>Register your enterprise for institutional tenders, purchase orders, and direct vendor settlements.</p>
         </div>
 
         <div className="steps-bar">
@@ -355,7 +378,7 @@ export function SupplierRegister() {
                 <div className="step-title"><i className="fas fa-building"></i> Organization Basic Details</div>
                 
                 {/* Notes box */}
-                <div style={{ background: '#fff1f2', border: '1px solid #fecdd3', color: '#9f1239', padding: '15px', borderRadius: '8px', fontSize: '0.85rem', marginBottom: '20px' }}>
+                <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e3a8a', padding: '16px 20px', borderRadius: '12px', fontSize: '0.84rem', marginBottom: '22px', lineHeight: 1.55 }}>
                   <strong style={{ display: 'block', marginBottom: '5px' }}>Notes:</strong>
                   <ol style={{ margin: 0, paddingLeft: '15px' }}>
                     <li>Micro Enterprise (ME) can participate in tenders with a maximum value of up to USD 100,000.00 and the annual registration fee is USD 50.00 per category.</li>
@@ -879,6 +902,8 @@ export function SupplierRegister() {
                   </label>
                 </div>
 
+                <PolicyConsentCheckbox checked={termsAccepted} onChange={setTermsAccepted} />
+                <TurnstileWidget onVerify={setTurnstileToken} resetKey={turnstileResetKey} />
                 <div className="btn-row">
                   <button type="button" className="btn-prev" onClick={prevStep}>Back</button>
                   <button type="submit" className="btn-submit" disabled={loading}>{loading ? 'Submitting...' : 'Complete Registration'}</button>
@@ -897,7 +922,7 @@ export function SupplierRegister() {
       {showBankModal && (
         <div className="portal-modal-overlay" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0, 0, 0, 0.5)', zIndex: 10000 }}>
           <div className="portal-modal-card animate-in zoom-in duration-200" style={{ maxWidth: '500px', width: '90%', padding: 0, background: '#fff', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)' }}>
-            <div className="portal-modal-header" style={{ padding: '20px 30px', borderBottom: '1px solid #e2e8f0', background: '#1e3a8a', color: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div className="portal-modal-header" style={{ padding: '20px 30px', borderBottom: '1px solid #e2e8f0', background: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%)', color: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 'bold' }}>Add Bank Details</h3>
               <button type="button" onClick={() => setShowBankModal(false)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: '1.5rem', cursor: 'pointer' }}>&times;</button>
             </div>
@@ -929,11 +954,69 @@ export function SupplierRegister() {
             </div>
             <div className="portal-modal-footer" style={{ padding: '15px 30px', background: '#f8fafc', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
               <button type="button" className="portal-btn-secondary" style={{ padding: '10px 20px', background: '#e2e8f0', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }} onClick={() => setShowBankModal(false)}>Close</button>
-              <button type="button" className="portal-btn-primary" style={{ padding: '10px 25px', background: '#1e3a8a', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }} onClick={handleSaveBankAccount}>Save</button>
+              <button type="button" className="portal-btn-primary" style={{ padding: '10px 25px', background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 700 }} onClick={handleSaveBankAccount}>Save Account</button>
             </div>
           </div>
         </div>
       )}
+      <style>{`
+        .supplier-reg-modern .steps-bar {
+          background: #f8fafc;
+          border-bottom: 1px solid #e2e8f0;
+          padding: 16px 28px;
+        }
+        .supplier-reg-modern .form-body {
+          padding: 28px 32px;
+          background: #ffffff;
+        }
+        .supplier-reg-modern .step-title {
+          font-size: 1.05rem;
+          font-weight: 800;
+          color: #0f172a;
+          padding-bottom: 10px;
+          border-bottom: 2px solid #f1f5f9;
+          margin-bottom: 18px;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+        .supplier-reg-modern .step-title i {
+          color: #2563eb;
+        }
+        .supplier-reg-modern .form-group label {
+          font-size: 0.8rem;
+          font-weight: 700;
+          color: #334155;
+          margin-bottom: 6px;
+        }
+        .supplier-reg-modern .form-group input,
+        .supplier-reg-modern .form-group select {
+          border-radius: 10px;
+          border: 1px solid #cbd5e1;
+          padding: 10px 12px;
+          font-size: 0.88rem;
+          transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .supplier-reg-modern .form-group input:focus,
+        .supplier-reg-modern .form-group select:focus {
+          outline: none;
+          border-color: #2563eb;
+          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+        .supplier-reg-modern .btn-next,
+        .supplier-reg-modern .btn-submit {
+          background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+          border-radius: 10px;
+          font-weight: 700;
+          padding: 11px 24px;
+          box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+        }
+        .supplier-reg-modern .btn-prev {
+          border-radius: 10px;
+          font-weight: 700;
+          padding: 11px 22px;
+        }
+      `}</style>
     </div>
   );
 }
@@ -946,9 +1029,13 @@ export function StaffRegister({ role, label, icon }: { role: string, label: stri
   const { showToast } = useToast();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [schoolData, setSchoolData] = useState<any>(null);
   const [verifying, setVerifying] = useState(false);
+  const [isSchoolLocked, setIsSchoolLocked] = useState(false);
 
   // File name tracking
   const [idDocName, setIdDocName] = useState('');
@@ -1013,7 +1100,9 @@ export function StaffRegister({ role, label, icon }: { role: string, label: stri
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const urlSchoolCode = params.get('school') || params.get('code') || localStorage.getItem('last_school_code');
+    const explicitUrlCode = params.get('school') || params.get('code');
+    const urlSchoolCode = explicitUrlCode || localStorage.getItem('last_school_code');
+    if (explicitUrlCode) setIsSchoolLocked(true);
     if (urlSchoolCode) {
       const codeUpper = urlSchoolCode.trim().toUpperCase();
       setFormData((prev: any) => ({ ...prev, schoolCode: codeUpper }));
@@ -1036,6 +1125,7 @@ export function StaffRegister({ role, label, icon }: { role: string, label: stri
 
   const handleInputChange = (e: any) => {
     const { name, value } = e.target;
+    if (name === 'schoolCode' && isSchoolLocked) return;
     if (name === 'schoolCode') {
       localStorage.setItem('last_school_code', value.toUpperCase());
     }
@@ -1143,7 +1233,11 @@ export function StaffRegister({ role, label, icon }: { role: string, label: stri
     if (formData.password !== formData.confirmPassword) {
       showToast('Passwords do not match', 'error'); return;
     }
+    if (!termsAccepted) {
+      showToast('You must accept the Terms of Service and Privacy Policy to register.', 'warning'); return;
+    }
 
+    if (!turnstileToken) { showToast('Please complete the security verification challenge.', 'warning'); return; }
     setLoading(true);
     try {
       const payload = { 
@@ -1151,12 +1245,16 @@ export function StaffRegister({ role, label, icon }: { role: string, label: stri
         ...docs,
         name: `${formData.firstName} ${formData.lastName}`, 
         role, 
-        avatar: avatarPreview 
+        avatar: avatarPreview,
+        turnstileToken,
+        termsAccepted: true
       };
       await api.post('/api/auth/register-user', payload);
       showToast(`${label} registered successfully! Welcome to the team.`, 'success');
       navigate(`/${role.toLowerCase()}/login`);
     } catch (err: any) {
+      setTurnstileToken('');
+      setTurnstileResetKey(k => k + 1);
       showToast(err.response?.data?.error || 'Registration failed', 'error');
     } finally {
       setLoading(false);
@@ -1194,10 +1292,16 @@ export function StaffRegister({ role, label, icon }: { role: string, label: stri
                   <div className="form-group" style={{ marginBottom: 0 }}>
                     <label style={{ color: '#1d4ed8', fontWeight: 700 }}>School Access Code *</label>
                     <div style={{ display: 'flex', gap: '10px' }}>
-                      <input type="text" name="schoolCode" placeholder="e.g. ABC123" value={formData.schoolCode} onChange={handleInputChange} required style={{ flex: 1, textTransform: 'uppercase' }} />
-                      <button type="button" className="portal-btn-primary" onClick={verifySchool} disabled={verifying}>
-                        {verifying ? <><i className="fas fa-spinner fa-spin"></i> Verifying&hellip;</> : <><i className="fas fa-check-circle"></i> Verify</>}
-                      </button>
+                      <input type="text" name="schoolCode" placeholder="e.g. ABC123" value={formData.schoolCode} onChange={handleInputChange} readOnly={isSchoolLocked} disabled={isSchoolLocked} required style={{ flex: 1, textTransform: 'uppercase', ...(isSchoolLocked ? { background: '#f1f5f9', color: '#334155', cursor: 'not-allowed', fontWeight: 700 } : {}) }} />
+                      {isSchoolLocked ? (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '0 14px', borderRadius: 8, background: '#e2e8f0', color: '#475569', fontSize: '0.82rem', fontWeight: 700 }}>
+                          <i className="fas fa-lock" /> Locked
+                        </span>
+                      ) : (
+                        <button type="button" className="portal-btn-primary" onClick={verifySchool} disabled={verifying}>
+                          {verifying ? <><i className="fas fa-spinner fa-spin"></i> Verifying&hellip;</> : <><i className="fas fa-check-circle"></i> Verify</>}
+                        </button>
+                      )}
                     </div>
                     {schoolData && (
                       <div style={{ marginTop: '8px', padding: '8px 12px', background: '#dcfce7', borderRadius: '8px', color: '#16a34a', fontWeight: 700, fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -1275,6 +1379,8 @@ export function StaffRegister({ role, label, icon }: { role: string, label: stri
                     <input type="date" name="dateOfLeaving" value={formData.dateOfLeaving} onChange={handleInputChange} />
                   </div>
                 </div>
+                <PolicyConsentCheckbox checked={termsAccepted} onChange={setTermsAccepted} />
+                <TurnstileWidget onVerify={setTurnstileToken} resetKey={turnstileResetKey} />
                 <div className="btn-row">
                   <button type="button" className="btn-prev" onClick={prevStep}>Back</button>
                   <button type="button" className="btn-next" onClick={nextStep}>Continue</button>

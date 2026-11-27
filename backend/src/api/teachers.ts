@@ -225,6 +225,12 @@ router.get('/assignments', requireAuth, requireRole('TEACHER', 'SCHOOL_ADMIN'), 
         ...(teacherId ? { teacherId } : {})
       },
       include: { 
+        teacher: {
+          select: {
+            id: true,
+            user: { select: { id: true, name: true } }
+          }
+        },
         class: { 
           select: { 
             id: true, 

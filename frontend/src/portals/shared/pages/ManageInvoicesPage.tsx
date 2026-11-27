@@ -8,6 +8,7 @@ import '../../../styles/portal.css';
 import { useReactToPrint } from 'react-to-print';
 import { useTerminology } from '../../../hooks/useTerminology';
 import { useAccountingQuery, invalidateAllAccountingKeys } from '../../../hooks/useAccountingQuery';
+import StudentLedgersPage from './StudentLedgersPage';
 
 const exportToCSV = (title: string, headers: string[], dataRows: string[][]) => {
   const content = [
@@ -70,8 +71,16 @@ interface Payment {
   receiptNumber?: string;
 }
 
+interface InvoiceLineItem {
+  id?: string;
+  name: string;
+  description?: string;
+  amount: number;
+}
+
 interface Invoice {
   id: string;
+  invoiceNumber?: string;
   student: { id?: string; studentId?: string; name: string; class?: { name: string } | null };
   feeGroup?: { name: string } | null;
   description: string;
@@ -81,6 +90,7 @@ interface Invoice {
   status: string;
   dueDate: string;
   createdAt: string;
+  items?: InvoiceLineItem[];
   payments: Payment[];
 }
 
@@ -99,7 +109,9 @@ const getEffectiveStatus = (inv: Invoice): 'paid' | 'partial' | 'unpaid' | 'over
   return 'unpaid';
 };
 
-export default function ManageInvoicesPage() {
+export default function ManageInvoicesPage({ initialSubTab = 'invoices' }: { initialSubTab?: 'invoices' | 'statements' }) {
+  const [subTab, setSubTab] = useState<'invoices' | 'statements'>(initialSubTab);
+  useEffect(() => { setSubTab(initialSubTab); }, [initialSubTab]);
   const { t } = useTerminology();
   const { showToast } = useToast();
   const [templateConfig, setTemplateConfig] = useState<ReceiptTemplateConfig | null>(null);
@@ -299,6 +311,28 @@ export default function ManageInvoicesPage() {
 
   return (
     <div className="portal-container" style={{ padding: '0 0 40px 0', width: '100%' }}>
+      {/* Sub-view Switcher: Invoices & Receipts vs Student Statements */}
+      <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: 4, borderRadius: 10, marginBottom: 18, border: '1px solid #e2e8f0', gap: 4 }}>
+        <button
+          type="button"
+          onClick={() => setSubTab('invoices')}
+          style={{ padding: '7px 16px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: '0.84rem', fontWeight: subTab === 'invoices' ? 700 : 600, background: subTab === 'invoices' ? '#fff' : 'transparent', color: subTab === 'invoices' ? '#0369a1' : '#64748b', boxShadow: subTab === 'invoices' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+        >
+          <i className="fas fa-file-invoice" /> Invoices & Receipts
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('statements')}
+          style={{ padding: '7px 16px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: '0.84rem', fontWeight: subTab === 'statements' ? 700 : 600, background: subTab === 'statements' ? '#fff' : 'transparent', color: subTab === 'statements' ? '#0369a1' : '#64748b', boxShadow: subTab === 'statements' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+        >
+          <i className="fas fa-book-open" /> Student Statements & Ledgers
+        </button>
+      </div>
+
+      {subTab === 'statements' ? (
+        <StudentLedgersPage />
+      ) : (
+        <>
       {/* Page Title & Subtitle */}
       <div style={{ marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
         <div>
@@ -564,14 +598,38 @@ export default function ManageInvoicesPage() {
                         {/* Invoice Info */}
                         <td style={{ padding: '14px 18px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span style={{ fontFamily: 'monospace', fontWeight: 800, fontSize: '0.78rem', background: '#f1f5f9', color: '#475569', padding: '2px 6px', borderRadius: 6 }}>
-                              {inv.id.slice(0, 8)}
+                            <span style={{ fontFamily: 'monospace', fontWeight: 800, fontSize: '0.78rem', background: '#eff6ff', color: '#2563eb', padding: '2px 7px', borderRadius: 6, border: '1px solid #bfdbfe' }}>
+                              {inv.invoiceNumber || inv.id.slice(0, 8)}
                             </span>
                             <span style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.9rem' }}>
-                              {inv.description || inv.feeGroup?.name || 'Tuition & Amenities Fee'}
+                              {(inv.description || inv.feeGroup?.name || 'Tuition & Amenities Fee').replace(/^\[INV-[^\]]+\]\s*/i, '').replace(/\s*\([^)]*\)\s*$/, '')}
                             </span>
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: 3 }}>
+                          {inv.items && inv.items.length > 0 && (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
+                              {inv.items.map((it, idx) => (
+                                <span
+                                  key={it.id || idx}
+                                  style={{
+                                    fontSize: '0.73rem',
+                                    fontWeight: 600,
+                                    background: '#f8fafc',
+                                    color: '#334155',
+                                    border: '1px solid #e2e8f0',
+                                    padding: '2px 7px',
+                                    borderRadius: 6,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: 4
+                                  }}
+                                >
+                                  <span>{it.name}:</span>
+                                  <strong style={{ color: '#0f172a' }}>{formatCurrency(it.amount)}</strong>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: 4 }}>
                             Posted: {new Date(inv.createdAt).toLocaleDateString()}
                           </div>
                         </td>
@@ -952,7 +1010,7 @@ export default function ManageInvoicesPage() {
                         <div style={{ textAlign: 'right' }}>
                           <div style={{ fontSize: '1.8rem', fontWeight: 900, color: '#0f172a', letterSpacing: '0.05em' }}>INVOICE</div>
                           <div style={{ fontSize: '0.85rem', color: '#64748b', marginTop: 4, fontFamily: 'monospace' }}>
-                            INV-{selectedInvoice.id.slice(0, 8).toUpperCase()}
+                            {selectedInvoice.invoiceNumber || `INV-${selectedInvoice.id.slice(0, 8).toUpperCase()}`}
                           </div>
                         </div>
                       </div>
@@ -982,14 +1040,27 @@ export default function ManageInvoicesPage() {
                             </tr>
                           </thead>
                           <tbody>
-                            <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                              <td style={{ padding: '14px 12px', fontWeight: 600, color: '#0f172a' }}>
-                                {selectedInvoice.description || selectedInvoice.feeGroup?.name || 'Tuition & Amenities Fee'}
-                              </td>
-                              <td style={{ padding: '14px 12px', textAlign: 'right', fontWeight: 800, color: '#0f172a' }}>
-                                {formatCurrency(selectedInvoice.amount)}
-                              </td>
-                            </tr>
+                            {selectedInvoice.items && selectedInvoice.items.length > 0 ? (
+                              selectedInvoice.items.map((item, idx) => (
+                                <tr key={item.id || idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                  <td style={{ padding: '12px', fontWeight: 600, color: '#0f172a' }}>
+                                    {item.name}
+                                  </td>
+                                  <td style={{ padding: '12px', textAlign: 'right', fontWeight: 800, color: '#0f172a' }}>
+                                    {formatCurrency(item.amount)}
+                                  </td>
+                                </tr>
+                              ))
+                            ) : (
+                              <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                <td style={{ padding: '14px 12px', fontWeight: 600, color: '#0f172a' }}>
+                                  {selectedInvoice.description || selectedInvoice.feeGroup?.name || 'Tuition & Amenities Fee'}
+                                </td>
+                                <td style={{ padding: '14px 12px', textAlign: 'right', fontWeight: 800, color: '#0f172a' }}>
+                                  {formatCurrency(selectedInvoice.amount)}
+                                </td>
+                              </tr>
+                            )}
                             {selectedInvoice.discount > 0 && (
                               <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
                                 <td style={{ padding: '10px 12px', color: '#dc2626', fontWeight: 600 }}>Scholarship / Discount Applied</td>
@@ -1052,6 +1123,8 @@ export default function ManageInvoicesPage() {
         templateConfig={templateConfig}
         school={school}
       />
+        </>
+      )}
     </div>
   );
 }

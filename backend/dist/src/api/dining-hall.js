@@ -210,6 +210,105 @@ router.post('/menu', async (req, res) => {
     }
 });
 /**
+ * @route   GET /api/dining-hall/dietary-records
+ * @desc    Fetch all students with medical form allergies and uploaded doctor's notes for kitchen/dining planning
+ */
+router.get('/dietary-records', async (req, res) => {
+    const schoolId = req.user.schoolId;
+    try {
+        const [studentsWithProfiles, doctorNoteComplaints] = await Promise.all([
+            prisma_1.default.student.findMany({
+                where: { schoolId },
+                include: {
+                    class: true,
+                    healthProfile: true,
+                    user: {
+                        include: {
+                            clinicPatient: true
+                        }
+                    }
+                },
+                orderBy: { name: 'asc' }
+            }),
+            prisma_1.default.clinicComplaint.findMany({
+                where: {
+                    schoolId,
+                    title: { startsWith: "[Allergy Doctor's Note]" }
+                },
+                orderBy: { createdAt: 'desc' }
+            })
+        ]);
+        const notesByStudentId = {};
+        const notesByUserId = {};
+        for (const r of doctorNoteComplaints) {
+            let meta = {};
+            try {
+                if (r.medicine && r.medicine.startsWith('{')) {
+                    meta = JSON.parse(r.medicine);
+                }
+            }
+            catch {
+                // ignore
+            }
+            const parsed = {
+                id: r.id,
+                allergies: meta.allergies || '',
+                dietaryNotes: meta.dietaryNotes || '',
+                doctorOrClinic: meta.doctorOrClinic || 'Attending Physician',
+                fileUrl: meta.fileUrl || null,
+                fileName: meta.fileName || null,
+                uploadedBy: meta.uploadedBy || 'Parent / Guardian',
+                uploadedAt: new Date(r.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+            };
+            if (meta.studentId) {
+                if (!notesByStudentId[meta.studentId])
+                    notesByStudentId[meta.studentId] = [];
+                notesByStudentId[meta.studentId].push(parsed);
+            }
+            if (r.userId) {
+                if (!notesByUserId[r.userId])
+                    notesByUserId[r.userId] = [];
+                notesByUserId[r.userId].push(parsed);
+            }
+        }
+        const dietaryRecords = studentsWithProfiles
+            .map(s => {
+            const studentNotes = [
+                ...(notesByStudentId[s.id] || []),
+                ...(s.userId ? (notesByUserId[s.userId] || []) : [])
+            ].filter((v, idx, arr) => arr.findIndex(x => x.id === v.id) === idx);
+            const rawAllergies = [
+                s.healthProfile?.allergies,
+                s.user?.clinicPatient?.allergies,
+                ...studentNotes.map(n => n.allergies)
+            ]
+                .filter(Boolean)
+                .join(',');
+            const allergies = Array.from(new Set(rawAllergies
+                .split(',')
+                .map(a => a.trim())
+                .filter(a => a.length > 0 && a.toLowerCase() !== 'none' && a.toLowerCase() !== 'none recorded')));
+            const latestDietNote = studentNotes.find(n => n.dietaryNotes)?.dietaryNotes || '';
+            return {
+                studentId: s.id,
+                admissionNumber: s.studentId,
+                studentName: s.name,
+                className: s.class?.name || 'Unassigned',
+                boardingStatus: s.boardingStatus || 'Day',
+                allergies,
+                dietaryNotes: latestDietNote,
+                doctorNotes: studentNotes
+            };
+        })
+            .filter(rec => rec.allergies.length > 0 || rec.doctorNotes.length > 0 || Boolean(rec.dietaryNotes));
+        res.json(dietaryRecords);
+    }
+    catch (error) {
+        console.error('Fetch dietary records error:', error);
+        res.status(500).json({ error: 'Failed to fetch student dietary records' });
+    }
+});
+/**
  * @route   GET /api/dining-hall/reports
  * @desc    Fetch submitted dining hall service reports
  */

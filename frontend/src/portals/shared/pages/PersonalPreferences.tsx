@@ -119,14 +119,14 @@ export default function PersonalPreferences() {
 
   if (fetching) {
     return (
-      <div className="portal-container" style={{ padding: '24px', maxWidth: '900px', margin: '0 auto' }}>
+      <div className="portal-container" style={{ padding: '16px 0', maxWidth: '900px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
         <SkeletonLoader type="form" />
       </div>
     );
   }
 
   return (
-    <div className="portal-container" style={{ padding: '24px', maxWidth: '900px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '16px 0', maxWidth: '900px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       <div className="portal-page-header" style={{ marginBottom: 24 }}>
         <h1 style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '1.6rem', fontWeight: 700, color: '#0f172a' }}>
           <i className="fas fa-user-cog" style={{ color: 'var(--school-primary, #0284c7)' }} />
@@ -152,8 +152,8 @@ export default function PersonalPreferences() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {/* Email Toggle */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 16px', background: '#f8fafc', borderRadius: 8, border: '1px solid #f1f5f9' }}>
-              <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '14px 16px', background: '#f8fafc', borderRadius: 8, border: '1px solid #f1f5f9' }}>
+              <div style={{ flex: '1 1 auto', minWidth: 0 }}>
                 <div style={{ fontWeight: 600, color: '#1e293b', fontSize: '0.95rem' }}>Email Notifications</div>
                 <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: 2 }}>
                   Sent to your registered email: <strong style={{ color: '#0284c7' }}>{user?.email || 'N/A'}</strong>
@@ -181,8 +181,8 @@ export default function PersonalPreferences() {
             </div>
 
             {/* Browser Notifications Toggle */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 16px', background: '#f8fafc', borderRadius: 8, border: '1px solid #f1f5f9' }}>
-              <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '14px 16px', background: '#f8fafc', borderRadius: 8, border: '1px solid #f1f5f9' }}>
+              <div style={{ flex: '1 1 auto', minWidth: 0 }}>
                 <div style={{ fontWeight: 600, color: '#1e293b', fontSize: '0.95rem' }}>Browser Push Notifications</div>
                 <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: 2 }}>
                   Desktop and mobile browser alerts on this device (Permission: <span style={{ textTransform: 'capitalize', fontWeight: 600, color: browserPermission === 'granted' ? '#16a34a' : '#ea580c' }}>{browserPermission}</span>)
@@ -229,8 +229,8 @@ export default function PersonalPreferences() {
 
             {/* WhatsApp Alerts Toggle + Number */}
             <div style={{ padding: '14px 16px', background: '#f8fafc', borderRadius: 8, border: '1px solid #f1f5f9' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: prefs.whatsappAlerts ? 12 : 0 }}>
-                <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: prefs.whatsappAlerts ? 12 : 0 }}>
+                <div style={{ flex: '1 1 auto', minWidth: 0 }}>
                   <div style={{ fontWeight: 600, color: '#1e293b', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: 6 }}>
                     <i className="fab fa-whatsapp" style={{ color: '#22c55e' }} /> WhatsApp Alerts
                   </div>
@@ -276,8 +276,8 @@ export default function PersonalPreferences() {
             </div>
 
             {/* SMS Fallback Toggle */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 16px', background: '#f8fafc', borderRadius: 8, border: '1px solid #f1f5f9' }}>
-              <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '14px 16px', background: '#f8fafc', borderRadius: 8, border: '1px solid #f1f5f9' }}>
+              <div style={{ flex: '1 1 auto', minWidth: 0 }}>
                 <div style={{ fontWeight: 600, color: '#1e293b', fontSize: '0.95rem' }}>SMS Fallback Alerts</div>
                 <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: 2 }}>
                   Receive urgent cellular text alerts if WhatsApp or Email is unreachable.
@@ -324,7 +324,7 @@ export default function PersonalPreferences() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 12 }}>
             {[
               { id: 'off', label: 'Off', desc: 'No scheduled digest summaries' },
               { id: 'daily', label: 'Daily', desc: isBursar ? 'Daily revenue & payment collection digest' : 'End-of-day activity and schedule briefing' },
@@ -386,6 +386,46 @@ export default function PersonalPreferences() {
               <option value="sn">ChiShona</option>
               <option value="nd">isiNdebele</option>
             </select>
+          </div>
+        </div>
+
+        {/* CARD 4: Onboarding & Interactive Tutorial */}
+        <div className="portal-card" style={{ background: '#fff', borderRadius: 12, padding: 24, border: '1px solid #e2e8f0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '1 1 260px' }}>
+              <div style={{ width: 38, height: 38, borderRadius: 8, background: '#dbeafe', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <i className="fas fa-graduation-cap" />
+              </div>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#1e293b' }}>Onboarding & Interactive Tutorial</h3>
+                <p style={{ margin: '2px 0 0', fontSize: '0.82rem', color: '#64748b' }}>
+                  Replay the guided role walkthrough and interactive setup checklist at any time.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                showToast('Restarting interactive role tutorial...', 'info');
+                window.dispatchEvent(new CustomEvent('acadex:replay-tutorial'));
+              }}
+              className="portal-btn portal-btn-secondary"
+              style={{
+                padding: '10px 18px',
+                fontSize: '0.88rem',
+                fontWeight: 700,
+                color: '#2563eb',
+                background: '#eff6ff',
+                border: '1px solid #bfdbfe',
+                borderRadius: 8,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                cursor: 'pointer'
+              }}
+            >
+              <i className="fas fa-redo-alt" /> Replay Tutorial
+            </button>
           </div>
         </div>
 

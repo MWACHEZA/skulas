@@ -34,7 +34,7 @@ interface TillSession {
   float: number;
 }
 
-type PaymentMethod = 'WALLET' | 'CASH_USD' | 'CASH_ZIG' | 'ECOCASH' | 'CARD';
+type PaymentMethod = 'CARD' | 'CASH_USD' | 'CASH_ZIG' | 'ECOCASH';
 
 interface POSReceipt {
   receiptNo: string;
@@ -85,14 +85,13 @@ export default function FastPOSTerminal() {
 
   // Cart & Checkout
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('WALLET');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CARD');
 
-  // Student Wallet Search
+  // Optional Student Lookup for POS Receipt
   const [studentSearch, setStudentSearch] = useState('');
   const [searchingStudents, setSearchingStudents] = useState(false);
   const [searchResults, setSearchResults] = useState<StudentRecord[]>([]);
   const [selectedStudent, setSelectedStudent] = useState<StudentRecord | null>(null);
-  const [walletBalance, setWalletBalance] = useState<number | null>(null);
 
   // Cash change calculator
   const [tenderedAmount, setTenderedAmount] = useState('');
@@ -179,17 +178,10 @@ export default function FastPOSTerminal() {
     return () => clearTimeout(timer);
   }, [studentSearch]);
 
-  const selectStudent = async (st: StudentRecord) => {
+  const selectStudent = (st: StudentRecord) => {
     setSelectedStudent(st);
     setStudentSearch(`${st.name} (${st.studentId})`);
     setSearchResults([]);
-
-    try {
-      const res = await api.get(`/api/wallets/${st.id}`);
-      setWalletBalance(res.data?.balance ?? 0);
-    } catch {
-      setWalletBalance(null);
-    }
   };
 
   // Cart operations
@@ -229,7 +221,6 @@ export default function FastPOSTerminal() {
     setCart([]);
     setSelectedStudent(null);
     setStudentSearch('');
-    setWalletBalance(null);
     setTenderedAmount('');
   };
 
@@ -243,21 +234,9 @@ export default function FastPOSTerminal() {
       return;
     }
 
-    if (paymentMethod === 'WALLET') {
-      if (!selectedStudent) {
-        showToast('Please search and select a student for wallet checkout', 'warning');
-        return;
-      }
-      if (walletBalance !== null && walletBalance < subtotalUSD) {
-        showToast(`Insufficient student wallet balance! Needed: $${subtotalUSD.toFixed(2)}, Available: $${walletBalance.toFixed(2)}`, 'error');
-        return;
-      }
-    }
-
     setProcessing(true);
     try {
-      const payloadMethod = paymentMethod === 'WALLET' ? 'WALLET' :
-        paymentMethod === 'CARD' ? 'CARD' :
+      const payloadMethod = paymentMethod === 'CARD' ? 'CARD' :
         paymentMethod === 'ECOCASH' ? 'ECOCASH' : 'CASH';
 
       if (posMode === 'UNIFORMS') {
@@ -284,7 +263,7 @@ export default function FastPOSTerminal() {
         paymentMethod,
         studentName: selectedStudent ? selectedStudent.name : null,
         studentId: selectedStudent ? selectedStudent.studentId : null,
-        newBalance: walletBalance !== null ? Math.max(0, walletBalance - subtotalUSD) : null,
+        newBalance: null,
         tendered: parseFloat(tenderedAmount || '0')
       };
 
@@ -613,15 +592,15 @@ export default function FastPOSTerminal() {
             )}
           </div>
 
-          {/* Student Search / Wallet Lookup */}
+          {/* Optional Student Lookup for Receipt */}
           <div style={{ padding: '12px 16px', background: '#f8fafc', borderTop: '1px solid #e2e8f0', borderBottom: '1px solid #e2e8f0' }}>
             <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: 6 }}>
-              Student Wallet Lookup
+              Student Lookup (Optional — for Receipt)
             </label>
             <div style={{ position: 'relative' }}>
               <input
                 type="text"
-                placeholder="Type student name or ID..."
+                placeholder="Type student name or ID (optional)..."
                 className="portal-input"
                 style={{ width: '100%', fontSize: '0.85rem' }}
                 value={studentSearch}
@@ -629,7 +608,6 @@ export default function FastPOSTerminal() {
                   setStudentSearch(e.target.value);
                   if (selectedStudent && e.target.value !== selectedStudent.name) {
                     setSelectedStudent(null);
-                    setWalletBalance(null);
                   }
                 }}
               />
@@ -654,17 +632,14 @@ export default function FastPOSTerminal() {
             )}
 
             {selectedStudent && (
-              <div style={{ marginTop: 8, padding: 8, borderRadius: 6, backgroundColor: walletBalance !== null && walletBalance >= subtotalUSD ? '#f0fdf4' : '#fef2f2', border: '1px solid #cbd5e1', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ marginTop: 8, padding: 8, borderRadius: 6, backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
                   <div style={{ fontWeight: 700, fontSize: '0.85rem', color: '#1e293b' }}>{selectedStudent.name}</div>
                   <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{selectedStudent.studentId} &bull; {selectedStudent.class?.name}</div>
                 </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Pocket Balance</div>
-                  <strong style={{ color: walletBalance !== null && walletBalance >= subtotalUSD ? '#166534' : '#b91c1c' }}>
-                    ${walletBalance?.toFixed(2) || '0.00'}
-                  </strong>
-                </div>
+                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#1d4ed8', background: '#dbeafe', padding: '2px 8px', borderRadius: 10 }}>
+                  Tagged for Receipt
+                </span>
               </div>
             )}
           </div>
@@ -672,15 +647,14 @@ export default function FastPOSTerminal() {
           {/* Payment Method Selector */}
           <div style={{ padding: '12px 16px', borderBottom: '1px solid #f1f5f9' }}>
             <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: 6 }}>
-              Payment Method
+              Payment Method (Bank Card or Cash)
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
               {[
-                { id: 'WALLET', label: 'Wallet', icon: 'fa-wallet' },
+                { id: 'CARD', label: 'POS Bank Card', icon: 'fa-credit-card' },
                 { id: 'CASH_USD', label: 'USD Cash', icon: 'fa-dollar-sign' },
                 { id: 'CASH_ZIG', label: 'ZiG Cash', icon: 'fa-coins' },
-                { id: 'ECOCASH', label: 'EcoCash', icon: 'fa-mobile-alt' },
-                { id: 'CARD', label: 'POS Card', icon: 'fa-credit-card' }
+                { id: 'ECOCASH', label: 'EcoCash', icon: 'fa-mobile-alt' }
               ].map(m => (
                 <button
                   key={m.id}

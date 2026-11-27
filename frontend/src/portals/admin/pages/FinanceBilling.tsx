@@ -283,25 +283,25 @@ export default function FinanceBilling() {
 
   return (
     <>
-      <div className="portal-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-        <div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0 }}>Fees Billing & Ledger Transactions</h1>
-          <p style={{ margin: 0, color: '#64748b' }}>
+      <div className="portal-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20, flexWrap: 'wrap', gap: 14 }}>
+        <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+          <h1 style={{ fontSize: 'clamp(1.2rem, 4vw, 1.5rem)', fontWeight: 800, margin: 0 }}>Fees Billing & Ledger Transactions</h1>
+          <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.88rem', lineHeight: 1.45 }}>
             Unified audit desk: query student invoices, confirmed receipts, and ledger statements in one view.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <Link to="/admin/fee-groups" className="portal-btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none', background: '#f8fafc', border: '1px solid #cbd5e1', color: '#0f172a', fontWeight: 700, padding: '8px 16px', borderRadius: '8px' }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <Link to="/admin/fee-groups" className="portal-btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, textDecoration: 'none', background: '#f8fafc', border: '1px solid #cbd5e1', color: '#0f172a', fontWeight: 700, padding: '8px 14px', borderRadius: '8px', whiteSpace: 'nowrap', fontSize: '0.85rem' }}>
             <i className="fas fa-layer-group" style={{ color: '#2563eb' }}></i>Manage Fee Groups
           </Link>
-          <button className="portal-btn-primary" onClick={openEmitModal}>
+          <button className="portal-btn-primary" onClick={openEmitModal} style={{ whiteSpace: 'nowrap', fontSize: '0.85rem', padding: '8px 14px' }}>
             <i className="fas fa-file-invoice-dollar mr-2"></i>Emit Fee Invoice
           </button>
         </div>
       </div>
 
       {/* Tabs bar */}
-      <div style={{ display: 'flex', gap: 8, borderBottom: '2px solid #e2e8f0', marginBottom: 20 }}>
+      <div style={{ display: 'flex', gap: 8, borderBottom: '2px solid #e2e8f0', marginBottom: 20, overflowX: 'auto', WebkitOverflowScrolling: 'touch', flexWrap: 'nowrap' }}>
         {[
           { id: 'invoices', label: 'Invoices & Demands', icon: 'fas fa-file-invoice' },
           { id: 'receipts', label: 'Receipts & Paid Funds', icon: 'fas fa-check-circle' },
@@ -311,17 +311,7 @@ export default function FinanceBilling() {
             key={t.id}
             onClick={() => handleTabChange(t.id as BillingTab)}
             style={{
-              padding: '12px 20px',
-              border: 'none',
-              background: 'none',
-              borderBottom: activeTab === t.id ? '3px solid #2563eb' : '3px solid transparent',
-              color: activeTab === t.id ? '#2563eb' : '#64748b',
-              fontWeight: activeTab === t.id ? 800 : 600,
-              fontSize: '0.95rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8
+              padding: '10px 14px', border: 'none', background: 'none', borderBottom: activeTab === t.id ? '3px solid #2563eb' : '3px solid transparent', color: activeTab === t.id ? '#2563eb' : '#64748b', fontWeight: activeTab === t.id ? 800 : 600, fontSize: '0.88rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', flexShrink: 0
             }}
           >
             <i className={t.icon}></i>
@@ -333,7 +323,7 @@ export default function FinanceBilling() {
       {/* Search & Cross-Cutting Filters */}
       <div className="portal-card" style={{ padding: '16px 20px', marginBottom: 20 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ flex: '1 1 280px', maxWidth: 450 }}>
+          <div style={{ flex: '1 1 min(100%, 260px)', maxWidth: 450, minWidth: 0 }}>
             <SearchInput
               placeholder="Search by student name, ID, or receipt/invoice ref..."
               value={searchTerm}
@@ -348,7 +338,7 @@ export default function FinanceBilling() {
                 className="portal-input"
                 value={statusFilter}
                 onChange={e => setStatusFilter(e.target.value)}
-                style={{ width: 140 }}
+                style={{ minWidth: 145, width: 'auto' }}
               >
                 <option value="ALL">All Statuses</option>
                 <option value="PAID">Paid</option>
@@ -362,7 +352,7 @@ export default function FinanceBilling() {
                 className="portal-input"
                 value={methodFilter}
                 onChange={e => setMethodFilter(e.target.value)}
-                style={{ width: 160 }}
+                style={{ minWidth: 185, width: 'auto' }}
               >
                 <option value="ALL">All Payment Methods</option>
                 <option value="cash">USD Cash</option>
@@ -427,13 +417,13 @@ export default function FinanceBilling() {
           <>
             {/* View 1: Invoices */}
             {activeTab === 'invoices' && (
-              <div className="portal-card-body portal-card-body-flat">
+              <div className="portal-card-body portal-card-body-flat" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
                 {filteredInvoices.length === 0 ? (
                   <div style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>
                     No invoices matching query criteria.
                   </div>
                 ) : (
-                  <table className="portal-table">
+                  <table className="portal-table" style={{ minWidth: 720 }}>
                     <thead>
                       <tr>
                         <th>Invoice Ref</th>
@@ -483,13 +473,13 @@ export default function FinanceBilling() {
 
             {/* View 2: Receipts / Payments */}
             {activeTab === 'receipts' && (
-              <div className="portal-card-body portal-card-body-flat">
+              <div className="portal-card-body portal-card-body-flat" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
                 {filteredReceipts.length === 0 ? (
                   <div style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>
                     No receipts recorded matching search.
                   </div>
                 ) : (
-                  <PaginatedTable className="portal-table">
+                  <PaginatedTable className="portal-table" style={{ minWidth: 700 }}>
                     <thead>
                       <tr>
                         <th>Receipt # / Ref</th>
@@ -566,13 +556,13 @@ export default function FinanceBilling() {
 
             {/* View 3: Student Balance Ledgers */}
             {activeTab === 'ledgers' && (
-              <div className="portal-card-body portal-card-body-flat">
+              <div className="portal-card-body portal-card-body-flat" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
                 {filteredLedgers.length === 0 ? (
                   <div style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>
                     No student ledger accounts found.
                   </div>
                 ) : (
-                  <PaginatedTable className="portal-table">
+                  <PaginatedTable className="portal-table" style={{ minWidth: 700 }}>
                     <thead>
                       <tr>
                         <th>Student ID</th>
@@ -590,7 +580,7 @@ export default function FinanceBilling() {
                         return (
                           <tr key={led.studentId || idx}>
                             <td style={{ fontFamily: 'monospace', fontWeight: 600 }}>{led.studentId}</td>
-                            <td><strong>{led.studentName || led.name}</strong></td>
+                            <td style={{ minWidth: 150, whiteSpace: 'nowrap' }}><strong>{led.studentName || led.name}</strong></td>
                             <td>{led.className || 'Class'}</td>
                             <td>{formatCurrency(led.totalBilled || 0)}</td>
                             <td style={{ color: '#059669', fontWeight: 600 }}>{formatCurrency(led.totalPaid || 0)}</td>

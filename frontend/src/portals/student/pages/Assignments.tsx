@@ -602,8 +602,8 @@ export default function StudentAssignments() {
 
             <div className="modal-scroll-area">
               {/* Modal Header */}
-              <div className="modal-header">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+              <div className="assignment-modal-header">
+                <div className="assignment-modal-badges" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
                   <span className={`type-pill ${(selectedAssignment.type || selectedAssignment.category || 'homework').toLowerCase()}`}>
                     {(selectedAssignment.type || selectedAssignment.category || 'homework').replace('_', ' ')}
                   </span>
@@ -613,8 +613,8 @@ export default function StudentAssignments() {
                   {getStatusBadge(selectedAssignment)}
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h2>{selectedAssignment.title}</h2>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px', marginBottom: '8px' }}>
+                  <h2 className="assignment-modal-title" style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', flex: '1 1 200px', wordBreak: 'break-word' }}>{selectedAssignment.title}</h2>
                   {timeLeft !== null && (
                     <div className={`timer-box ${timeLeft < 60 ? 'critical' : ''}`}>
                       <i className="fas fa-hourglass-half"></i> {formatTime(timeLeft)}

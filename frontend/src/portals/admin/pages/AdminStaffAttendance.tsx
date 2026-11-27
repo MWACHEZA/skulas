@@ -187,9 +187,9 @@ export default function AdminStaffAttendance() {
   });
 
   return (
-    <div style={{ padding: '24px 32px' }}>
+    <div style={{ padding: '16px 0' }}>
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, flexWrap: 'wrap', gap: 16 }}>
         <div>
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
             <i className="fas fa-id-badge" style={{ marginRight: 12, color: '#6366f1' }}></i>
@@ -199,11 +199,11 @@ export default function AdminStaffAttendance() {
             Automated biometric punch processing (15-min background job), tardiness monitoring, and approved leave cross-checks.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 12 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <a
             href="/admin/attendance"
             className="portal-btn-ghost"
-            style={{ padding: '8px 18px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8 }}
+            style={{ padding: '8px 16px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}
           >
             <i className="fas fa-user-check" style={{ color: '#2563eb' }}></i>
             Student Attendance Desk
@@ -229,11 +229,11 @@ export default function AdminStaffAttendance() {
       </div>
 
       {/* Canonical Navigation Tabs */}
-      <div style={{ display: 'flex', gap: 8, borderBottom: '2px solid #e2e8f0', marginBottom: 24, overflowX: 'auto', paddingBottom: 4 }}>
+      <div style={{ display: 'flex', gap: 8, borderBottom: '2px solid #e2e8f0', marginBottom: 24, overflowX: 'auto', paddingBottom: 8, flexWrap: 'wrap' }}>
         <button
           onClick={() => handleTabChange('daily-summary')}
           className={currentTab === 'daily-summary' ? 'portal-btn-primary' : 'portal-btn-ghost'}
-          style={{ padding: '10px 20px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}
+          style={{ padding: '9px 14px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', fontSize: '0.88rem' }}
         >
           <i className="fas fa-calendar-day"></i>
           Daily Summary
@@ -242,7 +242,7 @@ export default function AdminStaffAttendance() {
         <button
           onClick={() => handleTabChange('late-comers')}
           className={currentTab === 'late-comers' ? 'portal-btn-primary' : 'portal-btn-ghost'}
-          style={{ padding: '10px 20px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}
+          style={{ padding: '9px 14px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', fontSize: '0.88rem' }}
         >
           <i className="fas fa-user-clock"></i>
           Late Comers
@@ -251,7 +251,7 @@ export default function AdminStaffAttendance() {
         <button
           onClick={() => handleTabChange('raw-logs')}
           className={currentTab === 'raw-logs' ? 'portal-btn-primary' : 'portal-btn-ghost'}
-          style={{ padding: '10px 20px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}
+          style={{ padding: '9px 14px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', fontSize: '0.88rem' }}
         >
           <i className="fas fa-microchip"></i>
           Raw Device Logs
@@ -260,7 +260,7 @@ export default function AdminStaffAttendance() {
         <button
           onClick={() => handleTabChange('leave-cross-check')}
           className={currentTab === 'leave-cross-check' ? 'portal-btn-primary' : 'portal-btn-ghost'}
-          style={{ padding: '10px 20px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}
+          style={{ padding: '9px 14px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', fontSize: '0.88rem' }}
         >
           <i className="fas fa-clipboard-check"></i>
           Leave Cross-Check
@@ -271,7 +271,7 @@ export default function AdminStaffAttendance() {
       <div className="portal-card" style={{ padding: 16, marginBottom: 20 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <label style={{ fontSize: '0.85rem', fontWeight: 700, color: '#475569' }}>Attendance Date:</label>
               <input
                 type="date"
@@ -281,13 +281,13 @@ export default function AdminStaffAttendance() {
               />
             </div>
             {currentTab === 'daily-summary' && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 220px', maxWidth: 320 }}>
                 <input
                   type="text"
                   placeholder="Search staff name or staff ID..."
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
-                  style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid #cbd5e1', minWidth: 260 }}
+                  style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid #cbd5e1', width: '100%' }}
                 />
               </div>
             )}
@@ -341,7 +341,7 @@ export default function AdminStaffAttendance() {
                 <div>No staff attendance records for this date.</div>
               </div>
             ) : (
-              <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '2px solid #cbd5e1' }}>
                     <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 800 }}>Staff Member</th>
@@ -418,7 +418,7 @@ export default function AdminStaffAttendance() {
          ────────────────────────────────────────────────────────────────────────── */}
       {currentTab === 'late-comers' && (
         <div className="portal-card" style={{ padding: 24 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
             <div>
               <h3 style={{ margin: 0, fontWeight: 800, color: '#0f172a' }}>
                 <i className="fas fa-user-clock" style={{ marginRight: 8, color: '#f59e0b' }}></i>
@@ -429,7 +429,7 @@ export default function AdminStaffAttendance() {
               </p>
             </div>
             {lateComersData && (
-              <div style={{ display: 'flex', gap: 12 }}>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                 <span style={{ backgroundColor: '#fffbeb', border: '1px solid #fde68a', color: '#b45309', padding: '6px 14px', borderRadius: 8, fontWeight: 700, fontSize: '0.85rem' }}>
                   Total Late: {lateComersData.totalLate}
                 </span>
@@ -451,7 +451,7 @@ export default function AdminStaffAttendance() {
               <div style={{ color: '#64748b', fontSize: '0.85rem', marginTop: 4 }}>All staff clocked in on or before 08:00 AM on {selectedDate}.</div>
             </div>
           ) : (
-            <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '2px solid #cbd5e1' }}>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 800 }}>Staff Member</th>
@@ -499,7 +499,7 @@ export default function AdminStaffAttendance() {
           TAB 3: Raw Device Logs & Punch Simulator
          ────────────────────────────────────────────────────────────────────────── */}
       {currentTab === 'raw-logs' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 380px) 1fr', gap: 24, alignItems: 'start' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 20, alignItems: 'start' }}>
           {/* Punch Simulator Panel */}
           <div className="portal-card" style={{ padding: 24 }}>
             <h3 style={{ margin: '0 0 16px', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -574,7 +574,7 @@ export default function AdminStaffAttendance() {
 
           {/* Raw Logs Stream Table */}
           <div className="portal-card" style={{ padding: 24 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 10 }}>
               <div>
                 <h3 style={{ margin: 0, fontWeight: 800, color: '#0f172a' }}>
                   <i className="fas fa-list-alt" style={{ marginRight: 8, color: '#6366f1' }}></i>
@@ -602,7 +602,7 @@ export default function AdminStaffAttendance() {
                 <div>No raw punches received for {selectedDate}.</div>
               </div>
             ) : (
-              <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '2px solid #cbd5e1' }}>
                     <th style={{ padding: '10px 14px', textAlign: 'left', fontWeight: 800 }}>Punch Time</th>
@@ -711,7 +711,7 @@ export default function AdminStaffAttendance() {
                 <div style={{ color: '#64748b', fontSize: '0.85rem' }}>Full workforce attendance accounted for on {selectedDate}.</div>
               </div>
             ) : (
-              <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '2px solid #cbd5e1' }}>
                     <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 800 }}>Staff Member</th>

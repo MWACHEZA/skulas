@@ -13,8 +13,7 @@ const navItems: NavItem[] = [
   { section: 'Finance', label: 'Invoices & Payments', icon: 'fas fa-receipt', to: '/supplier/invoices' },
   { section: 'Compliance', label: 'Compliance Status', icon: 'fas fa-shield-alt', to: '/supplier/compliance' },
   { label: 'Policies & Processes', icon: 'fas fa-book', to: '/supplier/policies' },
-  { section: 'Account', label: 'Messages', icon: 'fas fa-bell', to: '/supplier/messages' },
-  { label: 'Profile Settings', icon: 'fas fa-user-circle', to: '/supplier/profile' },
+  { section: 'Account', label: 'Profile Settings', icon: 'fas fa-user-circle', to: '/supplier/profile' },
   { label: 'Contact Us', icon: 'fas fa-headset', to: '/supplier/support' },
 ];
 

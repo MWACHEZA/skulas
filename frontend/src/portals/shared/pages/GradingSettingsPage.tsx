@@ -134,7 +134,7 @@ export default function GradingSettingsPage() {
   return (
     <div style={{ maxWidth: 1100, margin: '0 auto', paddingBottom: 40 }}>
       {/* Header */}
-      <div className="portal-page-header" style={{ marginBottom: 20 }}>
+      <div className="portal-page-header" style={{ marginBottom: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <h1 style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <i className="fas fa-award" style={{ color: '#0284c7' }} />
@@ -221,7 +221,7 @@ export default function GradingSettingsPage() {
 
           {/* Visual Scale Distribution Bar */}
           <div className="portal-card" style={{ padding: '18px 24px', borderRadius: 12, border: '1px solid #e2e8f0' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 6 }}>
               <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase' }}>
                 Score Range Visualization (0% – 100%)
               </span>
@@ -261,7 +261,7 @@ export default function GradingSettingsPage() {
 
           {/* Grading Levels Table */}
           <div className="portal-card" style={{ borderRadius: 12, overflow: 'hidden', border: '1px solid #e2e8f0' }}>
-            <div style={{ padding: '16px 20px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
               <h2 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#1e293b', margin: 0 }}>
                 Grading Bands &amp; Classification
               </h2>
@@ -287,7 +287,7 @@ export default function GradingSettingsPage() {
               </button>
             </div>
 
-            <PaginatedTable className="portal-table" style={{ margin: 0 }}>
+            <PaginatedTable className="portal-table" style={{ margin: 0, minWidth: 760 }}>
               <thead>
                 <tr style={{ background: '#f8fafc' }}>
                   <th style={{ padding: '12px 16px', width: 120 }}>Grade Symbol</th>
@@ -439,7 +439,9 @@ export default function GradingSettingsPage() {
                 borderTop: '1px solid #f1f5f9', 
                 display: 'flex', 
                 justifyContent: 'space-between', 
-                alignItems: 'center' 
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 12
               }}
             >
               <button 
@@ -451,7 +453,7 @@ export default function GradingSettingsPage() {
                 <i className="fas fa-plus mr-2" /> Add Grading Level
               </button>
 
-              <div style={{ display: 'flex', gap: 10 }}>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                 <button 
                   type="button" 
                   className="portal-btn-ghost" 

@@ -1,28 +1,11 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../../../lib/api';
 import { useToast } from '../../../context/ToastContext';
-import { useAuth } from '../../../contexts/AuthContext';
-import { SearchInput, ExportButton, SearchableCombobox, type ComboboxOption, SkeletonLoader, PaginatedTable } from '../../../components/shared';
+import { SearchInput, ExportButton, SkeletonLoader, PaginatedTable } from '../../../components/shared';
 import '../../../styles/portal.css';
 
-type CommunicationTab = 'messages' | 'announcements' | 'approvals';
-
-interface MessageItem {
-  id: string;
-  senderId: string;
-  recipientId: string;
-  subject: string;
-  body: string;
-  isRead: boolean;
-  createdAt: string;
-  sender?: {
-    id: string;
-    name: string;
-    role: string;
-    email: string;
-  };
-}
+type CommunicationTab = 'announcements' | 'approvals';
 
 interface AnnouncementItem {
   id: string;
@@ -48,44 +31,20 @@ interface ApprovalRequest {
 
 export default function AdminCommunication() {
   const { showToast } = useToast();
-  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab: CommunicationTab = (searchParams.get('tab') as CommunicationTab) || 'messages';
+  const rawTab = searchParams.get('tab');
+  const activeTab: CommunicationTab = rawTab === 'approvals' ? 'approvals' : 'announcements';
 
   const [loading, setLoading] = useState(true);
-  const [messages, setMessages] = useState<MessageItem[]>([]);
-  const [recipients, setRecipients] = useState<any[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [approvals, setApprovals] = useState<ApprovalRequest[]>([]);
 
   // Search
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Message Detail & Modals
-  const [selectedMessage, setSelectedMessage] = useState<MessageItem | null>(null);
-  const [showComposeModal, setShowComposeModal] = useState(false);
+  // Modals
   const [showAnnouncementModal, setShowAnnouncementModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-
-  // Forms
-  const [composeForm, setComposeForm] = useState<{
-    recipientIds: string[];
-    subject: string;
-    body: string;
-  }>({
-    recipientIds: [],
-    subject: '',
-    body: ''
-  });
-
-  const recipientOptions = useMemo<ComboboxOption[]>(() => {
-    return recipients.map(r => ({
-      value: r.id,
-      label: r.name,
-      subLabel: r.email,
-      badge: r.role || 'Member'
-    }));
-  }, [recipients]);
 
   const [announcementForm, setAnnouncementForm] = useState({
     title: '',
@@ -102,15 +61,7 @@ export default function AdminCommunication() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      // Always keep message recipients updated for instant compose access
-      api.get('/api/messages/users')
-        .then(rRes => setRecipients(Array.isArray(rRes.data) ? rRes.data : []))
-        .catch(err => console.error('Failed to load message recipients', err));
-
-      if (activeTab === 'messages') {
-        const mRes = await api.get('/api/messages');
-        setMessages(Array.isArray(mRes.data?.data) ? mRes.data.data : Array.isArray(mRes.data) ? mRes.data : []);
-      } else if (activeTab === 'announcements') {
+      if (activeTab === 'announcements') {
         const res = await api.get('/api/content/announcements?all=true');
         setAnnouncements(Array.isArray(res.data) ? res.data : []);
       } else if (activeTab === 'approvals') {
@@ -180,34 +131,6 @@ export default function AdminCommunication() {
     setSearchParams({ tab });
   };
 
-  // Send message
-  const handleSendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (composeForm.recipientIds.length === 0) {
-      showToast('Please select at least one recipient', 'error');
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const res = await api.post('/api/messages', {
-        recipientIds: composeForm.recipientIds,
-        subject: composeForm.subject,
-        body: composeForm.body
-      });
-      showToast('Message sent successfully', 'success');
-      setShowComposeModal(false);
-      setComposeForm({ recipientIds: [], subject: '', body: '' });
-      const newItems = res.data?.messages || (res.data ? [res.data] : []);
-      if (newItems.length > 0) {
-        setMessages(prev => [...newItems, ...prev]);
-      }
-    } catch (err) {
-      showToast('Failed to deliver message', 'error');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   // Publish announcement
   const handlePublishAnnouncement = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -239,13 +162,6 @@ export default function AdminCommunication() {
     showToast(`Request marked as ${status.toLowerCase()}`, status === 'APPROVED' ? 'success' : 'info');
   };
 
-  // Filtered messages
-  const filteredMessages = messages.filter(m =>
-    m.subject.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    m.body.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (m.sender?.name || '').toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
   // Filtered announcements
   const filteredAnnouncements = announcements.filter(a =>
     a.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -261,15 +177,7 @@ export default function AdminCommunication() {
   );
 
   const exportData: Record<string, any>[] =
-    activeTab === 'messages'
-      ? filteredMessages.map(m => ({
-          sender: m.sender?.name || 'Unknown',
-          email: m.sender?.email || 'N/A',
-          subject: m.subject || 'No Subject',
-          date: m.createdAt ? new Date(m.createdAt).toLocaleDateString() : '—',
-          status: m.isRead ? 'Read' : 'Unread'
-        }))
-      : activeTab === 'announcements'
+    activeTab === 'announcements'
       ? filteredAnnouncements.map(a => ({
           title: a.title,
           category: a.category,
@@ -288,35 +196,25 @@ export default function AdminCommunication() {
         }));
 
   return (
-    <div className="portal-container" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '16px 0', maxWidth: '1400px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       {/* Header */}
-      <div className="portal-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
-        <div>
-          <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '1.6rem', fontWeight: 700, color: '#1e293b' }}>
-            <i className="fas fa-comments" style={{ color: '#0284c7' }}></i>
-            Communication & Approval Inbox
+      <div className="portal-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
+        <div style={{ flex: '1 1 min(100%, 260px)', minWidth: 0 }}>
+          <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '1.6rem', fontWeight: 700, color: '#1e293b', flexWrap: 'wrap' }}>
+            <i className="fas fa-bullhorn" style={{ color: '#059669' }}></i>
+            Announcements &amp; Approvals Hub
           </h1>
           <p style={{ color: '#64748b', fontSize: '0.95rem', marginTop: '4px' }}>
-            Unified communication hub for staff & parent messages, official school broadcasts, and pending institutional sign-offs.
+            Official school broadcasts, circulars, and pending institutional sign-offs.
           </p>
         </div>
         <div>
-          {activeTab === 'messages' && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setShowComposeModal(true)}
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', background: '#0284c7', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
-            >
-              <i className="fas fa-paper-plane"></i> Compose Message
-            </button>
-          )}
           {activeTab === 'announcements' && (
             <button
               type="button"
               className="btn btn-primary"
               onClick={() => setShowAnnouncementModal(true)}
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', background: '#059669', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', background: '#059669', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600, whiteSpace: 'nowrap' }}
             >
               <i className="fas fa-bullhorn"></i> Post Broadcast
             </button>
@@ -334,31 +232,12 @@ export default function AdminCommunication() {
           marginBottom: '20px',
           background: '#fff',
           padding: '8px 12px 0 12px',
-          borderRadius: '8px 8px 0 0'
+          borderRadius: '8px 8px 0 0',
+          overflowX: 'auto',
+          WebkitOverflowScrolling: 'touch',
+          flexWrap: 'nowrap'
         }}
       >
-        <button
-          type="button"
-          onClick={() => handleTabChange('messages')}
-          style={{
-            padding: '10px 18px',
-            border: 'none',
-            background: 'none',
-            cursor: 'pointer',
-            fontWeight: activeTab === 'messages' ? 700 : 500,
-            color: activeTab === 'messages' ? '#0284c7' : '#64748b',
-            borderBottom: activeTab === 'messages' ? '3px solid #0284c7' : '3px solid transparent',
-            marginBottom: '-2px',
-            fontSize: '0.95rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px'
-          }}
-        >
-          <i className="fas fa-envelope"></i>
-          Messages Inbox ({messages.length})
-        </button>
-
         <button
           type="button"
           onClick={() => handleTabChange('announcements')}
@@ -374,7 +253,9 @@ export default function AdminCommunication() {
             fontSize: '0.95rem',
             display: 'flex',
             alignItems: 'center',
-            gap: '8px'
+            gap: '8px',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-bullhorn"></i>
@@ -396,7 +277,9 @@ export default function AdminCommunication() {
             fontSize: '0.95rem',
             display: 'flex',
             alignItems: 'center',
-            gap: '8px'
+            gap: '8px',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-clipboard-check"></i>
@@ -419,23 +302,17 @@ export default function AdminCommunication() {
           flexWrap: 'wrap'
         }}
       >
-        <div style={{ flex: 1, minWidth: '280px' }}>
+        <div style={{ flex: '1 1 min(100%, 240px)', minWidth: 0 }}>
           <SearchInput
             value={searchTerm}
             onChange={setSearchTerm}
-            placeholder="Search by keywords, subject, author, or recipient..."
+            placeholder="Search announcements or approvals..."
           />
         </div>
         <ExportButton
           data={exportData}
           columns={
-            activeTab === 'messages' ? [
-              { header: 'Sender', key: 'sender', width: 22 },
-              { header: 'Email', key: 'email', width: 24 },
-              { header: 'Subject', key: 'subject', width: 30 },
-              { header: 'Date', key: 'date', width: 14 },
-              { header: 'Status', key: 'status', width: 12 }
-            ] : activeTab === 'announcements' ? [
+            activeTab === 'announcements' ? [
               { header: 'Title', key: 'title', width: 30 },
               { header: 'Category', key: 'category', width: 18 },
               { header: 'Target Portals', key: 'portals', width: 22 },
@@ -462,73 +339,9 @@ export default function AdminCommunication() {
         <div style={{ padding: '16px', background: '#fff', borderRadius: '8px' }}>
           <SkeletonLoader type="table" rows={8} columns={6} />
         </div>
-      ) : activeTab === 'messages' ? (
-        /* Messages Table */
-        <div style={{ background: '#fff', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
-          {filteredMessages.length === 0 ? (
-            <div style={{ padding: 48, textAlign: 'center', color: '#64748b' }}>
-              <i className="fas fa-envelope-open fa-3x" style={{ color: '#cbd5e1', marginBottom: 12 }}></i>
-              <p style={{ fontWeight: 600 }}>Your inbox is empty</p>
-              <p style={{ fontSize: '0.85rem', marginTop: 4 }}>Compose a new message above.</p>
-            </div>
-          ) : (
-            <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
-                  <th style={{ padding: '12px 16px', fontWeight: 600, color: '#475569', fontSize: '0.85rem' }}>Sender</th>
-                  <th style={{ padding: '12px 16px', fontWeight: 600, color: '#475569', fontSize: '0.85rem' }}>Subject</th>
-                  <th style={{ padding: '12px 16px', fontWeight: 600, color: '#475569', fontSize: '0.85rem' }}>Message Preview</th>
-                  <th style={{ padding: '12px 16px', fontWeight: 600, color: '#475569', fontSize: '0.85rem' }}>Date Received</th>
-                  <th style={{ padding: '12px 16px', fontWeight: 600, color: '#475569', fontSize: '0.85rem' }}>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredMessages.map(m => (
-                  <tr key={m.id} style={{ borderBottom: '1px solid #f1f5f9', background: m.isRead ? '#fff' : '#f0fdf4' }}>
-                    <td style={{ padding: '12px 16px', fontWeight: 600, color: '#1e293b' }}>
-                      {m.sender?.name || 'School Member'}
-                      {m.sender?.role && (
-                        <span style={{ display: 'block', fontSize: '0.75rem', color: '#64748b', fontWeight: 400 }}>
-                          {m.sender.role}
-                        </span>
-                      )}
-                    </td>
-                    <td style={{ padding: '12px 16px', fontWeight: m.isRead ? 500 : 700, color: '#1e293b' }}>
-                      {m.subject}
-                    </td>
-                    <td style={{ padding: '12px 16px', color: '#475569', fontSize: '0.85rem', maxWidth: '380px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {m.body}
-                    </td>
-                    <td style={{ padding: '12px 16px', color: '#64748b', fontSize: '0.85rem' }}>
-                      {new Date(m.createdAt).toLocaleDateString()}
-                    </td>
-                    <td style={{ padding: '12px 16px' }}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedMessage(m)}
-                        style={{
-                          padding: '4px 10px',
-                          borderRadius: '4px',
-                          border: '1px solid #cbd5e1',
-                          background: '#fff',
-                          color: '#0284c7',
-                          fontSize: '0.8rem',
-                          fontWeight: 600,
-                          cursor: 'pointer'
-                        }}
-                      >
-                        Read
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </PaginatedTable>
-          )}
-        </div>
       ) : activeTab === 'announcements' ? (
         /* Announcements Table */
-        <div style={{ background: '#fff', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
+        <div style={{ background: '#fff', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
           {filteredAnnouncements.length === 0 ? (
             <div style={{ padding: 48, textAlign: 'center', color: '#64748b' }}>
               <i className="fas fa-bullhorn fa-3x" style={{ color: '#cbd5e1', marginBottom: 12 }}></i>
@@ -536,7 +349,7 @@ export default function AdminCommunication() {
               <p style={{ fontSize: '0.85rem', marginTop: 4 }}>Broadcast school circulars and events above.</p>
             </div>
           ) : (
-            <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 640, borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
                   <th style={{ padding: '12px 16px', fontWeight: 600, color: '#475569', fontSize: '0.85rem' }}>Title</th>
@@ -581,7 +394,7 @@ export default function AdminCommunication() {
         </div>
       ) : (
         /* Approvals Queue */
-        <div style={{ background: '#fff', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
+        <div style={{ background: '#fff', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
           {filteredApprovals.length === 0 ? (
             <div style={{ padding: 48, textAlign: 'center', color: '#64748b' }}>
               <i className="fas fa-check-circle fa-3x" style={{ color: '#cbd5e1', marginBottom: 12 }}></i>
@@ -589,7 +402,7 @@ export default function AdminCommunication() {
               <p style={{ fontSize: '0.85rem', marginTop: 4 }}>No pending requests requiring admin intervention.</p>
             </div>
           ) : (
-            <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 640, borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
                   <th style={{ padding: '12px 16px', fontWeight: 600, color: '#475569', fontSize: '0.85rem' }}>Type</th>
@@ -701,105 +514,6 @@ export default function AdminCommunication() {
               </tbody>
             </PaginatedTable>
           )}
-        </div>
-      )}
-
-      {/* Message Reader Modal */}
-      {selectedMessage && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
-          <div style={{ background: '#fff', borderRadius: '12px', width: '100%', maxWidth: '520px', padding: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: '#1e293b' }}>
-                {selectedMessage.subject}
-              </h3>
-              <button type="button" onClick={() => setSelectedMessage(null)} style={{ border: 'none', background: 'none', cursor: 'pointer', fontSize: '1.2rem', color: '#94a3b8' }}>✕</button>
-            </div>
-            <div style={{ borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', marginBottom: '16px', fontSize: '0.85rem', color: '#64748b' }}>
-              <div><strong>From:</strong> {selectedMessage.sender?.name || 'School Member'} ({selectedMessage.sender?.email})</div>
-              <div><strong>Date:</strong> {new Date(selectedMessage.createdAt).toLocaleString()}</div>
-            </div>
-            <div style={{ fontSize: '0.95rem', color: '#334155', lineHeight: 1.6, minHeight: '100px', whiteSpace: 'pre-wrap' }}>
-              {selectedMessage.body}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '20px' }}>
-              <button
-                type="button"
-                onClick={() => setSelectedMessage(null)}
-                style={{ padding: '8px 16px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer' }}
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Compose Message Modal */}
-      {showComposeModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
-          <div style={{ background: '#fff', borderRadius: '12px', width: '100%', maxWidth: '520px', padding: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
-              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: '#1e293b' }}>Compose Direct Message</h3>
-              <button type="button" onClick={() => setShowComposeModal(false)} style={{ border: 'none', background: 'none', cursor: 'pointer', fontSize: '1.2rem', color: '#94a3b8' }}>✕</button>
-            </div>
-            <form onSubmit={handleSendMessage}>
-              <div style={{ marginBottom: '14px' }}>
-                <SearchableCombobox
-                  isMulti
-                  label="Recipients"
-                  required
-                  placeholder="Select recipients (student, staff, parent, supplier)..."
-                  searchPlaceholder="Type to search..."
-                  options={recipientOptions}
-                  value={composeForm.recipientIds}
-                  onChange={(selectedIds: string[]) =>
-                    setComposeForm(prev => ({ ...prev, recipientIds: selectedIds }))
-                  }
-                />
-              </div>
-
-              <div style={{ marginBottom: '14px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>Subject *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Schedule Confirmation / Inquiries"
-                  value={composeForm.subject}
-                  onChange={e => setComposeForm({ ...composeForm, subject: e.target.value })}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
-                />
-              </div>
-
-              <div style={{ marginBottom: '14px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>Message Body *</label>
-                <textarea
-                  required
-                  rows={4}
-                  placeholder="Type your message here..."
-                  value={composeForm.body}
-                  onChange={e => setComposeForm({ ...composeForm, body: e.target.value })}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '20px' }}>
-                <button
-                  type="button"
-                  onClick={() => setShowComposeModal(false)}
-                  style={{ padding: '9px 16px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer' }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  style={{ padding: '9px 18px', borderRadius: '6px', border: 'none', background: '#0284c7', color: '#fff', fontWeight: 600, cursor: 'pointer' }}
-                >
-                  {submitting ? 'Sending...' : 'Send Message'}
-                </button>
-              </div>
-            </form>
-          </div>
         </div>
       )}
 

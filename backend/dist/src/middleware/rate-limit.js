@@ -35,12 +35,13 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.uploadLimiter = exports.strictLimiter = exports.authLimiter = exports.mutationLimiter = exports.globalLimiter = void 0;
 const express_rate_limit_1 = __importStar(require("express-rate-limit"));
+const client_ip_1 = require("../lib/client-ip");
 /**
  * Helper to identify client by IP + short token fingerprint so users on shared school Wi-Fi/NAT
- * do not exhaust each other's rate limits.
+ * do not exhaust each other's rate limits. Uses trusted client IP extraction (ignores spoofed XFF).
  */
 const getClientKey = (req) => {
-    const ip = (0, express_rate_limit_1.ipKeyGenerator)(req.ip || req.socket.remoteAddress || 'unknown');
+    const ip = (0, express_rate_limit_1.ipKeyGenerator)((0, client_ip_1.getClientIp)(req));
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith('Bearer ') && authHeader.length > 24) {
         return `${ip}:${authHeader.slice(-16)}`;
@@ -78,6 +79,7 @@ exports.mutationLimiter = (0, express_rate_limit_1.default)({
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: getClientKey,
+    validate: { keyGeneratorIpFallback: false },
     skip: (req) => ['GET', 'HEAD', 'OPTIONS'].includes(req.method.toUpperCase()),
     message: {
         error: 'Too many write actions in a short period. Please slow down and try again.'
@@ -89,6 +91,8 @@ exports.mutationLimiter = (0, express_rate_limit_1.default)({
 exports.authLimiter = (0, express_rate_limit_1.default)({
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: process.env.NODE_ENV === 'production' ? 60 : 500,
+    keyGenerator: (req) => (0, express_rate_limit_1.ipKeyGenerator)((0, client_ip_1.getClientIp)(req)),
+    validate: { keyGeneratorIpFallback: false },
     standardHeaders: true,
     legacyHeaders: false,
     message: {
@@ -101,6 +105,8 @@ exports.authLimiter = (0, express_rate_limit_1.default)({
 exports.strictLimiter = (0, express_rate_limit_1.default)({
     windowMs: 15 * 60 * 1000,
     max: process.env.NODE_ENV === 'production' ? 20 : 200,
+    keyGenerator: (req) => (0, express_rate_limit_1.ipKeyGenerator)((0, client_ip_1.getClientIp)(req)),
+    validate: { keyGeneratorIpFallback: false },
     standardHeaders: true,
     legacyHeaders: false,
     message: {
@@ -116,6 +122,7 @@ exports.uploadLimiter = (0, express_rate_limit_1.default)({
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: getClientKey,
+    validate: { keyGeneratorIpFallback: false },
     message: {
         error: 'Upload limit reached for this hour. Please try again later.'
     }

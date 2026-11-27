@@ -245,10 +245,10 @@ export default function Noticeboard() {
           ) : viewMode === 'calendar' ? (
             <div style={{ background: 'white', border: '1px solid #e2e8f0', borderRadius: '16px', overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.05)', padding: '24px' }}>
               {renderHeader()}
-              <div style={{ borderRadius: '12px', overflow: 'hidden' }}>
+              <div style={{ borderRadius: '12px', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}><div style={{ minWidth: '560px' }}>
                 {renderDays()}
                 {renderCells()}
-              </div>
+              </div></div>
             </div>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '24px' }}>

@@ -219,35 +219,35 @@ export default function Careers() {
     <div className="careers-page-container">
       <style>{`
         .careers-page-container {
-          padding: 80px 24px 120px;
+          padding: 24px 16px 80px;
           max-width: 1200px;
           margin: 0 auto;
           font-family: 'Inter', system-ui, -apple-system, sans-serif;
         }
         .careers-hero {
           text-align: center;
-          margin-bottom: 60px;
+          margin-bottom: 32px;
           background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
-          padding: 60px 24px;
-          border-radius: 24px;
+          padding: clamp(32px, 6vw, 54px) 20px;
+          border-radius: 20px;
           color: white;
           box-shadow: 0 10px 30px -10px rgba(30, 58, 138, 0.3);
         }
         .careers-hero h1 {
-          font-size: 2.5rem;
+          font-size: clamp(1.6rem, 5vw, 2.4rem);
           font-weight: 800;
-          margin-bottom: 12px;
+          margin-bottom: 10px;
           letter-spacing: -0.02em;
         }
         .careers-hero p {
-          font-size: 1.1rem;
+          font-size: clamp(0.92rem, 2.8vw, 1.05rem);
           opacity: 0.9;
           max-width: 600px;
           margin: 0 auto;
         }
         .job-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+          grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
           gap: 24px;
         }
         .job-card {
@@ -354,15 +354,36 @@ export default function Careers() {
         }
         .no-jobs {
           text-align: center;
-          padding: 80px 24px;
+          padding: clamp(40px, 8vw, 64px) 20px;
           border: 2px dashed #e2e8f0;
-          border-radius: 24px;
+          border-radius: 20px;
           background: #f8fafc;
         }
         .no-jobs i {
-          font-size: 3rem;
+          font-size: 2.5rem;
           color: #94a3b8;
-          margin-bottom: 16px;
+          margin-bottom: 12px;
+        }
+        @media (max-width: 640px) {
+          .careers-page-container {
+            padding: 12px 12px 70px;
+          }
+          .form-grid {
+            grid-template-columns: 1fr !important;
+          }
+          .form-full {
+            grid-column: span 1 !important;
+          }
+          .careers-modal {
+            max-height: 95vh;
+            border-radius: 16px;
+          }
+          .careers-modal-header {
+            padding: 16px 20px;
+          }
+          .careers-modal-body {
+            padding: 16px 20px;
+          }
         }
         .no-jobs h3 {
           font-size: 1.25rem;

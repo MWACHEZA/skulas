@@ -414,15 +414,15 @@ export default function AdminDashboard() {
       <div className="portal-grid-2" style={{ marginBottom: 28 }}>
         {/* Recent Applications */}
         <div className="portal-card">
-          <div className="portal-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ fontSize: '1.1rem', margin: 0 }}><i className="fas fa-user-plus mr-2" style={{ color: '#8b5cf6' }}></i>Recent Admissions</h2>
-            <Link to="/admin/admissions" className="portal-header-link" style={{ fontSize: '0.85rem', fontWeight: 700 }}>Open Pipeline</Link>
+          <div className="portal-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <h2 style={{ fontSize: '1.05rem', margin: 0 }}><i className="fas fa-user-plus mr-2" style={{ color: '#8b5cf6' }}></i>Recent Admissions</h2>
+            <Link to="/admin/admissions" className="portal-header-link" style={{ fontSize: '0.85rem', fontWeight: 700, whiteSpace: 'nowrap' }}>Open Pipeline</Link>
           </div>
-          <div className="portal-card-body portal-card-body-flat">
+          <div className="portal-card-body portal-card-body-flat" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
             {!data?.recentApplications?.length ? (
               <div className="portal-card-empty-pad">No applications in pipeline.</div>
             ) : (
-              <PaginatedTable className="portal-table">
+              <PaginatedTable className="portal-table" style={{ minWidth: 460 }}>
                 <thead><tr><th>{t('applicant')}</th><th>Type</th><th>Status</th><th>Action</th></tr></thead>
                 <tbody>
                   {(Array.isArray(data.recentApplications) ? data.recentApplications : []).map(a => (
@@ -503,15 +503,15 @@ export default function AdminDashboard() {
 
       {/* Announcements */}
       <div className="portal-card" style={{ marginBottom: 24 }}>
-        <div className="portal-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 style={{ fontSize: '1.1rem', margin: 0 }}><i className="fas fa-bullhorn mr-2" style={{ color: '#d97706' }}></i>Official Circulars & Announcements</h2>
-          <Link to="/admin/communication?tab=announcements" className="portal-header-link" style={{ fontSize: '0.85rem', fontWeight: 700 }}>Manage Bulletins</Link>
+        <div className="portal-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <h2 style={{ fontSize: '1.05rem', margin: 0 }}><i className="fas fa-bullhorn mr-2" style={{ color: '#d97706' }}></i>Official Circulars & Announcements</h2>
+          <Link to="/admin/communication?tab=announcements" className="portal-header-link" style={{ fontSize: '0.85rem', fontWeight: 700, whiteSpace: 'nowrap' }}>Manage Bulletins</Link>
         </div>
-        <div className="portal-card-body portal-card-body-flat">
+        <div className="portal-card-body portal-card-body-flat" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
           {!data?.announcements?.length ? (
             <div className="portal-card-empty-pad">No circulars published yet.</div>
           ) : (
-            <PaginatedTable className="portal-table">
+            <PaginatedTable className="portal-table" style={{ minWidth: 540 }}>
               <thead><tr><th>Title</th><th>Published By</th><th>Date</th></tr></thead>
               <tbody>
                 {(Array.isArray(data.announcements) ? data.announcements : []).map(a => {
@@ -525,13 +525,13 @@ export default function AdminDashboard() {
                   }
                   return (
                     <tr key={a.id}>
-                      <td>
+                      <td style={{ minWidth: 260 }}>
                         <strong>{a.title}</strong>
                         <br />
-                        <span className="portal-text-muted-sm">{a.content || a.body || ''}</span>
+                        <span className="portal-text-muted-sm" style={{ display: 'inline-block', marginTop: 2, lineHeight: 1.45 }}>{a.content || a.body || ''}</span>
                       </td>
-                      <td className="portal-text-muted">{a.author?.name ?? 'Administration'}</td>
-                      <td className="portal-text-muted portal-text-nowrap">{displayDate}</td>
+                      <td className="portal-text-muted" style={{ whiteSpace: 'nowrap' }}>{a.author?.name ?? 'Administration'}</td>
+                      <td className="portal-text-muted portal-text-nowrap" style={{ whiteSpace: 'nowrap' }}>{displayDate}</td>
                     </tr>
                   );
                 })}

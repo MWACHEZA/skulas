@@ -12,6 +12,7 @@ export default function AncillaryDashboard() {
   const [stats, setStats] = useState<any>(null);
   const [recentTickets, setRecentTickets] = useState<any[]>([]);
   const [ticketFilter, setTicketFilter] = useState<'all' | 'open' | 'closed'>('all');
+  const [ticketCategoryFilter, setTicketCategoryFilter] = useState<'all' | 'hardware' | 'it'>('all');
   const [isMaintModalOpen, setIsMaintModalOpen] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
 
@@ -51,10 +52,28 @@ export default function AncillaryDashboard() {
 
   const isClockedIn = attendanceStatus && !attendanceStatus.timeOut;
 
+  const hardwareTicketsCount = useMemo(() => {
+    return recentTickets.filter(t => t.categoryGroup === 'HARDWARE_REPAIR' || (t.category || '').toLowerCase().includes('hardware') || (t.type || '').includes('Hardware')).length;
+  }, [recentTickets]);
+
+  const itTicketsCount = useMemo(() => {
+    return recentTickets.filter(t => t.categoryGroup === 'IT_SUPPORT' || (t.type || '').includes('IT')).length;
+  }, [recentTickets]);
+
   const filteredTickets = useMemo(() => {
-    if (ticketFilter === 'all') return recentTickets;
-    return recentTickets.filter(t => (t.status || '').toLowerCase() === ticketFilter);
-  }, [recentTickets, ticketFilter]);
+    return recentTickets.filter(t => {
+      if (ticketFilter !== 'all' && (t.status || '').toLowerCase() !== ticketFilter) {
+        return false;
+      }
+      if (ticketCategoryFilter === 'hardware') {
+        return t.categoryGroup === 'HARDWARE_REPAIR' || (t.category || '').toLowerCase().includes('hardware') || (t.type || '').includes('Hardware');
+      }
+      if (ticketCategoryFilter === 'it') {
+        return t.categoryGroup === 'IT_SUPPORT' || (t.type || '').includes('IT');
+      }
+      return true;
+    });
+  }, [recentTickets, ticketFilter, ticketCategoryFilter]);
 
   const openTicketsCount = stats?.openTicketsCount ?? recentTickets.filter(t => (t.status || '').toLowerCase() === 'open').length;
   const closedTicketsCount = recentTickets.filter(t => (t.status || '').toLowerCase() === 'closed').length;
@@ -994,60 +1013,124 @@ export default function AncillaryDashboard() {
               </p>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              {/* Filter Pills */}
-              <div style={{ display: 'flex', background: '#f1f5f9', borderRadius: 8, padding: 3 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              {/* Category Segmented Control: Separates Hardware & Repairs from IT Support */}
+              <div style={{ display: 'flex', background: '#e2e8f0', borderRadius: 8, padding: 3, gap: 2 }}>
                 <button
-                  onClick={() => setTicketFilter('all')}
+                  type="button"
+                  onClick={() => setTicketCategoryFilter('all')}
                   style={{
-                    background: ticketFilter === 'all' ? '#ffffff' : 'transparent',
+                    background: ticketCategoryFilter === 'all' ? '#ffffff' : 'transparent',
                     border: 'none',
                     borderRadius: 6,
                     padding: '4px 10px',
                     fontSize: '0.78rem',
                     fontWeight: 700,
-                    color: ticketFilter === 'all' ? '#0f172a' : '#64748b',
+                    color: ticketCategoryFilter === 'all' ? '#0f172a' : '#64748b',
                     cursor: 'pointer',
-                    boxShadow: ticketFilter === 'all' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
+                    boxShadow: ticketCategoryFilter === 'all' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
                   }}
                 >
                   All ({recentTickets.length})
                 </button>
                 <button
+                  type="button"
+                  onClick={() => setTicketCategoryFilter('hardware')}
+                  style={{
+                    background: ticketCategoryFilter === 'hardware' ? '#ffffff' : 'transparent',
+                    border: 'none',
+                    borderRadius: 6,
+                    padding: '4px 10px',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    color: ticketCategoryFilter === 'hardware' ? '#b45309' : '#64748b',
+                    cursor: 'pointer',
+                    boxShadow: ticketCategoryFilter === 'hardware' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5
+                  }}
+                >
+                  <i className="fas fa-tools" style={{ color: '#d97706', fontSize: '0.75rem' }}></i>
+                  Hardware & Repairs ({hardwareTicketsCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTicketCategoryFilter('it')}
+                  style={{
+                    background: ticketCategoryFilter === 'it' ? '#ffffff' : 'transparent',
+                    border: 'none',
+                    borderRadius: 6,
+                    padding: '4px 10px',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    color: ticketCategoryFilter === 'it' ? '#6d28d9' : '#64748b',
+                    cursor: 'pointer',
+                    boxShadow: ticketCategoryFilter === 'it' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5
+                  }}
+                >
+                  <i className="fas fa-laptop" style={{ color: '#7c3aed', fontSize: '0.75rem' }}></i>
+                  IT Support ({itTicketsCount})
+                </button>
+              </div>
+
+              {/* Status Filter Pills */}
+              <div style={{ display: 'flex', background: '#f1f5f9', borderRadius: 8, padding: 3 }}>
+                <button
+                  type="button"
+                  onClick={() => setTicketFilter('all')}
+                  style={{
+                    background: ticketFilter === 'all' ? '#ffffff' : 'transparent',
+                    border: 'none',
+                    borderRadius: 6,
+                    padding: '4px 8px',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    color: ticketFilter === 'all' ? '#0f172a' : '#64748b',
+                    cursor: 'pointer'
+                  }}
+                >
+                  All
+                </button>
+                <button
+                  type="button"
                   onClick={() => setTicketFilter('open')}
                   style={{
                     background: ticketFilter === 'open' ? '#ffffff' : 'transparent',
                     border: 'none',
                     borderRadius: 6,
-                    padding: '4px 10px',
-                    fontSize: '0.78rem',
+                    padding: '4px 8px',
+                    fontSize: '0.75rem',
                     fontWeight: 700,
                     color: ticketFilter === 'open' ? '#dc2626' : '#64748b',
-                    cursor: 'pointer',
-                    boxShadow: ticketFilter === 'open' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
+                    cursor: 'pointer'
                   }}
                 >
-                  Open ({openTicketsCount})
+                  Open
                 </button>
                 <button
+                  type="button"
                   onClick={() => setTicketFilter('closed')}
                   style={{
                     background: ticketFilter === 'closed' ? '#ffffff' : 'transparent',
                     border: 'none',
                     borderRadius: 6,
-                    padding: '4px 10px',
-                    fontSize: '0.78rem',
+                    padding: '4px 8px',
+                    fontSize: '0.75rem',
                     fontWeight: 700,
                     color: ticketFilter === 'closed' ? '#059669' : '#64748b',
-                    cursor: 'pointer',
-                    boxShadow: ticketFilter === 'closed' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
+                    cursor: 'pointer'
                   }}
                 >
-                  Closed ({closedTicketsCount})
+                  Closed
                 </button>
               </div>
 
               <button
+                type="button"
                 onClick={() => setIsMaintModalOpen(true)}
                 style={{
                   background: '#0284c7',
@@ -1063,7 +1146,7 @@ export default function AncillaryDashboard() {
                   gap: 6
                 }}
               >
-                <i className="fas fa-plus"></i> New Request
+                <i className="fas fa-plus"></i> Report Repair
               </button>
             </div>
           </div>
@@ -1074,8 +1157,8 @@ export default function AncillaryDashboard() {
               <thead>
                 <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
                   <th style={{ padding: '12px 18px', fontSize: '0.78rem', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>Ticket ID</th>
-                  <th style={{ padding: '12px 18px', fontSize: '0.78rem', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>Category</th>
-                  <th style={{ padding: '12px 18px', fontSize: '0.78rem', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>Subject</th>
+                  <th style={{ padding: '12px 18px', fontSize: '0.78rem', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>Classification & Type</th>
+                  <th style={{ padding: '12px 18px', fontSize: '0.78rem', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>Subject & Details</th>
                   <th style={{ padding: '12px 18px', fontSize: '0.78rem', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>Status</th>
                 </tr>
               </thead>
@@ -1086,15 +1169,23 @@ export default function AncillaryDashboard() {
                       <div style={{ width: 44, height: 44, borderRadius: '50%', background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px', color: '#94a3b8', fontSize: '1.2rem' }}>
                         <i className="fas fa-check-circle"></i>
                       </div>
-                      <div style={{ fontWeight: 700, color: '#334155' }}>No tickets found in this view</div>
+                      <div style={{ fontWeight: 700, color: '#334155' }}>No requests in this category</div>
                       <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: 4 }}>
-                        All maintenance and IT issues are up to date.
+                        {ticketCategoryFilter === 'hardware'
+                          ? 'All hardware & campus maintenance repairs are resolved.'
+                          : ticketCategoryFilter === 'it'
+                          ? 'All IT helpdesk issues are resolved.'
+                          : 'No active support or repair requests logged.'}
                       </div>
                     </td>
                   </tr>
                 ) : (
                   filteredTickets.map((t) => {
                     const isOpen = (t.status || '').toLowerCase() === 'open';
+                    const isHardwareRepair = t.categoryGroup === 'HARDWARE_REPAIR' ||
+                      (t.category || '').toLowerCase().includes('hardware') ||
+                      (t.type || '').includes('Hardware');
+
                     return (
                       <tr
                         key={t.id}
@@ -1107,23 +1198,60 @@ export default function AncillaryDashboard() {
                           #{t.ticketNumber || t.id.slice(0, 8).toUpperCase()}
                         </td>
                         <td style={{ padding: '14px 18px' }}>
-                          <span
-                            style={{
-                              background: '#f1f5f9',
-                              color: '#334155',
-                              padding: '3px 10px',
-                              borderRadius: 8,
-                              fontSize: '0.78rem',
-                              fontWeight: 700
-                            }}
-                          >
-                            {t.category || 'General'}
-                          </span>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                            {isHardwareRepair ? (
+                              <span
+                                style={{
+                                  background: '#fef3c7',
+                                  color: '#b45309',
+                                  border: '1px solid #fde68a',
+                                  padding: '3px 8px',
+                                  borderRadius: 6,
+                                  fontSize: '0.72rem',
+                                  fontWeight: 800,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 5,
+                                  width: 'fit-content'
+                                }}
+                              >
+                                <i className="fas fa-wrench" style={{ fontSize: '0.7rem' }}></i>
+                                Hardware / Repair
+                              </span>
+                            ) : (
+                              <span
+                                style={{
+                                  background: '#ede9fe',
+                                  color: '#6d28d9',
+                                  border: '1px solid #ddd6fe',
+                                  padding: '3px 8px',
+                                  borderRadius: 6,
+                                  fontSize: '0.72rem',
+                                  fontWeight: 800,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 5,
+                                  width: 'fit-content'
+                                }}
+                              >
+                                <i className="fas fa-laptop-code" style={{ fontSize: '0.7rem' }}></i>
+                                IT Support
+                              </span>
+                            )}
+                            <span style={{ fontSize: '0.76rem', color: '#64748b', fontWeight: 600 }}>
+                              {t.category || (isHardwareRepair ? 'Maintenance' : 'General IT')}
+                            </span>
+                          </div>
                         </td>
                         <td style={{ padding: '14px 18px' }}>
                           <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '0.88rem' }}>
-                            {t.subject}
+                            {t.subject || t.title}
                           </div>
+                          {t.description && t.description !== t.subject && t.description !== t.title && (
+                            <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: 3 }}>
+                              {t.description.length > 80 ? t.description.slice(0, 80) + '...' : t.description}
+                            </div>
+                          )}
                         </td>
                         <td style={{ padding: '14px 18px' }}>
                           <span

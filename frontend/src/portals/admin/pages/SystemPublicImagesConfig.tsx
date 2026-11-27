@@ -299,7 +299,7 @@ export default function SystemPublicImagesConfig() {
       </div>
 
       {/* Filter Category Pills */}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 8, overflowX: 'auto', WebkitOverflowScrolling: 'touch', flexWrap: 'nowrap', paddingBottom: 6 }}>
         {categories.map(cat => (
           <button
             key={cat}
@@ -314,7 +314,7 @@ export default function SystemPublicImagesConfig() {
               fontSize: '0.8rem',
               fontWeight: filterCategory === cat ? 700 : 500,
               cursor: 'pointer',
-              textTransform: 'capitalize'
+              textTransform: 'capitalize', flexShrink: 0, whiteSpace: 'nowrap'
             }}
           >
             {cat === 'all' ? 'All Banners & Media' : cat}
@@ -323,7 +323,7 @@ export default function SystemPublicImagesConfig() {
       </div>
 
       {/* Grid of Banner Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 24 }}>
         {filteredBanners.map(item => {
           const currentFilename = settings[item.field];
           const mediaUrl = getMediaUrl(currentFilename);

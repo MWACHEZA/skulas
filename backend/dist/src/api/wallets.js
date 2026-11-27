@@ -102,27 +102,39 @@ router.get('/:studentId', async (req, res) => {
         });
         // Compute balance from transaction history
         const balance = await ledger_service_1.LedgerService.getWalletBalance(studentId);
+        // Also include direct POS Card / Cash tuckshop sales tagged with this student's ID
+        const posSales = await prisma_1.default.tuckshopSale.findMany({
+            where: { studentId },
+            include: { item: true },
+            orderBy: { soldAt: 'desc' },
+            take: 50
+        });
+        const saleTransactions = posSales.map(sale => ({
+            id: `sale-${sale.id}`,
+            walletId: wallet.id,
+            amount: -Math.abs(sale.totalAmount),
+            type: 'PURCHASE',
+            description: `${sale.quantity}x ${sale.item?.name || 'Tuckshop Item'}`,
+            referenceType: 'POS Card / Cash',
+            createdAt: sale.soldAt
+        }));
+        const combinedTransactions = [
+            ...saleTransactions,
+            ...wallet.transactions.filter(t => t.type === 'PURCHASE')
+        ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
         // Compute this week's spend total (purchases since Monday)
         const now = new Date();
         const day = now.getDay();
         const diffToMonday = now.getDate() - day + (day === 0 ? -6 : 1);
         const monday = new Date(now.setDate(diffToMonday));
         monday.setHours(0, 0, 0, 0);
-        const weekPurchases = wallet.transactions.filter(t => t.type === 'PURCHASE' && new Date(t.createdAt) >= monday);
+        const weekPurchases = combinedTransactions.filter(t => new Date(t.createdAt) >= monday);
         const weekSpendTotal = Math.round(weekPurchases.reduce((sum, t) => sum + Math.abs(t.amount), 0) * 100) / 100;
-        // Get daily limit from school settings
-        const student = await prisma_1.default.student.findUnique({
-            where: { id: studentId },
-            select: { school: { select: { settings: true } } }
-        });
-        const schoolSettings = student?.school?.settings || {};
-        const dailyLimit = schoolSettings.dailyWalletLimits?.[studentId] ?? 5.00;
         res.json({
             ...wallet,
+            transactions: combinedTransactions,
             balance,
-            dailyLimit,
-            weekSpendTotal,
-            isLowBalance: balance < 5.00
+            weekSpendTotal
         });
     }
     catch (error) {

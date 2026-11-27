@@ -65,6 +65,9 @@ export declare function seedUsers(prisma: PrismaClient, school: School, emailPre
         dormitory: string | null;
         birthCertificateUrl: string | null;
         age: number | null;
+        parentalConsent: boolean;
+        parentalConsentBy: string | null;
+        parentalConsentAt: Date | null;
         clubId: string | null;
     }[];
     adminUser: {
@@ -85,6 +88,8 @@ export declare function seedUsers(prisma: PrismaClient, school: School, emailPre
         departmentId: string | null;
         gatePin: string | null;
         metadata: import("../../src/generated/client/runtime/library").JsonValue | null;
+        termsAcceptedAt: Date | null;
+        privacyPolicyAcceptedAt: Date | null;
         isLocked: boolean;
         mustChangePassword: boolean;
         passwordLastChanged: Date;
@@ -107,6 +112,8 @@ export declare function seedUsers(prisma: PrismaClient, school: School, emailPre
         departmentId: string | null;
         gatePin: string | null;
         metadata: import("../../src/generated/client/runtime/library").JsonValue | null;
+        termsAcceptedAt: Date | null;
+        privacyPolicyAcceptedAt: Date | null;
         isLocked: boolean;
         mustChangePassword: boolean;
         passwordLastChanged: Date;
@@ -156,6 +163,8 @@ export declare function seedUsers(prisma: PrismaClient, school: School, emailPre
         departmentId: string | null;
         gatePin: string | null;
         metadata: import("../../src/generated/client/runtime/library").JsonValue | null;
+        termsAcceptedAt: Date | null;
+        privacyPolicyAcceptedAt: Date | null;
         isLocked: boolean;
         mustChangePassword: boolean;
         passwordLastChanged: Date;
@@ -178,6 +187,8 @@ export declare function seedUsers(prisma: PrismaClient, school: School, emailPre
         departmentId: string | null;
         gatePin: string | null;
         metadata: import("../../src/generated/client/runtime/library").JsonValue | null;
+        termsAcceptedAt: Date | null;
+        privacyPolicyAcceptedAt: Date | null;
         isLocked: boolean;
         mustChangePassword: boolean;
         passwordLastChanged: Date;
@@ -200,6 +211,8 @@ export declare function seedUsers(prisma: PrismaClient, school: School, emailPre
         departmentId: string | null;
         gatePin: string | null;
         metadata: import("../../src/generated/client/runtime/library").JsonValue | null;
+        termsAcceptedAt: Date | null;
+        privacyPolicyAcceptedAt: Date | null;
         isLocked: boolean;
         mustChangePassword: boolean;
         passwordLastChanged: Date;
@@ -222,6 +235,8 @@ export declare function seedUsers(prisma: PrismaClient, school: School, emailPre
         departmentId: string | null;
         gatePin: string | null;
         metadata: import("../../src/generated/client/runtime/library").JsonValue | null;
+        termsAcceptedAt: Date | null;
+        privacyPolicyAcceptedAt: Date | null;
         isLocked: boolean;
         mustChangePassword: boolean;
         passwordLastChanged: Date;

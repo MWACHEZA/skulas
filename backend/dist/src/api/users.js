@@ -3,6 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.sanitizeSecondaryRoles = sanitizeSecondaryRoles;
 const express_1 = require("express");
 const crypto_1 = __importDefault(require("crypto"));
 const bcryptjs_1 = __importDefault(require("bcryptjs"));
@@ -23,6 +24,79 @@ const STAFF_ROLES = ['TEACHER', 'BURSAR', 'LIBRARIAN', 'ANCILLARY', 'SCHOOL_ADMI
 const SCHOOL_ADMIN_ASSIGNABLE_ROLES = [
     'TEACHER', 'STUDENT', 'BURSAR', 'LIBRARIAN', 'ANCILLARY', 'PARENT', 'SUPPLIER', 'ALUMNI', 'APPLICANT', 'CLINIC'
 ];
+/**
+ * Sanitizes, flattens, deduplicates, and normalizes secondary roles.
+ * Normalizes 'HOD' to canonical 'Head of Department (HOD)'.
+ */
+function sanitizeSecondaryRoles(input) {
+    if (!input)
+        return [];
+    let rawItems = [];
+    if (Array.isArray(input)) {
+        rawItems = input;
+    }
+    else if (typeof input === 'string') {
+        const trimmed = input.trim();
+        if (!trimmed || trimmed === '[]' || trimmed === 'null' || trimmed === 'undefined')
+            return [];
+        try {
+            const parsed = JSON.parse(trimmed);
+            if (Array.isArray(parsed))
+                rawItems = parsed;
+            else if (typeof parsed === 'string')
+                rawItems = [parsed];
+            else
+                rawItems = [trimmed];
+        }
+        catch {
+            rawItems = trimmed.split(',').map(s => s.trim());
+        }
+    }
+    const flattened = [];
+    for (const item of rawItems) {
+        if (!item)
+            continue;
+        if (typeof item === 'string') {
+            const trimmed = item.trim();
+            if (!trimmed || trimmed === '[]' || trimmed === 'null')
+                continue;
+            if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+                try {
+                    const parsed = JSON.parse(trimmed);
+                    if (Array.isArray(parsed)) {
+                        parsed.forEach(p => {
+                            if (p && typeof p === 'string')
+                                flattened.push(p.trim());
+                        });
+                        continue;
+                    }
+                }
+                catch {
+                    // ignore
+                }
+            }
+            flattened.push(trimmed);
+        }
+        else if (typeof item === 'object') {
+            const str = item.name || item.role || item.leadershipRole || item.title;
+            if (str && typeof str === 'string')
+                flattened.push(str.trim());
+        }
+    }
+    const cleaned = [];
+    for (const role of flattened) {
+        let clean = role.replace(/_/g, ' ').replace(/^["'\[\]]+|["'\[\]]+$/g, '').trim();
+        if (!clean || clean === '[]')
+            continue;
+        if (clean.toUpperCase() === 'HOD' || clean.toUpperCase() === 'HEAD OF DEPARTMENT') {
+            clean = 'Head of Department (HOD)';
+        }
+        if (!cleaned.includes(clean)) {
+            cleaned.push(clean);
+        }
+    }
+    return cleaned;
+}
 /**
  * @route   GET /api/users/template
  * @desc    Download the Excel template for staff accounts import
@@ -363,7 +437,8 @@ router.get('/me', auth_1.requireAuth, async (req, res) => {
         }
         else if (userRole === 'PARENT' && user.parent) {
             linkedEntities = user.parent.students.map(ps => ({
-                id: ps.student.studentId,
+                id: ps.student.id,
+                studentCode: ps.student.studentId,
                 name: ps.student.name,
                 schoolCode: ps.student.school.code,
                 schoolName: ps.student.school.name,
@@ -642,17 +717,7 @@ router.post('/', auth_1.requireAuth, upload_1.staffDocumentUpload.fields([
     programLevel, studyMode, researchTitle, standing, part, boardingStatus, guardianName, title, religion } = req.body;
     const normalizedEmail = (email || '').trim().toLowerCase();
     // Process secondaryRoles
-    let secondaryRoles = req.body.secondaryRoles;
-    if (typeof secondaryRoles === 'string') {
-        try {
-            secondaryRoles = JSON.parse(secondaryRoles);
-        }
-        catch {
-            secondaryRoles = secondaryRoles.split(',').filter(Boolean).map((s) => s.trim());
-        }
-    }
-    if (!Array.isArray(secondaryRoles))
-        secondaryRoles = [];
+    const secondaryRoles = sanitizeSecondaryRoles(req.body.secondaryRoles);
     if (secondaryRoles.length > 4) {
         return res.status(400).json({ error: 'Maximum 4 secondary roles allowed' });
     }
@@ -1171,20 +1236,7 @@ router.put('/:id', auth_1.requireAuth, (0, auth_1.requireRole)('SCHOOL_ADMIN'), 
 ]), async (req, res) => {
     const id = req.params.id;
     const { name, email, phone, role, status, departmentId, secondaryRoles, religion, bloodGroup, dateAssumedPost, dateOfLeaving, designation, accountNumber, accountHolderName, bankName, bankBranch, branchCode, accountType, accountNumberZig, accountHolderNameZig, bankNameZig, bankBranchZig, branchCodeZig, accountTypeZig, facebookLink, linkedinLink, twitterLink } = req.body;
-    let parsedSecondaryRoles = [];
-    if (secondaryRoles) {
-        if (typeof secondaryRoles === 'string') {
-            try {
-                parsedSecondaryRoles = JSON.parse(secondaryRoles);
-            }
-            catch {
-                parsedSecondaryRoles = secondaryRoles.split(',').filter(Boolean).map((s) => s.trim());
-            }
-        }
-        else if (Array.isArray(secondaryRoles)) {
-            parsedSecondaryRoles = secondaryRoles;
-        }
-    }
+    const parsedSecondaryRoles = sanitizeSecondaryRoles(secondaryRoles);
     // Handle files
     const files = req.files || {};
     const avatar = files['avatar'] ? `${req.uploadCategoryPath}/${files['avatar'][0].filename}` : req.body.avatar;

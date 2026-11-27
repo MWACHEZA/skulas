@@ -123,7 +123,7 @@ export default function ClinicTriagePage() {
   };
 
   return (
-    <div className="portal-container" style={{ padding: '24px', maxWidth: '1200px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '8px 0 140px 0', maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       <div className="portal-page-header" style={{ marginBottom: 20 }}>
         <h1 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 10 }}>
           <i className="fas fa-stethoscope" style={{ color: '#10b981' }} />
@@ -151,7 +151,7 @@ export default function ClinicTriagePage() {
       {/* Patient Search Section */}
       <div style={{ background: '#fff', padding: 20, borderRadius: 8, border: '1px solid #e2e8f0', marginBottom: 24 }}>
         <h3 style={{ fontSize: '1.05rem', fontWeight: 600, color: '#0f172a', marginBottom: 12 }}>1. Search &amp; Identify Patient</h3>
-        <div style={{ display: 'flex', gap: 12 }}>
+        <div style={{ display: 'flex', gap: 12, width: '100%', minWidth: 0 }}>
           <SearchInput
             placeholder="Search by student name or admission number (e.g. STU-001)..."
             value={searchQuery}
@@ -168,7 +168,7 @@ export default function ClinicTriagePage() {
               <div
                 key={s.id}
                 onClick={() => handleSelectStudent(s)}
-                style={{ padding: '10px 14px', borderBottom: '1px solid #f1f5f9', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+                style={{ padding: '10px 14px', borderBottom: '1px solid #f1f5f9', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}
                 onMouseEnter={(e) => (e.currentTarget.style.background = '#f8fafc')}
                 onMouseLeave={(e) => (e.currentTarget.style.background = '#fff')}
               >
@@ -214,7 +214,7 @@ export default function ClinicTriagePage() {
             2. Vitals Assessment &amp; Clinical Triage Form
           </h3>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16, marginBottom: 18 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 16, marginBottom: 18 }}>
             <div>
               <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#475569', marginBottom: 6 }}>Intake Source</label>
               <select
@@ -249,7 +249,7 @@ export default function ClinicTriagePage() {
               </select>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16, paddingTop: 24 }}>
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 16, paddingTop: 24 }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600, color: '#0f172a' }}>
                 <input
                   type="checkbox"
@@ -388,7 +388,7 @@ export default function ClinicTriagePage() {
             </div>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
             <button
               type="button"
               onClick={() => setSelectedStudent(null)}

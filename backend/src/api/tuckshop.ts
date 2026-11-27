@@ -18,6 +18,7 @@ function paymentAccountCode(paymentMethod: string): string {
   switch ((paymentMethod || '').toUpperCase()) {
     case 'WALLET':      return '2110'; // Student Pocket Money / Digital Wallets (liability reduced on spend)
     case 'CARD':
+    case 'SWIPE':
     case 'POS':         return '1010'; // Bank Account — Main Operations
     case 'MOBILE':
     case 'ECOCASH':     return '1022'; // Mobile Money Float (EcoCash / OneMoney)
@@ -210,6 +211,23 @@ router.put('/items/:id', async (req, res) => {
   } catch (error) {
     console.error('Update tuckshop item error:', error);
     res.status(500).json({ error: 'Failed to update item' });
+  }
+});
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DELETE /api/tuckshop/items/:id  — remove a tuckshop item from inventory
+// ─────────────────────────────────────────────────────────────────────────────
+router.delete('/items/:id', async (req: AuthRequest, res) => {
+  try {
+    const id = String(req.params.id);
+    const schoolId = req.user?.schoolId || (req.headers['x-school-id'] as string);
+    await prisma.tuckshopSale.deleteMany({ where: { itemId: id, ...(schoolId ? { schoolId } : {}) } });
+    await prisma.tuckshopItem.deleteMany({ where: { id, ...(schoolId ? { schoolId } : {}) } });
+    res.json({ success: true, message: 'Item deleted from inventory' });
+  } catch (error) {
+    console.error('Delete tuckshop item error:', error);
+    res.status(500).json({ error: 'Failed to delete item' });
   }
 });
 
@@ -448,7 +466,7 @@ router.get('/sales', async (req: AuthRequest, res) => {
         itemNames: s.item?.name || 'Tuckshop Item',
         totalAmount: s.totalAmount,
         quantity: s.quantity,
-        paymentMethod: 'CASH',
+        paymentMethod: 'POS Card / Cash',
         soldAt: s.soldAt,
         studentName: student?.user?.name || student?.name || 'Counter Sale',
         student: student || null

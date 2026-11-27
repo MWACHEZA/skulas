@@ -31,6 +31,9 @@ import transfersRoutes from './api/transfers';
 import transportRoutes from './api/transport-routes';
 import vehiclesRoutes from './api/vehicles';
 import transportsRoutes from './api/transports';
+import transportFleetRoutes from './api/transport-fleet';
+import transportDriverRoutes from './api/transport-driver';
+import transportParentRoutes from './api/transport-parent';
 import feesRoutes from './api/fees';
 import gradeRoutes from './api/grades';
 import marksRoutes from './api/marks';
@@ -62,7 +65,6 @@ import coursesRoutes from './api/courses';
 import studyMaterialRoutes from './api/study-materials';
 import payslipRoutes from './api/payslips';
 import announcementsRoutes from './api/announcements';
-import messagesRoutes from './api/messages';
 import meetingMinutesRoutes from './api/meeting-minutes';
 import receptionRoutes from './api/reception';
 import websiteSettingsRoutes from './api/website-settings';
@@ -92,7 +94,13 @@ import tillsRoutes from './api/tills';
 import creditNotesRoutes from './api/credit-notes';
 import complianceRoutes from './api/compliance';
 
+import { resolveTrustProxySetting } from './lib/client-ip';
+
 const app = express();
+const trustProxy = resolveTrustProxySetting();
+if (trustProxy !== false) {
+  app.set('trust proxy', trustProxy);
+}
 const port = process.env.PORT || 5000;
 // Middleware
 app.use(helmet({
@@ -120,10 +128,14 @@ app.use(express.static(path.join(__dirname, '../storage')));
 // Apply global rate limiter to all requests
 import { globalLimiter, authLimiter, mutationLimiter } from './middleware/rate-limit';
 import { auditMiddleware } from './middleware/audit';
+import { sanitizeInput } from './middleware/sanitize';
 import { notificationWorker } from './jobs/notification-worker';
 import { libraryReminderWorker } from './jobs/library-reminder-job';
+import { loginAttemptsCleanupWorker } from './jobs/login-attempts-cleanup-job';
 notificationWorker.start();
 libraryReminderWorker.start();
+loginAttemptsCleanupWorker.start();
+app.use(sanitizeInput);
 app.use(globalLimiter);
 app.use(mutationLimiter);
 app.use(auditMiddleware);
@@ -155,6 +167,9 @@ app.use('/api/transfers', transfersRoutes);
 app.use('/api/transport-routes', transportRoutes);
 app.use('/api/vehicles', vehiclesRoutes);
 app.use('/api/transports', transportsRoutes);
+app.use('/api/transport-fleet', transportFleetRoutes);
+app.use('/api/transport-driver', transportDriverRoutes);
+app.use('/api/transport-parent', transportParentRoutes);
 app.use('/api/fees', feesRoutes);
 app.use('/api/grades', gradeRoutes);
 app.use('/api/marks', marksRoutes);
@@ -202,7 +217,6 @@ app.use('/api/funding', fundingRoutes);
 import sportsExtendedRoutes from './api/sports-extended';
 app.use('/api/announcements', announcementsRoutes);
 app.use('/api/sports-extended', sportsExtendedRoutes);
-app.use('/api/messages', messagesRoutes);
 app.use('/api/meeting-minutes', meetingMinutesRoutes);
 app.use('/api/farm', farmRoutes);
 app.use('/api/dining-hall', diningHallRoutes);
@@ -239,6 +253,32 @@ app.use('/api/qr', qrRoutes);
 app.use('/api', qrRoutes);
 import paymentsRoutes from './api/payments';
 app.use('/api/payments', paymentsRoutes);
+import alumniRoutes from './api/alumni';
+app.use('/api/alumni', alumniRoutes);
+import trialRequestsRoutes from './api/trial-requests';
+app.use('/api/trial-requests', trialRequestsRoutes);
+import invitesRoutes from './api/invites';
+app.use('/api/invites', invitesRoutes);
+import superAdminSchoolsRoutes from './api/super-admin-schools';
+app.use('/api/super-admin/schools', superAdminSchoolsRoutes);
+import saasBillingRoutes from './api/saas-billing';
+app.use('/api/saas-billing', saasBillingRoutes);
+import { startDailyBillingScheduler } from './jobs/daily-billing-lifecycle.job';
+startDailyBillingScheduler();
+import schoolInvitesRoutes from './api/school-invites';
+app.use('/api/school-invites', schoolInvitesRoutes);
+import superAdminOverviewRoutes from './api/super-admin-overview';
+app.use('/api/super-admin/overview', superAdminOverviewRoutes);
+import academicCalendarRoutes from './api/academic-calendar';
+app.use('/api/academic-calendar', academicCalendarRoutes);
+import enrolmentsRoutes from './api/enrolments';
+app.use('/api/enrolments', enrolmentsRoutes);
+import studentLifecycleRoutes from './api/student-lifecycle';
+app.use('/api/student-lifecycle', studentLifecycleRoutes);
+import payrollModeRoutes from './api/payroll-mode';
+app.use('/api/payroll-mode', payrollModeRoutes);
+import admissionsRoutes from './api/admissions';
+app.use('/api/admissions', admissionsRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

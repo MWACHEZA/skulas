@@ -573,13 +573,13 @@ export default function AdminSystem() {
   }, {});
 
   return (
-    <div className="portal-container" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '4px 0', maxWidth: '1400px', margin: '0 auto' }}>
       {/* Header */}
-      <div className="portal-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
-        <div>
-          <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '1.6rem', fontWeight: 700, color: '#1e293b' }}>
-            <i className="fas fa-users-cog" style={{ color: '#4f46e5' }}></i>
-            System Users, Staff & Access Control
+      <div className="portal-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
+        <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+          <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: 'clamp(1.2rem, 4vw, 1.6rem)', fontWeight: 700, color: '#1e293b', lineHeight: 1.25 }}>
+            <i className="fas fa-users-cog" style={{ color: '#4f46e5', flexShrink: 0 }}></i>
+            <span>System Users, Staff &amp; Access Control</span>
           </h1>
           <p style={{ color: '#64748b', fontSize: '0.95rem', marginTop: '4px' }}>
             Unified account directory for all school staff, teachers, bursars, librarians, parents, and students.
@@ -650,7 +650,7 @@ export default function AdminSystem() {
       </div>
 
       {/* Top Level Navigation Tabs */}
-      <div style={{ display: 'flex', gap: '8px', borderBottom: '2px solid #e2e8f0', marginBottom: '24px', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: '6px', borderBottom: '2px solid #e2e8f0', marginBottom: '20px', overflowX: 'auto', flexWrap: 'nowrap', WebkitOverflowScrolling: 'touch', paddingBottom: '2px' }}>
         {[
           { id: 'USERS', label: 'User Accounts & Roles', icon: 'fas fa-users' },
           {
@@ -680,10 +680,12 @@ export default function AdminSystem() {
               color: activeSystemTab === tab.id ? '#4f46e5' : '#64748b',
               fontWeight: activeSystemTab === tab.id ? 700 : 500,
               cursor: 'pointer',
-              fontSize: '0.95rem',
+              fontSize: '0.88rem',
               display: 'flex',
               alignItems: 'center',
-              gap: 8
+              gap: 8,
+              whiteSpace: 'nowrap',
+              flexShrink: 0
             }}
           >
             <i className={tab.icon}></i> {tab.label}
@@ -770,7 +772,7 @@ export default function AdminSystem() {
           boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
         }}
       >
-        <div style={{ flex: 1, minWidth: '240px', maxWidth: '420px' }}>
+        <div style={{ flex: '1 1 200px', minWidth: 0, width: '100%', maxWidth: '420px' }}>
           <SearchInput
             placeholder="Search by name, email, or staff/student ID..."
             value={searchTerm}
@@ -829,7 +831,7 @@ export default function AdminSystem() {
           <SkeletonLoader type="table" rows={8} columns={6} />
         </div>
       ) : (
-        <div style={{ background: '#fff', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
+        <div style={{ background: '#fff', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
           {filteredUsers.length === 0 ? (
             <div style={{ padding: 48, textAlign: 'center', color: '#64748b' }}>
               <i className="fas fa-users-slash fa-3x" style={{ color: '#cbd5e1', marginBottom: 12 }}></i>

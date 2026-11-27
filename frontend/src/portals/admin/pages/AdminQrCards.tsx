@@ -142,7 +142,7 @@ export default function AdminQrCards() {
     : filteredCards.slice((currentPage - 1) * CARDS_PER_PAGE, currentPage * CARDS_PER_PAGE);
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <div style={{ padding: '16px 0', maxWidth: '1400px', margin: '0 auto', fontFamily: 'Inter, system-ui, sans-serif' }}>
       {/* Hidden File Input for Direct Photo Upload */}
       <input
         type="file"
@@ -210,7 +210,7 @@ export default function AdminQrCards() {
         marginBottom: '24px'
       }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <button
               onClick={() => navigate('/admin/gate-dashboard')}
               style={{
@@ -233,7 +233,7 @@ export default function AdminQrCards() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <select
             value={selectedClass}
             onChange={e => setSelectedClass(e.target.value)}
@@ -274,7 +274,7 @@ export default function AdminQrCards() {
       </div>
 
       {/* Screen Search Bar */}
-      <div className="no-print" style={{ marginBottom: '24px', width: '320px' }}>
+      <div className="no-print" style={{ marginBottom: '24px', width: '100%', maxWidth: '320px' }}>
         <SearchInput
           value={search}
           onChange={setSearch}
@@ -287,7 +287,7 @@ export default function AdminQrCards() {
         id="print-cards-container"
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))',
           gap: '20px'
         }}
       >
@@ -339,7 +339,7 @@ export default function AdminQrCards() {
                 </div>
 
                 {/* Card Body */}
-                <div style={{ padding: '14px', display: 'flex', gap: '14px', flex: 1, alignItems: 'center' }}>
+                <div style={{ padding: '14px', display: 'flex', gap: '12px', flex: 1, alignItems: 'center', flexWrap: 'wrap' }}>
                   {/* Student Photo with Direct Upload Capability */}
                   <div
                     onClick={e => handleUploadPhotoClick(card.id, e)}
@@ -398,7 +398,7 @@ export default function AdminQrCards() {
                   </div>
 
                   {/* Student Details */}
-                  <div style={{ flex: 1 }}>
+                  <div style={{ flex: '1 1 120px', minWidth: 0 }}>
                     <div style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', marginBottom: '4px' }}>
                       {card.name}
                     </div>
@@ -455,6 +455,8 @@ export default function AdminQrCards() {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '6px',
                   fontSize: '10px',
                   color: '#64748b'
                 }}>

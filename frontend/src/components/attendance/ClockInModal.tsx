@@ -82,11 +82,99 @@ export default function ClockInModal({ onClose, onSuccess, action, isMandatory =
       backdropFilter: isMandatory ? 'blur(8px)' : 'none',
       zIndex: 99999,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
-      padding: '16px'
+      padding: 'clamp(8px, 2.5vw, 16px)',
+      overflowY: 'auto',
+      WebkitOverflowScrolling: 'touch'
     }}>
-      <div style={{ background: 'white', borderRadius: 16, width: 840, maxWidth: '95%', overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)' }}>
+      <style>{`
+        .clock-in-modal-card {
+          background: white;
+          border-radius: 16px;
+          width: 840px;
+          max-width: 100%;
+          max-height: calc(100vh - 20px);
+          max-height: calc(100dvh - 20px);
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        .clock-in-modal-body {
+          padding: 20px;
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+          overflow-y: auto;
+          flex: 1;
+          -webkit-overflow-scrolling: touch;
+        }
+        .clock-in-feeds-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+          gap: 20px;
+          align-items: center;
+        }
+        @media (max-width: 640px) {
+          .clock-in-modal-card {
+            border-radius: 14px;
+            max-height: calc(100vh - 12px);
+            max-height: calc(100dvh - 12px);
+          }
+          .clock-in-header {
+            padding: 12px 14px !important;
+          }
+          .clock-in-header h3 {
+            font-size: 0.88rem !important;
+          }
+          .clock-in-warning {
+            padding: 8px 12px !important;
+            font-size: 0.78rem !important;
+          }
+          .clock-in-modal-body {
+            padding: 12px !important;
+            gap: 12px !important;
+          }
+          .clock-in-feeds-grid {
+            grid-template-columns: 1fr !important;
+            gap: 10px !important;
+          }
+          .clock-in-camera-box {
+            min-height: 160px !important;
+            max-height: 200px !important;
+          }
+          .clock-in-preview-box {
+            min-height: 140px !important;
+            max-height: 170px !important;
+            padding: 8px !important;
+          }
+          .clock-in-actions-bar {
+            gap: 8px !important;
+          }
+          .clock-in-actions-bar button {
+            flex: 1 1 auto !important;
+            padding: 8px 12px !important;
+            font-size: 0.8rem !important;
+          }
+          .clock-in-footer {
+            padding: 12px 14px !important;
+            flex-direction: column !important;
+            gap: 10px !important;
+          }
+          .clock-in-footer-right {
+            width: 100% !important;
+            flex-direction: column !important;
+            gap: 8px !important;
+          }
+          .clock-in-footer-right button {
+            width: 100% !important;
+            justify-content: center !important;
+            padding: 11px !important;
+          }
+        }
+      `}</style>
+      <div className="clock-in-modal-card">
         {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid #e2e8f0', background: isMandatory ? '#fef2f2' : '#ffffff' }}>
+        <div className="clock-in-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid #e2e8f0', background: isMandatory ? '#fef2f2' : '#ffffff' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: isMandatory ? '#fee2e2' : '#eff6ff', color: isMandatory ? '#dc2626' : '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem' }}>
               <i className={isMandatory ? "fas fa-user-lock" : "fas fa-clock"}></i>
@@ -114,7 +202,7 @@ export default function ClockInModal({ onClose, onSuccess, action, isMandatory =
 
         {/* Mandatory Warning Banner */}
         {isMandatory && (
-          <div style={{ padding: '12px 20px', background: '#fffbeb', borderBottom: '1px solid #fef3c7', fontSize: '0.85rem', color: '#92400e', display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div className="clock-in-warning" style={{ padding: '12px 20px', background: '#fffbeb', borderBottom: '1px solid #fef3c7', fontSize: '0.85rem', color: '#92400e', display: 'flex', alignItems: 'center', gap: '10px' }}>
             <i className="fas fa-exclamation-circle" style={{ fontSize: '1.1rem', color: '#d97706' }}></i>
             <div>
               <strong>Institutional Policy Enforcement:</strong> All academic and administrative staff are required to clock in before accessing platform records, teaching tools, or student registries.
@@ -123,10 +211,10 @@ export default function ClockInModal({ onClose, onSuccess, action, isMandatory =
         )}
         
         {/* Main Content Area */}
-        <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 20, alignItems: 'center' }}>
+        <div className="clock-in-modal-body">
+          <div className="clock-in-feeds-grid">
             {/* Camera / Feed Area */}
-            <div style={{ background: '#0f172a', borderRadius: 12, overflow: 'hidden', position: 'relative', minHeight: 260, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div className="clock-in-camera-box" style={{ background: '#0f172a', borderRadius: 12, overflow: 'hidden', position: 'relative', minHeight: 260, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               {!cameraError ? (
                 <Webcam
                   audio={false}
@@ -146,7 +234,7 @@ export default function ClockInModal({ onClose, onSuccess, action, isMandatory =
             </div>
 
             {/* Preview Area */}
-            <div style={{ border: '2px dashed #cbd5e1', borderRadius: 12, minHeight: 260, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#f8fafc', overflow: 'hidden', padding: 12 }}>
+            <div className="clock-in-preview-box" style={{ border: '2px dashed #cbd5e1', borderRadius: 12, minHeight: 260, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#f8fafc', overflow: 'hidden', padding: 12 }}>
               {capturedImage ? (
                 <img src={capturedImage} alt="Captured verification" style={{ maxWidth: '100%', maxHeight: '240px', objectFit: 'contain', borderRadius: 8 }} />
               ) : (
@@ -160,7 +248,7 @@ export default function ClockInModal({ onClose, onSuccess, action, isMandatory =
           </div>
 
           {/* Action buttons bar */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'center' }}>
+          <div className="clock-in-actions-bar" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'center' }}>
             <button 
               type="button"
               onClick={handleCapture}
@@ -189,7 +277,7 @@ export default function ClockInModal({ onClose, onSuccess, action, isMandatory =
         </div>
 
         {/* Footer */}
-        <div style={{ padding: '16px 20px', borderTop: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+        <div className="clock-in-footer" style={{ padding: '16px 20px', borderTop: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             {capturedImage && (
               <span style={{ fontSize: '0.8rem', color: '#059669', fontWeight: 800 }}>
@@ -214,7 +302,7 @@ export default function ClockInModal({ onClose, onSuccess, action, isMandatory =
               </button>
             )}
           </div>
-          <div style={{ display: 'flex', gap: 10 }}>
+          <div className="clock-in-footer-right" style={{ display: 'flex', gap: 10 }}>
             {onClose && (
               <button
                 type="button"

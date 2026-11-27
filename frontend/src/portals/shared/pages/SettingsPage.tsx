@@ -1668,6 +1668,28 @@ export default function SettingsPage({ defaultTab: _defaultTab }: SettingsPagePr
               </div>
             ))}
           </div>
+
+          <div style={{ marginTop: '20px', padding: '16px 20px', background: '#eff6ff', borderRadius: '16px', border: '1px solid #bfdbfe', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#1e3a8a', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <i className="fas fa-graduation-cap" /> Interactive Role Tutorial
+              </div>
+              <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: '2px' }}>
+                Reset and replay the step-by-step guided walkthrough for your portal role.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                showToast('Restarting interactive role tutorial...', 'info');
+                window.dispatchEvent(new CustomEvent('acadex:replay-tutorial'));
+              }}
+              className="portal-btn-secondary"
+              style={{ padding: '8px 16px', fontSize: '0.85rem', fontWeight: 700, color: '#2563eb', background: '#ffffff', border: '1px solid #93c5fd', borderRadius: '8px', display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
+            >
+              <i className="fas fa-redo-alt" /> Replay Tutorial
+            </button>
+          </div>
         </div>
 
       </div>

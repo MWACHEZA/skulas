@@ -2,9 +2,10 @@ import { useSearchParams } from 'react-router-dom';
 import MarksEntryPage from '../../shared/pages/MarksEntryPage';
 import AdminReports from './Reports';
 import TeacherAssignments from '../../teacher/pages/Assignments';
+import ClassReleaseDesk from '../../../components/portals/shared/ClassReleaseDesk';
 import '../../../styles/portal.css';
 
-type MarksTab = 'marks' | 'reports' | 'assignments';
+type MarksTab = 'marks' | 'release' | 'reports' | 'assignments';
 
 export default function AcademicsMarks() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -24,29 +25,17 @@ export default function AcademicsMarks() {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 8, borderBottom: '2px solid #e2e8f0', marginBottom: 24, overflowX: 'auto' }}>
+      <div className="portal-tabs" style={{ marginBottom: 24 }}>
         {[
           { id: 'marks', label: 'Marks Entry & Grading Grid', icon: 'fas fa-marker' },
+          { id: 'release', label: 'Marks & Report Release', icon: 'fas fa-paper-plane' },
           { id: 'reports', label: 'Academic Reports & Card Generator', icon: 'fas fa-file-pdf' },
           { id: 'assignments', label: 'Homework & Assignments', icon: 'fas fa-tasks' }
         ].map(t => (
           <button
             key={t.id}
             onClick={() => handleTabChange(t.id as MarksTab)}
-            style={{
-              padding: '12px 20px',
-              border: 'none',
-              background: 'none',
-              borderBottom: activeTab === t.id ? '3px solid #2563eb' : '3px solid transparent',
-              color: activeTab === t.id ? '#2563eb' : '#64748b',
-              fontWeight: activeTab === t.id ? 800 : 600,
-              fontSize: '0.95rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              whiteSpace: 'nowrap'
-            }}
+            className={`portal-tab ${activeTab === t.id ? 'active' : ''}`}
           >
             <i className={t.icon}></i>
             {t.label}
@@ -57,6 +46,7 @@ export default function AcademicsMarks() {
       {/* Content */}
       <div>
         {activeTab === 'marks' && <MarksEntryPage />}
+        {activeTab === 'release' && <ClassReleaseDesk />}
         {activeTab === 'reports' && <AdminReports />}
         {activeTab === 'assignments' && <TeacherAssignments />}
       </div>

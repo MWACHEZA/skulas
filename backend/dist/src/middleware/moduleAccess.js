@@ -11,9 +11,9 @@ const MODULE_ACCESS_MAP = {
         secondaryRequestRoles: ['teacher', 'TEACHER', 'student', 'STUDENT', 'parent', 'PARENT', 'bursar', 'BURSAR', 'ancillary', 'ANCILLARY']
     },
     farm: {
-        fullRoles: ['SCHOOL_ADMIN', 'SUPER_ADMIN', 'TEACHER', 'FARM_MANAGER'],
-        secondaryFullRoles: ['farm_manager', 'Farm Manager', 'FARM_MANAGER', 'FARM_MGT', 'Agriculture Teacher', 'Farm Assistant', 'agric_teacher', 'AGRIC_TEACHER'],
-        secondaryScopedRoles: ['farm_manager', 'Farm Manager', 'agric_teacher', 'AGRIC_TEACHER', 'AGRI_ACADEMIC', 'Agriculture Teacher', 'Farm Assistant', 'teacher', 'TEACHER'],
+        fullRoles: ['SCHOOL_ADMIN', 'SUPER_ADMIN', 'TEACHER', 'FARM_MANAGER', 'ANCILLARY', 'STAFF'],
+        secondaryFullRoles: ['farm_manager', 'Farm Manager', 'FARM_MANAGER', 'FARM_MGT', 'Agriculture Teacher', 'Farm Assistant', 'agric_teacher', 'AGRIC_TEACHER', 'ancillary', 'ANCILLARY', 'staff', 'STAFF', 'groundsman', 'GROUNDSMAN'],
+        secondaryScopedRoles: ['farm_manager', 'Farm Manager', 'agric_teacher', 'AGRIC_TEACHER', 'AGRI_ACADEMIC', 'Agriculture Teacher', 'Farm Assistant', 'teacher', 'TEACHER', 'ancillary', 'ANCILLARY', 'staff', 'STAFF'],
         secondaryRequestRoles: []
     },
     prefects: {

@@ -40,32 +40,40 @@ export default function Footer({ school }: Props) {
   const motto   = school?.branding?.motto;
 
   return (
-    <footer style={{ background: 'linear-gradient(to bottom, #0f172a 0%, #1e293b 100%)', color: '#cbd5e1', marginTop: 'auto' }}>
-      <div className="container" style={{ padding: '60px 0 0 0' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr 1fr', gap: '50px', paddingBottom: '50px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-
+    <footer style={{ background: 'linear-gradient(to bottom, #0f172a 0%, #1e293b 100%)', color: '#cbd5e1', marginTop: 'auto', width: '100%', overflow: 'hidden' }}>
+      <div className="container" style={{ padding: '48px 16px 0 16px' }}>
+        <div
+          className="school-footer-grid"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gap: '32px',
+            paddingBottom: '40px',
+            borderBottom: '1px solid rgba(255,255,255,0.08)'
+          }}
+        >
           {/* School Identity Column */}
-          <div>
-            <h2 style={{ color: 'white', fontSize: '1.5rem', fontWeight: 800, marginBottom: '10px' }}>{schoolName}</h2>
+          <div style={{ minWidth: 0 }}>
+            <h2 style={{ color: 'white', fontSize: '1.35rem', fontWeight: 800, marginBottom: '10px' }}>{schoolName}</h2>
             {motto && (
-              <p style={{ color: '#64748b', fontStyle: 'italic', fontSize: '0.9rem', marginBottom: '20px' }}>{motto}</p>
+              <p style={{ color: '#64748b', fontStyle: 'italic', fontSize: '0.9rem', marginBottom: '16px' }}>{motto}</p>
             )}
             {address && (
-              <p style={{ fontSize: '0.875rem', lineHeight: 1.6, marginBottom: '8px', display: 'flex', gap: '8px', color: '#94a3b8' }}>
+              <p style={{ fontSize: '0.875rem', lineHeight: 1.6, marginBottom: '8px', display: 'flex', gap: '8px', color: '#94a3b8', wordBreak: 'break-word' }}>
                 <i className="fas fa-map-marker-alt" style={{ color: 'var(--school-primary, #3b82f6)', marginTop: '3px', flexShrink: 0 }}></i>
-                {address}
+                <span>{address}</span>
               </p>
             )}
             {phone && (
               <p style={{ fontSize: '0.875rem', marginBottom: '8px', display: 'flex', gap: '8px', alignItems: 'center', color: '#94a3b8' }}>
-                <i className="fas fa-phone" style={{ color: 'var(--school-primary, #3b82f6)' }}></i>
-                {phone}
+                <i className="fas fa-phone" style={{ color: 'var(--school-primary, #3b82f6)', flexShrink: 0 }}></i>
+                <span>{phone}</span>
               </p>
             )}
             {email && (
-              <p style={{ fontSize: '0.875rem', marginBottom: '20px', display: 'flex', gap: '8px', alignItems: 'center', color: '#94a3b8' }}>
-                <i className="fas fa-envelope" style={{ color: 'var(--school-primary, #3b82f6)' }}></i>
-                {email}
+              <p style={{ fontSize: '0.875rem', marginBottom: '20px', display: 'flex', gap: '8px', alignItems: 'center', color: '#94a3b8', wordBreak: 'break-all' }}>
+                <i className="fas fa-envelope" style={{ color: 'var(--school-primary, #3b82f6)', flexShrink: 0 }}></i>
+                <span>{email}</span>
               </p>
             )}
 
@@ -90,8 +98,8 @@ export default function Footer({ school }: Props) {
           </div>
 
           {/* Quick Links */}
-          <div>
-            <h3 style={{ color: 'white', fontSize: '0.85rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '20px' }}>Quick Links</h3>
+          <div style={{ minWidth: 0 }}>
+            <h3 style={{ color: 'white', fontSize: '0.85rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '16px' }}>Quick Links</h3>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {[
                 { to: base, label: 'Home' },
@@ -116,8 +124,8 @@ export default function Footer({ school }: Props) {
           </div>
 
           {/* Resources */}
-          <div>
-            <h3 style={{ color: 'white', fontSize: '0.85rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '20px' }}>Resources</h3>
+          <div style={{ minWidth: 0 }}>
+            <h3 style={{ color: 'white', fontSize: '0.85rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '16px' }}>Resources</h3>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {featureEnabled('admissions') && (
                 <li><Link to={`${base}/apply`} style={{ color: '#94a3b8', textDecoration: 'none', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '6px' }}><i className="fas fa-chevron-right" style={{ fontSize: '10px', color: 'var(--school-primary, #3b82f6)' }}></i>Apply Now</Link></li>
@@ -134,7 +142,6 @@ export default function Footer({ school }: Props) {
               <li><Link to={`${base}/contact`} style={{ color: '#94a3b8', textDecoration: 'none', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '6px' }}><i className="fas fa-chevron-right" style={{ fontSize: '10px', color: 'var(--school-primary, #3b82f6)' }}></i>Contact Registrar</Link></li>
             </ul>
           </div>
-
         </div>
 
         {/* Footer Bottom */}

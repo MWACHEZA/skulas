@@ -120,10 +120,10 @@ export default function ClinicEmergencyPage() {
   const referralsList = emergencyLogs.filter(e => e.ambulanceCalled || e.title.toLowerCase().includes('referral') || e.title.toLowerCase().includes('hospital'));
 
   return (
-    <div className="portal-container" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '16px 12px', maxWidth: '1400px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       {/* Header */}
       <div className="portal-page-header" style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#dc2626', display: 'flex', alignItems: 'center', gap: 10 }}>
+        <h1 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#dc2626', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <i className="fas fa-ambulance" />
           Emergency Response & Hospital Referrals
         </h1>
@@ -151,7 +151,7 @@ export default function ClinicEmergencyPage() {
       )}
 
       {/* Tabs */}
-      <div className="portal-tabs" style={{ display: 'flex', gap: 8, borderBottom: '1px solid #e2e8f0', marginBottom: 20 }}>
+      <div className="portal-tabs portal-scroll-tabs" style={{ borderBottom: '1px solid #e2e8f0', marginBottom: 20, paddingBottom: 4 }}>
         <button
           onClick={() => handleTabChange('emergency-log')}
           style={{
@@ -193,7 +193,7 @@ export default function ClinicEmergencyPage() {
 
       {/* TAB 1: Emergency Log */}
       {activeTab === 'emergency-log' && (
-        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 24 }}>
+        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: '20px 16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
             <div>
               <h2 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#1e293b', margin: 0 }}>Emergency Incidents & Parent Communications</h2>
@@ -201,7 +201,7 @@ export default function ClinicEmergencyPage() {
                 All high-acuity interventions, ambulance alerts, and manual phone records with parents/guardians.
               </p>
             </div>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <ExportButton
                 data={emergencyLogs.map(log => ({
                   title: log.title,
@@ -259,10 +259,11 @@ export default function ClinicEmergencyPage() {
               <p style={{ color: '#64748b', fontSize: '0.85rem' }}>Campus medical operations are stable.</p>
             </div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
+            <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+              <div className="portal-table-scroll-hint"><i className="fas fa-arrows-left-right" /> Swipe table horizontally</div>
+              <PaginatedTable style={{ width: '100%', minWidth: 800, borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
                 <thead>
-                  <tr style={{ borderBottom: '2px solid #f1f5f9', color: '#475569' }}>
+                  <tr style={{ borderBottom: '2px solid #f1f5f9', color: '#475569', whiteSpace: 'nowrap' }}>
                     <th style={{ padding: '12px 16px' }}>Student Patient</th>
                     <th style={{ padding: '12px 16px' }}>Acuity</th>
                     <th style={{ padding: '12px 16px' }}>Emergency Nature</th>
@@ -346,7 +347,7 @@ export default function ClinicEmergencyPage() {
 
       {/* TAB 2: Referrals */}
       {activeTab === 'referrals' && (
-        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 24 }}>
+        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: '20px 16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
             <div>
               <h2 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#1e293b', margin: 0 }}>Hospital Referral Transfer Directory</h2>
@@ -385,7 +386,7 @@ export default function ClinicEmergencyPage() {
               <p>No active external hospital referrals.</p>
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 16 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 16 }}>
               {referralsList.map((ref) => (
                 <div key={ref.id} style={{ border: '1px solid #cbd5e1', borderRadius: 10, padding: 16, background: '#f8fafc' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -413,7 +414,7 @@ export default function ClinicEmergencyPage() {
 
       {/* MODAL: Log Emergency Event / Parent Call */}
       {showLogModal && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
           <div style={{ background: '#fff', borderRadius: 12, padding: 24, width: '100%', maxWidth: 540, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
             <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#dc2626', marginBottom: 14 }}>
               <i className="fas fa-phone-alt" style={{ marginRight: 8 }} />
@@ -558,8 +559,8 @@ export default function ClinicEmergencyPage() {
 
       {/* MODAL: Printable Transfer Slip */}
       {selectedEmergencySlip && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: '#fff', borderRadius: 12, padding: 30, width: '100%', maxWidth: 600, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
+          <div style={{ background: '#fff', borderRadius: 12, padding: 24, width: '100%', maxWidth: 600, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
             <div style={{ textAlign: 'center', borderBottom: '2px solid #0f172a', paddingBottom: 14, marginBottom: 16 }}>
               <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase' }}>
                 Emergency Medical Referral & Transfer Slip
@@ -567,7 +568,7 @@ export default function ClinicEmergencyPage() {
               <p style={{ fontSize: '0.85rem', color: '#64748b' }}>School Health & Clinical Services Department</p>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, fontSize: '0.9rem', marginBottom: 16 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, fontSize: '0.9rem', marginBottom: 16 }}>
               <div><strong>Patient Name:</strong> {selectedEmergencySlip.student?.name}</div>
               <div><strong>Class / Hostel:</strong> {selectedEmergencySlip.student?.class?.name || 'Standard'} / {selectedEmergencySlip.student?.hostel?.name || 'Day'}</div>
               <div><strong>Date & Time:</strong> {new Date(selectedEmergencySlip.createdAt).toLocaleString()}</div>

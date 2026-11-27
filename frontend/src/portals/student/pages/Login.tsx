@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import PasswordChangeModal from '../../../components/shared/PasswordChangeModal';
+import TurnstileWidget from '../../../components/shared/TurnstileWidget';
 import '../../../components/portals/portal.css';
 
 export default function StudentLogin() {
@@ -11,23 +12,51 @@ export default function StudentLogin() {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [form, setForm] = useState({ schoolCode: '', email: '', password: '' });
+  const [isSchoolLocked, setIsSchoolLocked] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlSchoolCode = params.get('school') || params.get('code');
+    if (urlSchoolCode) {
+      const codeUpper = urlSchoolCode.trim().toUpperCase();
+      setForm(f => ({ ...f, schoolCode: codeUpper }));
+      setIsSchoolLocked(true);
+      localStorage.setItem('last_school_code', codeUpper);
+    } else {
+      const stored = localStorage.getItem('last_school_code');
+      if (stored) {
+        setForm(f => ({ ...f, schoolCode: stored.trim().toUpperCase() }));
+        setIsSchoolLocked(true);
+      }
+    }
+  }, []);
   const [loading, setLoading] = useState(false);
-  
+
   const [showPasswordModal, setShowPasswordModal] = useState(false);
-  const [pendingAuth, setPendingAuth] = useState<any>(null);
+  const [pendingAuth, setPendingAuth] = useState<{ token: string; user: Record<string, unknown> } | null>(null);
+  const [requiresTurnstile, setRequiresTurnstile] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (requiresTurnstile && !turnstileToken) {
+      const msg = 'Please complete the security verification challenge.';
+      setError(msg);
+      showToast(msg, 'warning');
+      return;
+    }
     setLoading(true);
     try {
       const { data } = await api.post('/api/auth/login', {
-        email: form.email,
+        email: form.email.trim().toLowerCase(),
         password: form.password,
-        schoolCode: form.schoolCode.toUpperCase(),
+        schoolCode: form.schoolCode.trim().toUpperCase(),
+        ...(requiresTurnstile ? { turnstileToken } : {}),
       });
-      
+
       if (data.user.role !== 'STUDENT') {
         const msg = 'This portal is for students only.';
         setError(msg);
@@ -43,8 +72,17 @@ export default function StudentLogin() {
       }
 
       finalizeLogin(data);
-    } catch (err: any) {
-      const msg = err.response?.data?.error || "We couldn't reach the server. Please check your internet connection and try again.";
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: { error?: string; requiresTurnstile?: boolean } } };
+      if (axiosErr.response?.data?.requiresTurnstile) {
+        setRequiresTurnstile(true);
+        setTurnstileToken('');
+        setTurnstileResetKey(k => k + 1);
+      } else if (requiresTurnstile) {
+        setTurnstileToken('');
+        setTurnstileResetKey(k => k + 1);
+      }
+      const msg = axiosErr.response?.data?.error || "We couldn't reach the server. Please check your internet connection and try again.";
       setError(msg);
       showToast(msg, 'error');
     } finally {
@@ -52,8 +90,8 @@ export default function StudentLogin() {
     }
   };
 
-  const finalizeLogin = (data: any) => {
-    login(data.token, { ...data.user });
+  const finalizeLogin = (data: { token: string; user: Record<string, unknown> }) => {
+    login(data.token, { ...data.user } as never);
     showToast('Login successful! Welcome to your student dashboard.', 'success');
     navigate('/student/dashboard');
   };
@@ -81,18 +119,30 @@ export default function StudentLogin() {
 
           <form onSubmit={handleSubmit}>
             <div className="portal-form-group">
-              <label htmlFor="schoolCode">School Access Code</label>
+              <label htmlFor="schoolCode" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>School Access Code</span>
+                {isSchoolLocked && (
+                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#059669', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <i className="fas fa-lock"></i> Verified Link
+                  </span>
+                )}
+              </label>
               <div className="portal-input-wrap">
                 <input
                   id="schoolCode"
                   type="text"
                   placeholder="e.g. AX-EMBAKWE"
                   value={form.schoolCode}
-                  onChange={e => setForm(f => ({ ...f, schoolCode: e.target.value }))}
+                  onChange={e => { if (!isSchoolLocked) setForm(f => ({ ...f, schoolCode: e.target.value })); }}
+                  readOnly={isSchoolLocked}
+                  disabled={isSchoolLocked}
                   required
-                  style={{ textTransform: 'uppercase' }}
+                  style={{
+                    textTransform: 'uppercase',
+                    ...(isSchoolLocked ? { background: '#f1f5f9', color: '#475569', cursor: 'not-allowed', fontWeight: 700 } : {})
+                  }}
                 />
-                <i className="fas fa-school"></i>
+                <i className={`fas ${isSchoolLocked ? 'fa-lock' : 'fa-school'}`}></i>
               </div>
             </div>
 
@@ -126,6 +176,13 @@ export default function StudentLogin() {
               </div>
             </div>
 
+            {requiresTurnstile && (
+              <TurnstileWidget
+                onVerify={setTurnstileToken}
+                resetKey={turnstileResetKey}
+              />
+            )}
+
             <button type="submit" className="portal-login-btn" disabled={loading}>
               {loading ? <><i className="fas fa-spinner fa-spin"></i> Signing in...</> : <><i className="fas fa-sign-in-alt"></i> Sign In</>}
             </button>
@@ -137,7 +194,7 @@ export default function StudentLogin() {
         </div>
       </div>
 
-      <PasswordChangeModal 
+      <PasswordChangeModal
         isOpen={showPasswordModal}
         userEmail={form.email}
         token={pendingAuth?.token}

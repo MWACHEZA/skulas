@@ -12,7 +12,8 @@ export type { ExportButtonProps } from './ExportButton';
 
 export { default as DataImportModal } from './DataImportModal';
 
-export { Pagination, PaginatedTable, usePagination } from './Pagination';
+export { Pagination, PaginatedTable } from './Pagination';
+export { usePagination } from './usePagination';
 export type { PaginationProps, PaginatedTableProps } from './Pagination';
 
 export {
@@ -28,3 +29,6 @@ export { default as PaynowCheckoutModal } from './PaynowCheckoutModal';
 export type { PaynowCheckoutModalProps, PaymentGatewayMethod, PaymentPurpose } from './PaynowCheckoutModal';
 export { default as ReceiptModal } from './ReceiptModal';
 export type { ReceiptModalData, ReceiptLineItem, ReceiptTemplateConfig, ReceiptSchoolInfo } from './ReceiptModal';
+
+export { PolicyConsentCheckbox } from './PolicyConsentCheckbox';
+export type { PolicyConsentCheckboxProps } from './PolicyConsentCheckbox';

@@ -7,6 +7,7 @@ export declare const LoginSchema: z.ZodObject<{
         email: z.ZodString;
         password: z.ZodString;
         schoolCode: z.ZodOptional<z.ZodString>;
+        turnstileToken: z.ZodOptional<z.ZodString>;
     }, z.core.$strip>;
 }, z.core.$strip>;
 /**
@@ -14,6 +15,7 @@ export declare const LoginSchema: z.ZodObject<{
  */
 export declare const RegisterUserSchema: z.ZodObject<{
     body: z.ZodObject<{
+        turnstileToken: z.ZodOptional<z.ZodString>;
         email: z.ZodString;
         password: z.ZodString;
         name: z.ZodString;
@@ -102,6 +104,11 @@ export declare const RegisterUserSchema: z.ZodObject<{
         qualificationsDoc: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         firstName: z.ZodOptional<z.ZodString>;
         lastName: z.ZodOptional<z.ZodString>;
+        termsAccepted: z.ZodOptional<z.ZodUnion<readonly [z.ZodBoolean, z.ZodString]>>;
+        parentalConsent: z.ZodOptional<z.ZodUnion<readonly [z.ZodBoolean, z.ZodString]>>;
+        parentGuardianName: z.ZodOptional<z.ZodString>;
+        parentGuardianEmail: z.ZodOptional<z.ZodString>;
+        parentGuardianPhone: z.ZodOptional<z.ZodString>;
     }, z.core.$strip>;
 }, z.core.$strip>;
 /**

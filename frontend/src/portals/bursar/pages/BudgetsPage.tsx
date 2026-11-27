@@ -178,7 +178,7 @@ export default function BudgetsPage() {
   const pendingApprovalsCount = approvals.filter(a => a.status === 'PENDING').length;
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1280px', margin: '0 auto' }}>
+    <div style={{ padding: '16px 0', maxWidth: '1280px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
         <div>
@@ -192,21 +192,11 @@ export default function BudgetsPage() {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '24px', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px' }}>
+      <div style={{ display: 'flex', gap: '8px', marginBottom: '24px', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', overflowX: 'auto', WebkitOverflowScrolling: 'touch', flexWrap: 'nowrap' }}>
         <button
           onClick={() => setActiveTab('BUDGETS')}
           style={{
-            padding: '10px 20px',
-            borderRadius: '6px',
-            border: 'none',
-            backgroundColor: activeTab === 'BUDGETS' ? '#2563eb' : '#f1f5f9',
-            color: activeTab === 'BUDGETS' ? '#fff' : '#475569',
-            fontWeight: 600,
-            cursor: 'pointer',
-            fontSize: '14px',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px'
+            padding: '9px 14px', borderRadius: '6px', border: 'none', backgroundColor: activeTab === 'BUDGETS' ? '#2563eb' : '#f1f5f9', color: activeTab === 'BUDGETS' ? '#fff' : '#475569', fontWeight: 600, cursor: 'pointer', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap', flexShrink: 0
           }}
         >
           <Layers size={16} /> Budget Targets
@@ -215,17 +205,7 @@ export default function BudgetsPage() {
         <button
           onClick={() => setActiveTab('APPROVALS')}
           style={{
-            padding: '10px 20px',
-            borderRadius: '6px',
-            border: 'none',
-            backgroundColor: activeTab === 'APPROVALS' ? '#2563eb' : '#f1f5f9',
-            color: activeTab === 'APPROVALS' ? '#fff' : '#475569',
-            fontWeight: 600,
-            cursor: 'pointer',
-            fontSize: '14px',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px'
+            padding: '9px 14px', borderRadius: '6px', border: 'none', backgroundColor: activeTab === 'APPROVALS' ? '#2563eb' : '#f1f5f9', color: activeTab === 'APPROVALS' ? '#fff' : '#475569', fontWeight: 600, cursor: 'pointer', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap', flexShrink: 0
           }}
         >
           <ShieldCheck size={16} /> Multi-Tier Approvals
@@ -239,17 +219,7 @@ export default function BudgetsPage() {
         <button
           onClick={() => setActiveTab('SETTINGS')}
           style={{
-            padding: '10px 20px',
-            borderRadius: '6px',
-            border: 'none',
-            backgroundColor: activeTab === 'SETTINGS' ? '#2563eb' : '#f1f5f9',
-            color: activeTab === 'SETTINGS' ? '#fff' : '#475569',
-            fontWeight: 600,
-            cursor: 'pointer',
-            fontSize: '14px',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px'
+            padding: '9px 14px', borderRadius: '6px', border: 'none', backgroundColor: activeTab === 'SETTINGS' ? '#2563eb' : '#f1f5f9', color: activeTab === 'SETTINGS' ? '#fff' : '#475569', fontWeight: 600, cursor: 'pointer', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap', flexShrink: 0
           }}
         >
           <Sliders size={16} /> Threshold Settings
@@ -262,10 +232,10 @@ export default function BudgetsPage() {
       {activeTab === 'BUDGETS' && (
         <div>
           {/* Top Controls & Add Form */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '24px', marginBottom: '24px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '20px', marginBottom: '24px' }}>
             {/* Filter Bar & Summary */}
             <div style={{ backgroundColor: '#fff', padding: '20px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-              <div style={{ display: 'flex', gap: '16px', alignItems: 'center', marginBottom: '16px' }}>
+              <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap' }}>
                 <label style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>Fiscal Year:</label>
                 <input
                   type="number"
@@ -294,7 +264,7 @@ export default function BudgetsPage() {
                 </button>
               </div>
 
-              <div style={{ padding: '16px', backgroundColor: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ padding: '16px', backgroundColor: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                 <div>
                   <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>TOTAL BUDGET ALLOCATED</div>
                   <div style={{ fontSize: '26px', fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
@@ -366,9 +336,9 @@ export default function BudgetsPage() {
           </div>
 
           {/* Budget List Table */}
-          <div style={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+          <div style={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
             <div style={{ padding: '14px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-              <div style={{ flex: 1, minWidth: 240, maxWidth: 380 }}>
+              <div style={{ flex: '1 1 min(100%, 240px)', minWidth: 0, maxWidth: 380 }}>
                 <SearchInput
                   value={searchTerm}
                   onChange={setSearchTerm}
@@ -411,7 +381,7 @@ export default function BudgetsPage() {
             ) : budgets.length === 0 ? (
               <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>No budget allocations created yet for this period.</div>
             ) : (
-              <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+              <PaginatedTable style={{ width: '100%', minWidth: 620, borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
                 <thead>
                   <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontWeight: 600 }}>
                     <th style={{ padding: '12px 16px' }}>Code</th>
@@ -467,7 +437,7 @@ export default function BudgetsPage() {
       {/* ───────────────────────────────────────────────────────────── */}
       {activeTab === 'APPROVALS' && (
         <div>
-          <div style={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+          <div style={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
             <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', backgroundColor: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#0f172a' }}>
@@ -486,7 +456,7 @@ export default function BudgetsPage() {
             </div>
 
             <div style={{ padding: '14px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-              <div style={{ flex: 1, minWidth: 240, maxWidth: 380 }}>
+              <div style={{ flex: '1 1 min(100%, 240px)', minWidth: 0, maxWidth: 380 }}>
                 <SearchInput
                   value={searchTerm}
                   onChange={setSearchTerm}
@@ -529,7 +499,7 @@ export default function BudgetsPage() {
             ) : approvals.length === 0 ? (
               <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>No authorization requests found.</div>
             ) : (
-              <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+              <PaginatedTable style={{ width: '100%', minWidth: 620, borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
                 <thead>
                   <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontWeight: 600 }}>
                     <th style={{ padding: '12px 16px' }}>Date</th>

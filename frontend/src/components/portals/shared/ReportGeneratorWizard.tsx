@@ -74,7 +74,7 @@ interface Props {
 
 const ReportGeneratorWizard: React.FC<Props> = ({ role: _role, allowedTypes, initialReportType, initialClassId, onReportTypeChange: _onReportTypeChange }) => {
   const [step, setStep] = useState(1);
-  const { t, isMedical, isPoly } = useTerminology();
+  const { t, isMedical, isTertiary } = useTerminology();
   const { showToast } = useToast();
   const [loading, setLoading] = useState(false);
   const [classes, setClasses] = useState<any[]>([]);
@@ -102,9 +102,9 @@ const ReportGeneratorWizard: React.FC<Props> = ({ role: _role, allowedTypes, ini
 
   useEffect(() => {
     if (!filters.term) {
-       setFilters(prev => ({ ...prev, term: isPoly ? 'Semester 1' : 'Term 1' }));
+       setFilters(prev => ({ ...prev, term: isTertiary ? 'Semester 1' : 'Term 1' }));
     }
-  }, [isPoly]);
+  }, [isTertiary]);
 
   const [dataList, setDataList] = useState<any[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -121,10 +121,20 @@ const ReportGeneratorWizard: React.FC<Props> = ({ role: _role, allowedTypes, ini
   const [autoPublish, setAutoPublish] = useState(false);
 
   const categories = useMemo(() => {
-    return allowedTypes
+    const base = allowedTypes
       ? ACADEMIC_REPORT_CATEGORIES.filter(c => allowedTypes.includes(c.id) || (c.id === 'TERMLY_REPORTS' && allowedTypes.includes('ACADEMIC')))
       : ACADEMIC_REPORT_CATEGORIES;
-  }, [allowedTypes]);
+    if (!isTertiary) return base;
+    return base.map(c =>
+      c.id === 'TERMLY_REPORTS'
+        ? {
+            ...c,
+            label: 'Official Academic Transcripts',
+            description: 'Official semester and cumulative student transcripts with credits, GPA, and registrar seal'
+          }
+        : c
+    );
+  }, [allowedTypes, isTertiary]);
 
   const activeCategory = useMemo(() => {
     return categories.find(c => c.id === reportType) || categories[0] || ACADEMIC_REPORT_CATEGORIES[0];
@@ -373,7 +383,7 @@ const ReportGeneratorWizard: React.FC<Props> = ({ role: _role, allowedTypes, ini
 
   return (
     <div className="portal-card">
-      <div className="portal-card-header">
+      <div className="portal-card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
         <h2><i className="fas fa-magic" style={{ marginRight: 10 }}></i>Report Generation Wizard</h2>
         {step === 2 && (
           <button className="portal-btn-secondary" onClick={() => setStep(1)}>
@@ -433,11 +443,11 @@ const ReportGeneratorWizard: React.FC<Props> = ({ role: _role, allowedTypes, ini
               })}
             </div>
 
-            <div style={{ padding: '25px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+            <div style={{ padding: '18px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
               <div style={{ marginBottom: 16, fontWeight: 700, color: '#334155', fontSize: '0.9rem' }}>
                 2. Configure Report Parameters & Target
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '20px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '16px' }}>
                 <div className="portal-form-group">
                   <label>Academic Period</label>
                   <select 
@@ -445,7 +455,7 @@ const ReportGeneratorWizard: React.FC<Props> = ({ role: _role, allowedTypes, ini
                     value={filters.term} 
                     onChange={e => setFilters({...filters, term: e.target.value})}
                   >
-                    {isPoly ? (
+                    {isTertiary ? (
                         <>
                             <option>Semester 1</option>
                             <option>Semester 2</option>
@@ -472,7 +482,7 @@ const ReportGeneratorWizard: React.FC<Props> = ({ role: _role, allowedTypes, ini
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '20px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '16px' }}>
                 {activeCategory.requiredFilters.includes('class') && (
                   <div className="portal-form-group">
                     <label>Target {t('class')} / Stream</label>
@@ -501,7 +511,7 @@ const ReportGeneratorWizard: React.FC<Props> = ({ role: _role, allowedTypes, ini
                 )}
 
                 {activeCategory.requiredFilters.includes('subject') && (
-                  <div className="portal-form-group" style={{ gridColumn: 'span 2' }}>
+                  <div className="portal-form-group" style={{ gridColumn: '1 / -1' }}>
                     <label>Target Subject</label>
                     <select 
                       className="portal-input"
@@ -561,8 +571,8 @@ const ReportGeneratorWizard: React.FC<Props> = ({ role: _role, allowedTypes, ini
                </div>
             ) : (
                <>
-                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', gap: '20px' }}>
-                   <div style={{ flex: 1 }}>
+                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', gap: '12px', flexWrap: 'wrap' }}>
+                   <div style={{ flex: '1 1 220px' }}>
                      <div style={{ position: 'relative' }}>
                        <i className="fas fa-search" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#a0aec0' }}></i>
                        <input 
@@ -575,7 +585,7 @@ const ReportGeneratorWizard: React.FC<Props> = ({ role: _role, allowedTypes, ini
                        />
                      </div>
                    </div>
-                    <div style={{ display: 'flex', gap: '10px' }}>
+                    <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                       <button className="portal-btn-secondary" onClick={handleSelectAll}>
                         {selectedIds.length === dataList.length ? 'Deselect All' : 'Select All'}
                       </button>
@@ -628,7 +638,7 @@ const ReportGeneratorWizard: React.FC<Props> = ({ role: _role, allowedTypes, ini
                   )}
 
                  {(reportType === 'ACADEMIC' || reportType === 'TERMLY_REPORTS') && (
-                   <div style={{ display: 'flex', gap: '20px', marginBottom: '15px', padding: '12px', background: '#f0f9ff', borderRadius: '10px', border: '1px solid #bae6fd' }}>
+                   <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap', marginBottom: '15px', padding: '12px', background: '#f0f9ff', borderRadius: '10px', border: '1px solid #bae6fd' }}>
                       <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', cursor: 'pointer' }}>
                          <input type="checkbox" checked={publishConfig.toStudent} onChange={e => setPublishConfig({...publishConfig, toStudent: e.target.checked})} />
                          Visible to Students
@@ -640,8 +650,8 @@ const ReportGeneratorWizard: React.FC<Props> = ({ role: _role, allowedTypes, ini
                    </div>
                  )}
 
-                 <div style={{ maxHeight: '450px', overflowY: 'auto', border: '1px solid #edf2f7', borderRadius: '12px' }}>
-                   <table className="portal-table">
+                 <div style={{ maxHeight: '450px', overflowY: 'auto', overflowX: 'auto', border: '1px solid #edf2f7', borderRadius: '12px', WebkitOverflowScrolling: 'touch' }}>
+                   <table className="portal-table" style={{ minWidth: 560 }}>
                      <thead>
                        <tr>
                          <th style={{ width: '50px' }}>Select</th>

@@ -242,6 +242,138 @@ router.get('/', auth_1.requireAuth, async (req, res) => {
         res.status(500).json({ message: 'Failed to fetch awards', error });
     }
 });
+// Search eligible recipients for award nominations
+router.get('/recipients', auth_1.requireAuth, async (req, res) => {
+    const schoolId = req.user.schoolId;
+    const { type = 'STUDENT', q = '' } = req.query;
+    const search = String(q).trim();
+    try {
+        if (type === 'STAFF') {
+            const staff = await prisma_1.default.user.findMany({
+                where: {
+                    schoolId,
+                    role: { not: 'STUDENT' },
+                    ...(search ? {
+                        OR: [
+                            { name: { contains: search, mode: 'insensitive' } },
+                            { email: { contains: search, mode: 'insensitive' } },
+                            { role: { contains: search, mode: 'insensitive' } }
+                        ]
+                    } : {})
+                },
+                select: {
+                    id: true,
+                    name: true,
+                    role: true,
+                    email: true,
+                    avatar: true,
+                    staffId: true
+                },
+                take: 40,
+                orderBy: { name: 'asc' }
+            });
+            return res.json(staff.map(s => ({
+                id: s.id,
+                name: s.name,
+                role: s.role,
+                identifier: s.staffId || s.email,
+                type: 'STAFF',
+                avatar: s.avatar
+            })));
+        }
+        else {
+            const students = await prisma_1.default.student.findMany({
+                where: {
+                    schoolId,
+                    status: 'ACTIVE',
+                    ...(search ? {
+                        OR: [
+                            { name: { contains: search, mode: 'insensitive' } },
+                            { studentId: { contains: search, mode: 'insensitive' } },
+                            { class: { name: { contains: search, mode: 'insensitive' } } }
+                        ]
+                    } : {})
+                },
+                select: {
+                    id: true,
+                    name: true,
+                    studentId: true,
+                    avatar: true,
+                    class: { select: { name: true } }
+                },
+                take: 40,
+                orderBy: { name: 'asc' }
+            });
+            return res.json(students.map(s => ({
+                id: s.id,
+                name: s.name,
+                role: s.class?.name ? `Class: ${s.class.name}` : 'Student',
+                identifier: s.studentId,
+                type: 'STUDENT',
+                avatar: s.avatar
+            })));
+        }
+    }
+    catch (error) {
+        res.status(500).json({ message: 'Failed to fetch recipients', error });
+    }
+});
+router.get('/my', auth_1.requireAuth, async (req, res) => {
+    const schoolId = req.user.schoolId;
+    const userId = req.user.id;
+    try {
+        const [staffAwards, studentAwards] = await Promise.all([
+            prisma_1.default.staffAward.findMany({
+                where: { schoolId, employeeId: userId },
+                orderBy: { createdAt: 'desc' }
+            }),
+            req.user?.studentId
+                ? prisma_1.default.studentAward.findMany({
+                    where: { schoolId, studentId: req.user.studentId },
+                    include: { student: { select: { id: true, name: true, studentId: true, class: { select: { name: true } } } } },
+                    orderBy: { createdAt: 'desc' }
+                })
+                : []
+        ]);
+        const staffMapped = staffAwards.map(a => ({
+            id: a.id,
+            awardName: a.title,
+            title: a.title,
+            awardType: a.awardType,
+            gift: a.rewardType === 'Gift' ? (a.reason || 'Gift') : a.rewardType,
+            rewardType: a.rewardType,
+            amount: a.amount,
+            fundingSource: a.fundingSource,
+            status: a.status,
+            complianceOverrideReason: a.complianceOverrideReason,
+            payrollAllowanceCreated: a.payrollAllowanceCreated,
+            date: a.createdAt.toISOString(),
+            createdAt: a.createdAt,
+            user: { id: userId, name: req.user.name, email: req.user.email, role: req.user.role },
+            employee: { id: userId, name: req.user.name, email: req.user.email, role: req.user.role }
+        }));
+        const studentMapped = studentAwards.map(sa => ({
+            id: sa.id,
+            awardName: sa.title,
+            title: sa.title,
+            awardType: 'Student Merit',
+            gift: sa.rewardType || 'Certificate',
+            rewardType: sa.rewardType,
+            amount: sa.amount || 0,
+            fundingSource: 'School',
+            status: sa.status,
+            date: sa.createdAt.toISOString(),
+            createdAt: sa.createdAt,
+            user: sa.student,
+            student: sa.student
+        }));
+        const combined = [...studentMapped, ...staffMapped].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        res.json(combined);
+    }
+    catch (error) {
+        res.status(500).json({ message: 'Failed to fetch personal awards', error });
+    }
+});
 router.get('/staff', auth_1.requireAuth, async (req, res) => {
     const schoolId = req.user.schoolId;
     try {
@@ -405,15 +537,17 @@ router.delete('/:id', auth_1.requireAuth, (0, auth_1.requireRole)('BURSAR', 'SCH
     const schoolId = req.user.schoolId;
     const id = req.params.id;
     try {
-        const existing = await prisma_1.default.staffAward.findFirst({
-            where: { id, schoolId }
-        });
-        if (!existing)
-            return res.status(404).json({ message: 'Award not found' });
-        await prisma_1.default.staffAward.delete({
-            where: { id }
-        });
-        res.json({ success: true, message: 'Award deleted successfully' });
+        const staffAward = await prisma_1.default.staffAward.findFirst({ where: { id, schoolId } });
+        if (staffAward) {
+            await prisma_1.default.staffAward.delete({ where: { id } });
+            return res.json({ success: true, message: 'Staff award deleted successfully' });
+        }
+        const studentAward = await prisma_1.default.studentAward.findFirst({ where: { id, schoolId } });
+        if (studentAward) {
+            await prisma_1.default.studentAward.delete({ where: { id } });
+            return res.json({ success: true, message: 'Student award deleted successfully' });
+        }
+        return res.status(404).json({ message: 'Award not found' });
     }
     catch (error) {
         res.status(500).json({ message: 'Failed to delete award', error });

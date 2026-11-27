@@ -31,25 +31,22 @@ router.get('/access', async (req: AuthRequest, res: Response) => {
     }
 
     // 2. On duty today
-    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    const todayName = dayNames[new Date().getDay()];
-    
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date();
+    endOfDay.setHours(23, 59, 59, 999);
+
     const prefectDuty = await prisma.prefectDuty.findFirst({
       where: {
         schoolId,
-        day: todayName,
-        prefectName: { equals: user.name, mode: 'insensitive' }
+        date: { gte: startOfDay, lte: endOfDay },
+        studentId: user.id
       }
     });
 
     if (prefectDuty) {
       return res.json({ hasAccess: true, reason: 'Assigned to duty today' });
     }
-
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-    const endOfDay = new Date();
-    endOfDay.setHours(23, 59, 59, 999);
 
     const attendance = await prisma.staffAttendance.findFirst({
       where: {
@@ -76,7 +73,9 @@ router.get('/access', async (req: AuthRequest, res: Response) => {
       const studentsWithAlerts = await prisma.student.count({
         where: {
           classId: teacherClass.id,
-          dietNotes: { not: null }
+          healthProfile: {
+            allergies: { not: null }
+          }
         }
       });
       if (studentsWithAlerts > 0) {
@@ -111,6 +110,57 @@ const canViewReports = (user: any) => {
          user.role === 'ANCILLARY' ||
          user.secondaryRoles.includes('Kitchen Manager');
 };
+
+/**
+ * @route   GET /api/dining-hall/config
+ * @desc    Get institutional dining days & meal slots configuration
+ */
+router.get('/config', async (req: AuthRequest, res: Response) => {
+  try {
+    const schoolId = req.user!.schoolId!;
+    const school = await prisma.school.findUnique({
+      where: { id: schoolId },
+      select: { settings: true }
+    });
+    const settingsJson = (school?.settings as Record<string, any>) || {};
+    res.json(settingsJson.diningConfig || null);
+  } catch (error) {
+    console.error('Fetch dining config error:', error);
+    res.status(500).json({ error: 'Failed to load dining configuration' });
+  }
+});
+
+/**
+ * @route   PUT /api/dining-hall/config
+ * @desc    Save institutional dining days & meal slots configuration
+ */
+router.put('/config', async (req: AuthRequest, res: Response) => {
+  if (!canManageMenu(req.user)) {
+    return res.status(403).json({ error: 'Unauthorized to configure dining schedule' });
+  }
+  try {
+    const schoolId = req.user!.schoolId!;
+    const config = req.body;
+    const school = await prisma.school.findUnique({
+      where: { id: schoolId },
+      select: { settings: true }
+    });
+    const currentSettings = (school?.settings as Record<string, any>) || {};
+    await prisma.school.update({
+      where: { id: schoolId },
+      data: {
+        settings: {
+          ...currentSettings,
+          diningConfig: config
+        }
+      }
+    });
+    res.json({ success: true, config });
+  } catch (error) {
+    console.error('Save dining config error:', error);
+    res.status(500).json({ error: 'Failed to save dining configuration' });
+  }
+});
 
 /**
  * @route   GET /api/dining-hall/menu
@@ -223,6 +273,114 @@ router.post('/menu', async (req: AuthRequest, res: Response) => {
   } catch (error) {
     console.error('Save menu error:', error);
     res.status(500).json({ error: 'Failed to save menu' });
+  }
+});
+
+/**
+ * @route   GET /api/dining-hall/dietary-records
+ * @desc    Fetch all students with medical form allergies and uploaded doctor's notes for kitchen/dining planning
+ */
+router.get('/dietary-records', async (req: AuthRequest, res: Response) => {
+  const schoolId = req.user!.schoolId!;
+  try {
+    const [studentsWithProfiles, doctorNoteComplaints] = await Promise.all([
+      prisma.student.findMany({
+        where: { schoolId },
+        include: {
+          class: true,
+          healthProfile: true,
+          user: {
+            include: {
+              clinicPatient: true
+            }
+          }
+        },
+        orderBy: { name: 'asc' }
+      }),
+      prisma.clinicComplaint.findMany({
+        where: {
+          schoolId,
+          title: { startsWith: "[Allergy Doctor's Note]" }
+        },
+        orderBy: { createdAt: 'desc' }
+      })
+    ]);
+
+    const notesByStudentId: Record<string, any[]> = {};
+    const notesByUserId: Record<string, any[]> = {};
+
+    for (const r of doctorNoteComplaints) {
+      let meta: any = {};
+      try {
+        if (r.medicine && r.medicine.startsWith('{')) {
+          meta = JSON.parse(r.medicine);
+        }
+      } catch {
+        // ignore
+      }
+      const parsed = {
+        id: r.id,
+        allergies: meta.allergies || '',
+        dietaryNotes: meta.dietaryNotes || '',
+        doctorOrClinic: meta.doctorOrClinic || 'Attending Physician',
+        fileUrl: meta.fileUrl || null,
+        fileName: meta.fileName || null,
+        uploadedBy: meta.uploadedBy || 'Parent / Guardian',
+        uploadedAt: new Date(r.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+      };
+      if (meta.studentId) {
+        if (!notesByStudentId[meta.studentId]) notesByStudentId[meta.studentId] = [];
+        notesByStudentId[meta.studentId].push(parsed);
+      }
+      if (r.userId) {
+        if (!notesByUserId[r.userId]) notesByUserId[r.userId] = [];
+        notesByUserId[r.userId].push(parsed);
+      }
+    }
+
+    const dietaryRecords = studentsWithProfiles
+      .map(s => {
+        const studentNotes = [
+          ...(notesByStudentId[s.id] || []),
+          ...(s.userId ? (notesByUserId[s.userId] || []) : [])
+        ].filter((v, idx, arr) => arr.findIndex(x => x.id === v.id) === idx);
+
+        const rawAllergies = [
+          s.healthProfile?.allergies,
+          (s.user as any)?.clinicPatient?.allergies,
+          ...studentNotes.map(n => n.allergies)
+        ]
+          .filter(Boolean)
+          .join(',');
+
+        const allergies = Array.from(
+          new Set(
+            rawAllergies
+              .split(',')
+              .map(a => a.trim())
+              .filter(a => a.length > 0 && a.toLowerCase() !== 'none' && a.toLowerCase() !== 'none recorded')
+          )
+        );
+
+        const latestDietNote = studentNotes.find(n => n.dietaryNotes)?.dietaryNotes || '';
+
+        return {
+          studentId: s.id,
+          admissionNumber: s.studentId,
+          studentName: s.name,
+          className: s.class?.name || 'Unassigned',
+          boardingStatus: s.boardingStatus || 'Day',
+          allergies,
+          dietaryNotes: latestDietNote,
+          doctorNotes: studentNotes
+        };
+      })
+      .filter(rec => rec.allergies.length > 0 || rec.doctorNotes.length > 0 || Boolean(rec.dietaryNotes));
+
+    res.json(dietaryRecords);
+  } catch (error) {
+    console.error('Fetch dietary records error:', error);
+    res.status(500).json({ error: 'Failed to fetch student dietary records' });
   }
 });
 
@@ -378,23 +536,29 @@ router.get('/meal-deductions', async (req: AuthRequest, res: Response) => {
     const deductions = await prisma.journalEntry.findMany({
       where: {
         schoolId,
-        sourceModule: 'dining_deduction'
+        sourceType: 'dining_deduction'
       },
       include: {
         lines: {
           include: {
             account: true
           }
-        },
-        postedBy: {
-          select: { name: true, role: true }
         }
       },
       orderBy: { createdAt: 'desc' },
       take: 50
     });
 
-    res.json(deductions);
+    const userIds = [...new Set(deductions.map(d => d.createdByUserId).filter(Boolean) as string[])];
+    const users = userIds.length > 0
+      ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true, role: true } })
+      : [];
+    const userMap = new Map(users.map(u => [u.id, { name: u.name, role: u.role }]));
+
+    res.json(deductions.map(d => ({
+      ...d,
+      postedBy: d.createdByUserId ? (userMap.get(d.createdByUserId) ?? null) : null
+    })));
   } catch (error) {
     console.error('Fetch meal deductions error:', error);
     res.status(500).json({ error: 'Failed to fetch meal deductions' });

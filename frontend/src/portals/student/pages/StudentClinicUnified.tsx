@@ -73,7 +73,34 @@ export default function StudentClinicUnified() {
   };
 
   return (
-    <div className="portal-container" style={{ padding: 24, maxWidth: 1000, margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: 'clamp(12px, 3.5vw, 24px)', maxWidth: 1000, margin: '0 auto' }}>
+      <style>{`
+        .clinic-nav-tabs {
+          display: flex;
+          gap: 8px;
+          border-bottom: 2px solid #e2e8f0;
+          margin-bottom: 24px;
+          background: #fff;
+          padding: 8px 12px 0 12px;
+          border-radius: 8px 8px 0 0;
+          overflow-x: auto;
+          scrollbar-width: none;
+          -webkit-overflow-scrolling: touch;
+          flex-wrap: nowrap !important;
+        }
+        .clinic-nav-tabs::-webkit-scrollbar {
+          display: none;
+        }
+        .clinic-nav-tabs button {
+          flex-shrink: 0;
+          white-space: nowrap;
+        }
+        @media (max-width: 640px) {
+          .clinic-book-card {
+            padding: 18px 16px !important;
+          }
+        }
+      `}</style>
       <div className="portal-page-header" style={{ marginBottom: 20 }}>
         <h1 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 10 }}>
           <i className="fas fa-heartbeat" style={{ color: 'var(--school-primary, #0284c7)' }} />
@@ -85,17 +112,7 @@ export default function StudentClinicUnified() {
       </div>
 
       {/* Tabs */}
-      <div
-        style={{
-          display: 'flex',
-          gap: 8,
-          borderBottom: '2px solid #e2e8f0',
-          marginBottom: 24,
-          background: '#fff',
-          padding: '8px 12px 0 12px',
-          borderRadius: '8px 8px 0 0'
-        }}
-      >
+      <div className="clinic-nav-tabs">
         <button
           type="button"
           onClick={() => handleTabChange('visits')}
@@ -155,7 +172,8 @@ export default function StudentClinicUnified() {
               <p style={{ fontSize: '0.9rem', marginTop: 4 }}>You have not visited the school sick bay recently.</p>
             </div>
           ) : (
-            <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 520, borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
                   <th style={{ padding: '12px 16px', fontWeight: 600, color: '#475569', fontSize: '0.85rem' }}>Date & Time</th>
@@ -193,13 +211,14 @@ export default function StudentClinicUnified() {
                 ))}
               </tbody>
             </PaginatedTable>
+            </div>
           )}
         </div>
       )}
 
       {/* Tab 2: Book */}
       {activeTab === 'book' && (
-        <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', padding: 28, maxWidth: 540 }}>
+        <div className="clinic-book-card" style={{ background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', padding: 28, maxWidth: 540 }}>
           <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#1e293b', marginBottom: 16 }}>
             Request an Appointment with Nurse
           </h2>

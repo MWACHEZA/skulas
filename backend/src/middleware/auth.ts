@@ -11,6 +11,9 @@ if (!JWT_SECRET) {
 // Short-lived in-memory auth verification cache (30s TTL) to prevent N*2 DB queries on parallel requests
 interface CachedAuthStatus {
   isLocked: boolean;
+  userStatus: string;
+  schoolId?: string | null;
+  role: string;
   passwordLastChangedMs: number;
   schoolStatus?: string;
   secondaryRoles?: string[];
@@ -38,6 +41,8 @@ export interface AuthRequest extends Request {
     email: string;
     name: string;
     role: string;
+    superAdminRole?: string | null;
+    linkedStudentId?: string | null;
     schoolId?: string;
     schoolCode?: string;
     secondaryRoles: string[];
@@ -69,8 +74,15 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
     return;
   }
 
+  let decoded: AuthRequest['user'] & { iat?: number; isImpersonated?: boolean; impersonatorId?: string };
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as AuthRequest['user'] & { iat?: number; isImpersonated?: boolean; impersonatorId?: string };
+    decoded = jwt.verify(token, JWT_SECRET) as AuthRequest['user'] & { iat?: number; isImpersonated?: boolean; impersonatorId?: string };
+  } catch {
+    res.status(401).json({ error: 'Invalid or expired token' });
+    return;
+  }
+
+  try {
     const cacheKey = `${decoded.id}:${decoded.sessionId || 'nosess'}`;
     const now = Date.now();
     let cached = authVerificationCache.get(cacheKey);
@@ -81,6 +93,9 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
           where: { id: decoded.id },
           select: {
             isLocked: true,
+            status: true,
+            role: true,
+            schoolId: true,
             passwordLastChanged: true,
             secondaryRoles: true,
             school: { select: { status: true } }
@@ -102,11 +117,14 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
         : Boolean(session && session.isValid);
 
       if (session && session.isValid && now - session.lastActiveAt.getTime() > 5 * 60 * 1000) {
-        prisma.userSession.update({ where: { id: session.id }, data: { lastActiveAt: new Date() } }).catch(() => {});
+        prisma.userSession.update({ where: { id: session.id }, data: { lastActiveAt: new Date() } }).catch(() => { });
       }
 
       cached = {
         isLocked: Boolean(user.isLocked),
+        userStatus: user.status || 'Active',
+        schoolId: user.schoolId,
+        role: user.role,
         passwordLastChangedMs: user.passwordLastChanged ? user.passwordLastChanged.getTime() : 0,
         schoolStatus: user.school?.status,
         secondaryRoles: user.secondaryRoles || [],
@@ -116,12 +134,18 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
       authVerificationCache.set(cacheKey, cached);
     }
 
-    if (cached.isLocked) {
-      res.status(401).json({ error: 'Account is locked' });
+    if (cached.isLocked || cached.userStatus === 'Suspended' || cached.userStatus === 'Deactivated') {
+      res.status(401).json({ error: 'Account is locked or suspended' });
       return;
     }
-    if (cached.schoolStatus === 'suspended') {
-      res.status(403).json({ error: 'Your school account has been suspended. Please contact support.' });
+    const normalizedCachedRole = (cached.role || decoded.role || '').toUpperCase();
+    if (normalizedCachedRole !== 'SUPER_ADMIN' && !cached.schoolId && !decoded.schoolId) {
+      res.status(403).json({ error: 'School context required. Access denied.' });
+      return;
+    }
+    const isBillingRoute = req.originalUrl.startsWith('/api/billing') || req.originalUrl.startsWith('/api/saas-billing');
+    if (cached.schoolStatus?.toLowerCase() === 'suspended' && !isBillingRoute) {
+      res.status(403).json({ error: 'Account Suspended. Pay Now to Reactivate.', code: 'SCHOOL_SUSPENDED' });
       return;
     }
     if (cached.schoolStatus === 'deleted') {
@@ -148,15 +172,18 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
       ...decoded,
       secondaryRoles: userSecRoles
     };
-    
-    // Inject the schoolId into the AsyncLocalStorage store for Prisma Enforcement
-    if (decoded?.schoolId) {
-        tenantStorage.run({ schoolId: decoded.schoolId }, () => next());
-    } else {
-        next();
-    }
-  } catch (error) {
-    res.status(401).json({ error: 'Invalid or expired token' });
+
+  } catch (dbErr) {
+    console.error('[Auth] Database verification error:', dbErr);
+    res.status(503).json({ error: 'Authentication service temporarily unavailable' });
+    return;
+  }
+
+  // Inject the schoolId into the AsyncLocalStorage store for Prisma Enforcement
+  if (decoded?.schoolId) {
+    tenantStorage.run({ schoolId: decoded.schoolId }, () => next());
+  } else {
+    next();
   }
 };
 
@@ -173,8 +200,8 @@ export const requireRole = (...roles: string[]) => {
     const normRoles = roles.map(normalize);
     const hasRole = normRoles.includes(normalize(req.user.role));
     const userSecRoles = Array.isArray(req.user.secondaryRoles) ? req.user.secondaryRoles : [];
-    const hasSecondaryRole = userSecRoles.some(r => 
-      normRoles.includes(normalize(r)) || 
+    const hasSecondaryRole = userSecRoles.some(r =>
+      normRoles.includes(normalize(r)) ||
       (normalize(r) === 'studentlibrarian' && normRoles.includes('librarian'))
     );
     if (!hasRole && !hasSecondaryRole) {
@@ -207,15 +234,15 @@ export const requireOwnership = (idParam = 'id') => {
 
     // Check if the IDs match
     if (requestedId !== req.user.id) {
-       await logSecurityViolation({
-         userId: req.user.id,
-         targetId: requestedId,
-         resource: 'USER_PROFILE',
-         action: 'READ/WRITE',
-         schoolId: req.user.schoolId || 'GLOBAL',
-         reason: 'Attempted to access restricted record without ownership rights.'
-       });
-       return res.status(403).json({ error: 'Access denied: You do not own this record' });
+      await logSecurityViolation({
+        userId: req.user.id,
+        targetId: requestedId,
+        resource: 'USER_PROFILE',
+        action: 'READ/WRITE',
+        schoolId: req.user.schoolId || 'GLOBAL',
+        reason: 'Attempted to access restricted record without ownership rights.'
+      });
+      return res.status(403).json({ error: 'Access denied: You do not own this record' });
     }
 
     next();

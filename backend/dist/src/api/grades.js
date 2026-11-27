@@ -7,6 +7,7 @@ const express_1 = require("express");
 const prisma_1 = __importDefault(require("../lib/prisma"));
 const auth_1 = require("../middleware/auth");
 const audit_1 = require("../utils/audit");
+const academicMode_1 = require("../utils/academicMode");
 const router = (0, express_1.Router)();
 /**
  * @route   GET /api/grades/class/:classId
@@ -369,6 +370,42 @@ router.post('/bulk', auth_1.requireAuth, (0, auth_1.requireRole)('TEACHER', 'SCH
                 });
             });
             await prisma_1.default.$transaction(updateOps);
+        }
+        // Initialize release lock if not already configured so marks remain hidden until released by teachers
+        try {
+            const schoolRec = await prisma_1.default.school.findUnique({
+                where: { id: schoolId },
+                select: { type: true, levels: true, settings: true }
+            });
+            if (schoolRec) {
+                const settingsJson = schoolRec.settings || {};
+                const releaseCfg = (0, academicMode_1.getAcademicReleaseConfig)(settingsJson);
+                const isTertiary = (0, academicMode_1.isTertiarySchool)(schoolRec);
+                let dirty = false;
+                if (isTertiary) {
+                    const tKey = (0, academicMode_1.buildTertiaryCourseKey)(String(subjectId), String(term), String(year));
+                    if (!releaseCfg.tertiaryCourseMarks[tKey]) {
+                        releaseCfg.tertiaryCourseMarks[tKey] = { released: false };
+                        dirty = true;
+                    }
+                }
+                else {
+                    const sKey = (0, academicMode_1.buildSubjectReleaseKey)(classId || 'all', String(subjectId), String(term), String(year));
+                    if (!releaseCfg.subjectMarks[sKey]) {
+                        releaseCfg.subjectMarks[sKey] = { subjectTeacherReleased: false, classTeacherReleased: false };
+                        dirty = true;
+                    }
+                }
+                if (dirty) {
+                    await prisma_1.default.school.update({
+                        where: { id: schoolId },
+                        data: { settings: { ...settingsJson, academicRelease: releaseCfg } }
+                    });
+                }
+            }
+        }
+        catch {
+            // Non-blocking
         }
         res.json({ success: true });
     }

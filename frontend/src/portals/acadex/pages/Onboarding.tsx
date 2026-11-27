@@ -1,552 +1,343 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../../lib/api';
 import { useToast } from '../../../context/ToastContext';
-import '../../../styles/portal.css';
 
-const SCHOOL_TYPES = [
-  { id: 'primary', label: 'Primary School', icon: '🏫' },
-  { id: 'secondary', label: 'Secondary School', icon: '🎓' },
-  { id: 'college', label: 'College / Tertiary', icon: '🏛️' },
-  { id: 'combined', label: 'Combined School', icon: '📚' },
-  { id: 'polytechnic', label: 'Polytechnic / TVET', icon: '🛠️' },
-  { id: 'university', label: 'University', icon: '🎓' },
-  { id: 'nursing', label: 'Nursing School', icon: '🩺' },
-];
+interface PlanOption {
+  id: string;
+  name: string;
+  priceMonthly: number;
+  maxStudents: number;
+  maxTeachers: number;
+}
 
-const COMBINED_LEVELS = [
-  { id: 'PRE_SCHOOL', label: 'Pre-school / Early Dev' },
-  { id: 'PRIMARY', label: 'Primary Level' },
-  { id: 'SECONDARY', label: 'Secondary Level' },
-  { id: 'HIGH_SCHOOL', label: 'High School / A-Level' },
-  { id: 'TERTIARY', label: 'Tertiary / Vocational' },
-];
+function slugify(val: string): string {
+  return val.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32);
+}
 
-const PLANS = [
-  { id: 'Starter', name: 'Starter', desc: 'Core academic management for developing schools.' },
-  { id: 'Professional', name: 'Professional', desc: 'Comprehensive multi-portal institutional horsepower.', popular: true },
-  { id: 'Enterprise', name: 'Enterprise', desc: 'Full custom academic, hostel, and research suite.' }
+const CATEGORIES = [
+  { id: 'primary', label: 'Primary School', icon: 'fa-child' },
+  { id: 'secondary', label: 'Secondary / High School', icon: 'fa-school' },
+  { id: 'combined', label: 'Combined (ECD – Form 6)', icon: 'fa-layer-group' },
+  { id: 'college', label: 'College / Polytechnic', icon: 'fa-university' }
 ];
 
 export default function AcadexProvisioning() {
   const navigate = useNavigate();
   const { showToast } = useToast();
 
-  const [step, setStep] = useState(1);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [provisionedData, setProvisionedData] = useState<any>(null);
+  const [plans, setPlans] = useState<PlanOption[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [subdomainAvailable, setSubdomainAvailable] = useState<boolean | null>(null);
+  const [checkingSub, setCheckingSub] = useState(false);
 
   const [form, setForm] = useState({
-    // Step 1: School Profile
-    schoolName: '',
-    type: 'secondary',
-    isCombined: false,
-    levels: [] as string[],
-    country: 'Zimbabwe',
-    studentCount: '250',
-    address: '',
-    phone: '',
-    website: '',
-
-    // Step 2: Administrator Credentials
+    name: '',
+    subdomain: '',
+    schoolType: 'secondary',
+    boardingMode: 'day',
+    city: 'Harare',
+    planId: '',
+    status: 'Trial',
+    trialDays: 14,
     adminName: '',
     adminEmail: '',
-    adminPassword: '',
-    adminPasswordConfirm: '',
-
-    // Step 3: Plan & Branding
-    planName: 'Professional',
-    branding: {
-      primaryColor: '#1e293b',
-      accentColor: '#38bdf8'
-    }
+    adminPhone: '+263'
   });
 
-  const toggleLevel = (lvl: string) => {
-    setForm(prev => {
-      const exists = prev.levels.includes(lvl);
-      const nextLevels = exists ? prev.levels.filter(l => l !== lvl) : [...prev.levels, lvl];
-      return { ...prev, levels: nextLevels };
-    });
-  };
+  const [provisioned, setProvisioned] = useState<{
+    schoolName: string;
+    schoolCode: string;
+    subdomain: string;
+    inviteUrl: string;
+  } | null>(null);
 
-  const validateStep = (currentStep: number) => {
-    setError('');
-    if (currentStep === 1) {
-      if (!form.schoolName.trim()) {
-        setError('School legal name is required.');
-        return false;
-      }
-      if (!form.type) {
-        setError('Please select an institution type.');
-        return false;
-      }
-      if (form.type === 'combined' && form.levels.length === 0) {
-        setError('Please select at least one active grade level for combined school.');
-        return false;
-      }
+  useEffect(() => {
+    api.get('/api/saas-billing/admin/overview')
+      .then(res => {
+        const activePlans = (res.data?.plans || []).filter((p: PlanOption & { isActive?: boolean }) => p.isActive !== false);
+        setPlans(activePlans);
+        const pro = activePlans.find((p: PlanOption) => p.name.toLowerCase().includes('pro')) || activePlans[0];
+        if (pro) setForm(prev => ({ ...prev, planId: prev.planId || pro.id }));
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const sub = slugify(form.subdomain);
+    if (!sub || sub.length < 3) {
+      setSubdomainAvailable(null);
+      return;
     }
-
-    if (currentStep === 2) {
-      if (!form.adminName.trim() || !form.adminEmail.trim()) {
-        setError('Administrator name and official email are required.');
-        return false;
+    const timer = setTimeout(async () => {
+      setCheckingSub(true);
+      try {
+        const { data } = await api.get(`/api/trial-requests/check-subdomain?subdomain=${encodeURIComponent(sub)}`);
+        setSubdomainAvailable(Boolean(data?.available));
+      } catch {
+        setSubdomainAvailable(null);
+      } finally {
+        setCheckingSub(false);
       }
-      if (!form.adminPassword) {
-        setError('Please define an initial administrator password (minimum 8 characters).');
-        return false;
-      }
-      if (form.adminPassword.length < 8) {
-        setError('Password must be at least 8 characters long.');
-        return false;
-      }
-      if (form.adminPassword !== form.adminPasswordConfirm) {
-        setError('Administrator passwords do not match.');
-        return false;
-      }
-    }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [form.subdomain]);
 
-    return true;
-  };
+  const selectedPlan = plans.find(p => p.id === form.planId) || plans[0];
 
-  const handleNext = () => {
-    if (validateStep(step)) {
-      setStep(s => s + 1);
-    }
-  };
-
-  const handleBack = () => {
-    setError('');
-    setStep(s => s - 1);
-  };
-
-  const handleProvision = async () => {
-    setLoading(true);
-    setError('');
-
-    const payload = {
-      name: form.schoolName.trim(),
-      adminName: form.adminName.trim(),
-      email: form.adminEmail.trim().toLowerCase(),
-      password: form.adminPassword,
-      planName: form.planName,
-      type: form.type,
-      isCombined: form.type === 'combined',
-      levels: form.levels,
-      address: form.address.trim(),
-      country: form.country,
-      phone: form.phone.trim(),
-      website: form.website.trim(),
-      branding: form.branding,
-      studentCount: form.studentCount
-    };
-
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting || subdomainAvailable === false) return;
+    setSubmitting(true);
     try {
-      const { data } = await api.post('/api/auth/register', payload);
-      setProvisionedData(data);
-      setStep(4);
-      showToast('School tenant provisioned successfully!', 'success');
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Provisioning failed. Please check parameters.');
-      showToast(err.response?.data?.error || 'Failed to provision school', 'error');
+      const { data } = await api.post('/api/super-admin/schools', {
+        ...form,
+        subdomain: slugify(form.subdomain || form.name)
+      });
+      showToast('School provisioned & 24-hour invite generated!', 'success');
+      setProvisioned({
+        schoolName: data.school?.name || form.name,
+        schoolCode: data.school?.code || '',
+        subdomain: data.school?.subdomain || slugify(form.subdomain || form.name),
+        inviteUrl: data.inviteUrl || ''
+      });
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } } };
+      showToast(apiErr.response?.data?.error || 'Failed to provision school', 'error');
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
-  return (
-    <div className="acadex-provisioning-page">
-      <div className="portal-page-header">
-        <h1>Manual Tenant Provisioning</h1>
-        <p>Deploy a dedicated, isolated school instance configured with administrative credentials and SaaS parameters.</p>
-      </div>
+  if (provisioned) {
+    const whatsappText = `Your ACADEX School Portal for ${provisioned.schoolName} is ready! Portal: https://${provisioned.subdomain}.acadex.co.zw | School Code: ${provisioned.schoolCode} | Activate your Admin account (24h link): ${provisioned.inviteUrl}`;
+    return (
+      <div style={{ maxWidth: 680, margin: '20px auto', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 20, padding: 32, boxShadow: '0 12px 32px rgba(15,23,42,0.06)' }}>
+        <div style={{ width: 56, height: 56, borderRadius: 16, background: '#dcfce7', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.5rem', marginBottom: 16 }}>
+          <i className="fas fa-check-circle"></i>
+        </div>
+        <h2 style={{ margin: '0 0 6px', fontSize: '1.4rem', fontWeight: 900, color: '#0f172a' }}>School Provisioned Successfully</h2>
+        <p style={{ margin: '0 0 20px', color: '#64748b', fontSize: '0.9rem' }}>
+          <strong>{provisioned.schoolName}</strong> is live with an invited School Admin account and active subscription record.
+        </p>
 
-      <div className="portal-card" style={{ maxWidth: 840, margin: '0 auto' }}>
-        {/* Step Indicator */}
-        <div className="portal-card-header" style={{ justifyContent: 'center', borderBottom: '1px solid #e2e8f0', padding: '24px 20px' }}>
-          <div style={{ display: 'flex', gap: 40, alignItems: 'center' }}>
-            {[
-              { num: 1, label: 'Profile' },
-              { num: 2, label: 'Admin' },
-              { num: 3, label: 'Plan & Branding' },
-              { num: 4, label: 'Deployment' },
-            ].map(s => (
-              <div key={s.num} style={{ textAlign: 'center', opacity: step >= s.num ? 1 : 0.45 }}>
-                <div
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: '50%',
-                    background: step >= s.num ? 'var(--portal-primary)' : '#cbd5e0',
-                    color: '#fff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 700,
-                    margin: '0 auto 6px',
-                    transition: 'all 0.3s'
-                  }}
-                >
-                  {step > s.num ? <i className="fas fa-check"></i> : s.num}
-                </div>
-                <div style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', color: step >= s.num ? '#1e293b' : '#94a3b8' }}>
-                  {s.label}
-                </div>
-              </div>
-            ))}
+        <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 14, padding: 16, display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.88rem', marginBottom: 20 }}>
+          <div><strong>School Code:</strong> <code>{provisioned.schoolCode}</code></div>
+          <div><strong>Portal Subdomain:</strong> <code>https://{provisioned.subdomain}.acadex.co.zw</code></div>
+          <div>
+            <strong>24-Hour Admin Invite Link:</strong>
+            <div style={{ marginTop: 4, padding: 10, background: '#fff', border: '1px solid #cbd5e1', borderRadius: 8, wordBreak: 'break-all', fontFamily: 'monospace', fontSize: '0.8rem' }}>
+              {provisioned.inviteUrl}
+            </div>
           </div>
         </div>
 
-        <div className="portal-card-body" style={{ padding: 35 }}>
-          {error && (
-            <div className="portal-alert danger" style={{ marginBottom: 20 }}>
-              <i className="fas fa-exclamation-triangle" style={{ marginRight: 8 }}></i>
-              {error}
-            </div>
-          )}
-
-          {/* STEP 1: SCHOOL PROFILE */}
-          {step === 1 && (
-            <div>
-              <h2 style={{ fontSize: '1.25rem', marginBottom: 6 }}>1. Institution Information</h2>
-              <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 20 }}>Enter the primary legal entity details and operational classification.</p>
-
-              <div className="portal-form-group" style={{ marginBottom: 16 }}>
-                <label style={{ fontWeight: 600, display: 'block', marginBottom: 6 }}>School Name *</label>
-                <input
-                  type="text"
-                  className="portal-input"
-                  placeholder="e.g. St. George's High School"
-                  value={form.schoolName}
-                  onChange={e => setForm({ ...form, schoolName: e.target.value })}
-                  required
-                />
-              </div>
-
-              <div className="portal-form-group" style={{ marginBottom: 16 }}>
-                <label style={{ fontWeight: 600, display: 'block', marginBottom: 6 }}>Institution Category *</label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10 }}>
-                  {SCHOOL_TYPES.map(st => (
-                    <button
-                      key={st.id}
-                      type="button"
-                      className={`portal-btn-secondary ${form.type === st.id ? 'active' : ''}`}
-                      style={{
-                        padding: 12,
-                        justifyContent: 'flex-start',
-                        borderColor: form.type === st.id ? 'var(--portal-primary)' : '#e2e8f0',
-                        background: form.type === st.id ? 'rgba(56, 189, 248, 0.08)' : '#fff'
-                      }}
-                      onClick={() => setForm({ ...form, type: st.id, isCombined: st.id === 'combined' })}
-                    >
-                      <span style={{ fontSize: '1.1rem', marginRight: 8 }}>{st.icon}</span>
-                      <span style={{ fontWeight: 600, fontSize: '0.85rem' }}>{st.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {form.type === 'combined' && (
-                <div style={{ background: '#f8fafc', padding: 16, borderRadius: 8, border: '1px solid #e2e8f0', marginBottom: 16 }}>
-                  <label style={{ fontWeight: 600, display: 'block', marginBottom: 8 }}>Active Levels in Combined School *</label>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                    {COMBINED_LEVELS.map(cl => (
-                      <label key={cl.id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', cursor: 'pointer', background: '#fff', padding: '6px 12px', borderRadius: 6, border: '1px solid #cbd5e0' }}>
-                        <input
-                          type="checkbox"
-                          checked={form.levels.includes(cl.id)}
-                          onChange={() => toggleLevel(cl.id)}
-                        />
-                        {cl.label}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="portal-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
-                <div className="portal-form-group">
-                  <label style={{ fontWeight: 600, display: 'block', marginBottom: 6 }}>Country *</label>
-                  <select
-                    className="portal-input"
-                    value={form.country}
-                    onChange={e => setForm({ ...form, country: e.target.value })}
-                  >
-                    <option>Zimbabwe</option>
-                    <option>South Africa</option>
-                    <option>Zambia</option>
-                    <option>Botswana</option>
-                    <option>Kenya</option>
-                    <option>Nigeria</option>
-                    <option>United Kingdom</option>
-                  </select>
-                </div>
-
-                <div className="portal-form-group">
-                  <label style={{ fontWeight: 600, display: 'block', marginBottom: 6 }}>Initial Student Body Size</label>
-                  <input
-                    type="text"
-                    className="portal-input"
-                    placeholder="e.g. 500"
-                    value={form.studentCount}
-                    onChange={e => setForm({ ...form, studentCount: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <div className="portal-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
-                <div className="portal-form-group">
-                  <label style={{ fontWeight: 600, display: 'block', marginBottom: 6 }}>Official Phone</label>
-                  <input
-                    type="text"
-                    className="portal-input"
-                    placeholder="+263..."
-                    value={form.phone}
-                    onChange={e => setForm({ ...form, phone: e.target.value })}
-                  />
-                </div>
-
-                <div className="portal-form-group">
-                  <label style={{ fontWeight: 600, display: 'block', marginBottom: 6 }}>Website (Optional)</label>
-                  <input
-                    type="text"
-                    className="portal-input"
-                    placeholder="https://..."
-                    value={form.website}
-                    onChange={e => setForm({ ...form, website: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <div className="portal-form-group">
-                <label style={{ fontWeight: 600, display: 'block', marginBottom: 6 }}>Physical Address</label>
-                <input
-                  type="text"
-                  className="portal-input"
-                  placeholder="Street address, city, province"
-                  value={form.address}
-                  onChange={e => setForm({ ...form, address: e.target.value })}
-                />
-              </div>
-
-              <div style={{ marginTop: 25, textAlign: 'right' }}>
-                <button type="button" className="portal-btn-primary" onClick={handleNext}>
-                  Next: Administrator Credentials <i className="fas fa-arrow-right" style={{ marginLeft: 6 }}></i>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 2: ADMINISTRATOR CREDENTIALS */}
-          {step === 2 && (
-            <div>
-              <h2 style={{ fontSize: '1.25rem', marginBottom: 6 }}>2. Primary School Administrator</h2>
-              <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 20 }}>Configure the root headmaster or school administrator credentials for this instance.</p>
-
-              <div className="portal-form-group" style={{ marginBottom: 16 }}>
-                <label style={{ fontWeight: 600, display: 'block', marginBottom: 6 }}>Admin Full Name *</label>
-                <input
-                  type="text"
-                  className="portal-input"
-                  placeholder="e.g. Dr. John Ndlovu"
-                  value={form.adminName}
-                  onChange={e => setForm({ ...form, adminName: e.target.value })}
-                  required
-                />
-              </div>
-
-              <div className="portal-form-group" style={{ marginBottom: 16 }}>
-                <label style={{ fontWeight: 600, display: 'block', marginBottom: 6 }}>Admin Official Email *</label>
-                <input
-                  type="email"
-                  className="portal-input"
-                  placeholder="admin@school.com"
-                  value={form.adminEmail}
-                  onChange={e => setForm({ ...form, adminEmail: e.target.value })}
-                  required
-                />
-                <small style={{ color: '#64748b', display: 'block', marginTop: 4 }}>This email will serve as the primary login identifier.</small>
-              </div>
-
-              <div className="portal-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
-                <div className="portal-form-group">
-                  <label style={{ fontWeight: 600, display: 'block', marginBottom: 6 }}>Initial Password *</label>
-                  <input
-                    type="password"
-                    className="portal-input"
-                    placeholder="Min 8 characters"
-                    value={form.adminPassword}
-                    onChange={e => setForm({ ...form, adminPassword: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div className="portal-form-group">
-                  <label style={{ fontWeight: 600, display: 'block', marginBottom: 6 }}>Confirm Password *</label>
-                  <input
-                    type="password"
-                    className="portal-input"
-                    placeholder="Repeat password"
-                    value={form.adminPasswordConfirm}
-                    onChange={e => setForm({ ...form, adminPasswordConfirm: e.target.value })}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div style={{ marginTop: 25, display: 'flex', justifyContent: 'space-between' }}>
-                <button type="button" className="portal-btn-secondary" onClick={handleBack}>
-                  <i className="fas fa-arrow-left" style={{ marginRight: 6 }}></i> Back
-                </button>
-                <button type="button" className="portal-btn-primary" onClick={handleNext}>
-                  Next: Plan & Custom Branding <i className="fas fa-arrow-right" style={{ marginLeft: 6 }}></i>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 3: PLAN & BRANDING */}
-          {step === 3 && (
-            <div>
-              <h2 style={{ fontSize: '1.25rem', marginBottom: 6 }}>3. Subscription Plan & Branding</h2>
-              <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 20 }}>Select the subscription tier and configure initial institutional branding palette.</p>
-
-              <div className="portal-form-group" style={{ marginBottom: 20 }}>
-                <label style={{ fontWeight: 600, display: 'block', marginBottom: 10 }}>Select SaaS Tier</label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 15 }}>
-                  {PLANS.map(p => (
-                    <div
-                      key={p.id}
-                      onClick={() => setForm({ ...form, planName: p.id })}
-                      style={{
-                        border: form.planName === p.id ? '2px solid var(--portal-primary)' : '1px solid #e2e8f0',
-                        borderRadius: 10,
-                        padding: 18,
-                        cursor: 'pointer',
-                        background: form.planName === p.id ? 'rgba(56, 189, 248, 0.06)' : '#fff',
-                        transition: 'all 0.2s'
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <strong style={{ fontSize: '1.1rem', color: '#1e293b' }}>{p.name}</strong>
-                        {p.popular && <span className="portal-badge success">POPULAR</span>}
-                      </div>
-                      <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--portal-primary)', margin: '8px 0 4px' }}>
-                        $2.00 <small style={{ fontSize: '0.8rem', color: '#64748b' }}>/ student / mo</small>
-                      </div>
-                      <p style={{ fontSize: '0.82rem', color: '#64748b', margin: 0, lineHeight: 1.4 }}>{p.desc}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="portal-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
-                <div className="portal-form-group">
-                  <label style={{ fontWeight: 600, display: 'block', marginBottom: 6 }}>Primary Brand Color</label>
-                  <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                    <input
-                      type="color"
-                      value={form.branding.primaryColor}
-                      onChange={e => setForm({ ...form, branding: { ...form.branding, primaryColor: e.target.value } })}
-                      style={{ width: 45, height: 40, border: 'none', borderRadius: 6, cursor: 'pointer' }}
-                    />
-                    <input
-                      type="text"
-                      className="portal-input"
-                      value={form.branding.primaryColor}
-                      onChange={e => setForm({ ...form, branding: { ...form.branding, primaryColor: e.target.value } })}
-                    />
-                  </div>
-                </div>
-
-                <div className="portal-form-group">
-                  <label style={{ fontWeight: 600, display: 'block', marginBottom: 6 }}>Accent Color</label>
-                  <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                    <input
-                      type="color"
-                      value={form.branding.accentColor}
-                      onChange={e => setForm({ ...form, branding: { ...form.branding, accentColor: e.target.value } })}
-                      style={{ width: 45, height: 40, border: 'none', borderRadius: 6, cursor: 'pointer' }}
-                    />
-                    <input
-                      type="text"
-                      className="portal-input"
-                      value={form.branding.accentColor}
-                      onChange={e => setForm({ ...form, branding: { ...form.branding, accentColor: e.target.value } })}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ marginTop: 25, display: 'flex', justifyContent: 'space-between' }}>
-                <button type="button" className="portal-btn-secondary" onClick={handleBack} disabled={loading}>
-                  <i className="fas fa-arrow-left" style={{ marginRight: 6 }}></i> Back
-                </button>
-                <button type="button" className="portal-btn-primary" onClick={handleProvision} disabled={loading}>
-                  {loading ? <i className="fas fa-spinner fa-spin" style={{ marginRight: 6 }}></i> : <i className="fas fa-rocket" style={{ marginRight: 6 }}></i>}
-                  Deploy Tenant Instance
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 4: SUCCESS DEPLOYMENT */}
-          {step === 4 && provisionedData && (
-            <div style={{ textAlign: 'center', padding: '20px 10px' }}>
-              <div
-                style={{
-                  width: 72,
-                  height: 72,
-                  borderRadius: '50%',
-                  background: 'rgba(52, 211, 153, 0.15)',
-                  color: '#059669',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '2rem',
-                  margin: '0 auto 20px'
-                }}
-              >
-                <i className="fas fa-check-circle"></i>
-              </div>
-
-              <h2 style={{ fontSize: '1.6rem', color: '#1e293b', marginBottom: 8 }}>Tenant Successfully Provisioned!</h2>
-              <p style={{ color: '#64748b', fontSize: '0.95rem', maxWidth: 540, margin: '0 auto 25px' }}>
-                The school database partitions, administrator accounts, and licensing keys have been deployed to PostgreSQL.
-              </p>
-
-              <div style={{ background: '#f8fafc', padding: 24, borderRadius: 12, border: '1px solid #e2e8f0', maxWidth: 480, margin: '0 auto 30px', textAlign: 'left' }}>
-                <div style={{ marginBottom: 12 }}>
-                  <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: '#64748b', fontWeight: 700 }}>School License Code</div>
-                  <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--portal-primary)', fontFamily: 'monospace' }}>
-                    {provisionedData.schoolCode}
-                  </div>
-                </div>
-
-                <div style={{ marginBottom: 12 }}>
-                  <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: '#64748b', fontWeight: 700 }}>Administrator Email</div>
-                  <div style={{ fontWeight: 600, color: '#1e293b' }}>{form.adminEmail}</div>
-                </div>
-
-                <div>
-                  <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: '#64748b', fontWeight: 700 }}>Active Tier</div>
-                  <div style={{ fontWeight: 600, color: '#1e293b' }}>{form.planName} Plan ($2.00/student/mo)</div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
-                <button className="portal-btn-secondary" onClick={() => navigate('/acadex/schools')}>
-                  <i className="fas fa-list" style={{ marginRight: 6 }}></i> View in Registry
-                </button>
-                <button className="portal-btn-primary" onClick={() => navigate(`/acadex/schools/${provisionedData.schoolCode}`)}>
-                  <i className="fas fa-external-link-alt" style={{ marginRight: 6 }}></i> Open School Profile
-                </button>
-              </div>
-            </div>
-          )}
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => { navigator.clipboard.writeText(provisioned.inviteUrl); showToast('Invite link copied!', 'success'); }}
+            className="portal-btn-primary"
+            style={{ padding: '10px 18px', borderRadius: 10 }}
+          >
+            Copy Invite Link
+          </button>
+          <a
+            href={`https://wa.me/${form.adminPhone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(whatsappText)}`}
+            target="_blank"
+            rel="noreferrer"
+            className="portal-btn-secondary"
+            style={{ padding: '10px 18px', borderRadius: 10, textDecoration: 'none' }}
+          >
+            Send via WhatsApp
+          </a>
+          <button type="button" onClick={() => navigate('/acadex/schools')} className="portal-btn-secondary" style={{ padding: '10px 18px', borderRadius: 10 }}>
+            View in School Registry
+          </button>
         </div>
       </div>
+    );
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+        <div>
+          <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 900, color: '#0f172a' }}>Provision New School</h2>
+          <p style={{ margin: '4px 0 0', fontSize: '0.86rem', color: '#64748b' }}>
+            Atomically creates the school tenant, subscription, invited School Admin, 24-hour activation token, and audit log.
+          </p>
+        </div>
+        <button type="button" onClick={() => navigate('/acadex/schools')} className="portal-btn-secondary" style={{ padding: '8px 14px', borderRadius: 10 }}>
+          &larr; Back to Schools
+        </button>
+      </div>
+
+      <form onSubmit={handleSubmit} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(280px, 1fr)', gap: 20, alignItems: 'start' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {/* Section 1: School Identity */}
+          <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 16, padding: 22 }}>
+            <h3 style={{ margin: '0 0 14px', fontSize: '1rem', fontWeight: 800, color: '#0f172a' }}>1. School Identity &amp; Subdomain</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: 4 }}>School Name *</label>
+                <input
+                  required
+                  className="portal-input"
+                  placeholder="e.g. St Patrick's High School"
+                  value={form.name}
+                  onChange={e => {
+                    const nextName = e.target.value;
+                    setForm(f => ({ ...f, name: nextName, subdomain: f.subdomain ? f.subdomain : slugify(nextName) }));
+                  }}
+                />
+              </div>
+
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: 4 }}>Dedicated Subdomain *</label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <input
+                    required
+                    className="portal-input"
+                    placeholder="stpatricks"
+                    value={form.subdomain}
+                    onChange={e => setForm(f => ({ ...f, subdomain: slugify(e.target.value) }))}
+                  />
+                  <span style={{ fontSize: '0.86rem', fontWeight: 700, color: '#64748b', whiteSpace: 'nowrap' }}>.acadex.co.zw</span>
+                </div>
+                <div style={{ fontSize: '0.76rem', marginTop: 4, fontWeight: 600, color: subdomainAvailable === false ? '#dc2626' : '#059669' }}>
+                  {checkingSub ? 'Checking availability...' : subdomainAvailable === true ? '✓ Subdomain is available' : subdomainAvailable === false ? '✗ Subdomain is already taken' : ''}
+                </div>
+              </div>
+
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: 6 }}>Institution Category</label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+                  {CATEGORIES.map(c => {
+                    const active = form.schoolType === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => setForm(f => ({ ...f, schoolType: c.id }))}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 10,
+                          border: active ? '2px solid #2563eb' : '1px solid #e2e8f0',
+                          background: active ? '#eff6ff' : '#fff',
+                          color: active ? '#1d4ed8' : '#334155',
+                          fontWeight: 700,
+                          fontSize: '0.8rem',
+                          textAlign: 'left',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <i className={`fas ${c.icon}`} style={{ marginRight: 6 }}></i>{c.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: 4 }}>City / Town *</label>
+                <input required className="portal-input" value={form.city} onChange={e => setForm(f => ({ ...f, city: e.target.value }))} placeholder="Harare / Bulawayo" />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: 4 }}>Day / Boarding Mode *</label>
+                <select className="portal-input" value={form.boardingMode} onChange={e => setForm(f => ({ ...f, boardingMode: e.target.value }))}>
+                  <option value="day">Day School (Transport ON, Boarding/Dining OFF)</option>
+                  <option value="boarding">Boarding School (Boarding/Dining ON, Transport OFF)</option>
+                  <option value="day_and_boarding">Day &amp; Boarding (All Boarding &amp; Transport ON)</option>
+                </select>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: 4 }}>Launch Mode</label>
+                <select className="portal-input" value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
+                  <option value="Trial">14-Day Free Trial (Max 50 students)</option>
+                  <option value="Active">Active Paid Subscription (30 days)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: Subscription Tier */}
+          <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 16, padding: 22 }}>
+            <h3 style={{ margin: '0 0 14px', fontSize: '1rem', fontWeight: 800, color: '#0f172a' }}>2. Subscription Tier (Live Plans)</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
+              {plans.map(p => {
+                const active = p.id === form.planId;
+                return (
+                  <div
+                    key={p.id}
+                    onClick={() => setForm(f => ({ ...f, planId: p.id }))}
+                    style={{
+                      cursor: 'pointer',
+                      border: active ? '2px solid #2563eb' : '1px solid #e2e8f0',
+                      background: active ? '#eff6ff' : '#fff',
+                      borderRadius: 12,
+                      padding: 14
+                    }}
+                  >
+                    <div style={{ fontWeight: 800, fontSize: '0.94rem', color: '#0f172a' }}>{p.name}</div>
+                    <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#2563eb', margin: '4px 0' }}>${p.priceMonthly}/mo</div>
+                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{p.maxStudents} students &bull; {p.maxTeachers} teachers</div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Section 3: Primary School Admin */}
+          <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 16, padding: 22 }}>
+            <h3 style={{ margin: '0 0 4px', fontSize: '1rem', fontWeight: 800, color: '#0f172a' }}>3. Primary School Administrator</h3>
+            <p style={{ margin: '0 0 14px', fontSize: '0.8rem', color: '#64748b' }}>
+              No password is typed here — the admin receives a secure 24-hour invite link to set their own password.
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: 4 }}>Admin Full Name *</label>
+                <input required className="portal-input" placeholder="e.g. Mr T. Moyo" value={form.adminName} onChange={e => setForm(f => ({ ...f, adminName: e.target.value }))} />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: 4 }}>Admin WhatsApp Phone *</label>
+                <input required className="portal-input" placeholder="+263771234567" value={form.adminPhone} onChange={e => setForm(f => ({ ...f, adminPhone: e.target.value }))} />
+              </div>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: 4 }}>Admin Official Email *</label>
+                <input required type="email" className="portal-input" placeholder="admin@school.ac.zw" value={form.adminEmail} onChange={e => setForm(f => ({ ...f, adminEmail: e.target.value }))} />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Sticky Summary */}
+        <div style={{ background: '#0f172a', color: '#fff', borderRadius: 16, padding: 22, position: 'sticky', top: 20 }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#38bdf8' }}>Atomic Provisioning Summary</div>
+          <h3 style={{ margin: '6px 0 14px', fontSize: '1.15rem', fontWeight: 800 }}>{form.name || 'New School'}</h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.84rem', color: '#cbd5e1', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 12 }}>
+            <div><strong>Portal:</strong> {form.subdomain ? `${form.subdomain}.acadex.co.zw` : '—'}</div>
+            <div><strong>City:</strong> {form.city || '—'}</div>
+            <div><strong>Plan:</strong> {selectedPlan ? `${selectedPlan.name} ($${selectedPlan.priceMonthly}/mo)` : '—'}</div>
+            <div><strong>Status:</strong> {form.status}</div>
+            <div><strong>Admin:</strong> {form.adminEmail || '—'}</div>
+          </div>
+          <ul style={{ margin: '14px 0 18px', paddingLeft: 18, fontSize: '0.78rem', color: '#94a3b8', lineHeight: 1.7 }}>
+            <li>Creates isolated multi-tenant School</li>
+            <li>Creates SaaS Subscription record</li>
+            <li>Creates Invited School Admin (1-time 24h link)</li>
+            <li>Writes AuditLog entry</li>
+          </ul>
+          <button
+            type="submit"
+            disabled={submitting || subdomainAvailable === false}
+            style={{ width: '100%', padding: '12px 16px', borderRadius: 12, border: 'none', background: '#2563eb', color: '#fff', fontWeight: 800, fontSize: '0.92rem', cursor: submitting ? 'not-allowed' : 'pointer' }}
+          >
+            {submitting ? 'Provisioning School...' : 'Provision School & Generate Invite'}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

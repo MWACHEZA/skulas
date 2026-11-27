@@ -5,9 +5,9 @@ const alumniNav: NavItem[] = [
   { label: 'Overview', icon: 'fas fa-home', to: '/alumni' },
   { section: 'Network', label: 'Network Directory', icon: 'fas fa-users', to: '/alumni/network' },
   { label: 'Events & Reunions', icon: 'fas fa-calendar-alt', to: '/alumni/events' },
-  { section: 'Contributions', label: 'Donations & Fees', icon: 'fas fa-hand-holding-usd', to: '/alumni/fees' },
   { label: 'School Updates', icon: 'fas fa-newspaper', to: '/alumni/updates' },
-  { section: 'Account', label: 'Settings', icon: 'fas fa-user-cog', to: '/alumni/settings' },
+  { section: 'Contributions', label: 'Donations & Endowment', icon: 'fas fa-hand-holding-usd', to: '/alumni/fees' },
+  { section: 'Privacy & Account', label: 'Privacy & Consent', icon: 'fas fa-user-shield', to: '/alumni/privacy' },
   { label: 'My Profile', icon: 'fas fa-user', to: '/alumni/profile' },
   { label: 'IT Support', icon: 'fas fa-headset', to: '/alumni/support' },
 ];

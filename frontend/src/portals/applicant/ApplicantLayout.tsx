@@ -13,7 +13,6 @@ export default function ApplicantLayout() {
     { label: 'Documents', icon: 'fas fa-file-upload', to: '/applicant/documents' },
     { label: 'Interview', icon: 'fas fa-calendar-check', to: '/applicant/interview' },
     { label: 'Fees & Payments', icon: 'fas fa-money-bill-wave', to: '/applicant/fees' },
-    { label: 'Messages', icon: 'fas fa-envelope', to: '/applicant/messages', section: 'Support' },
     { label: 'FAQ', icon: 'fas fa-question-circle', to: '/applicant/faq' },
     { label: 'Settings', icon: 'fas fa-cog', to: '/applicant/settings', section: 'Account' },
   ];

@@ -181,21 +181,21 @@ export default function StudentClub() {
   };
 
   return (
-    <div className="portal-container" style={{ padding: '24px', maxWidth: '1440px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '16px 0', maxWidth: '1440px', margin: '0 auto' }}>
       {/* Header Banner */}
       <div style={{
         background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)',
         borderRadius: '20px',
-        padding: '28px',
+        padding: '22px 20px',
         color: '#ffffff',
         marginBottom: '24px',
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
         flexWrap: 'wrap',
-        gap: '20px'
+        gap: '16px'
       }}>
-        <div>
+        <div style={{ flex: '1 1 240px', minWidth: 0 }}>
           <span style={{
             background: 'rgba(255,255,255,0.15)',
             borderRadius: '8px',
@@ -207,15 +207,15 @@ export default function StudentClub() {
           }}>
             Extra-Curricular Activities
           </span>
-          <h1 style={{ margin: '8px 0 0', fontSize: '1.8rem', fontWeight: 900, color: '#ffffff' }}>
+          <h1 style={{ margin: '8px 0 0', fontSize: 'clamp(1.35rem, 4vw, 1.8rem)', fontWeight: 900, color: '#ffffff' }}>
             <i className="fas fa-users mr-3" style={{ color: '#38bdf8' }}></i>
             {t('club')} & Societies Hub
           </h1>
-          <p style={{ margin: '6px 0 0', opacity: 0.85, fontSize: '0.95rem' }}>
+          <p style={{ margin: '6px 0 0', opacity: 0.85, fontSize: '0.92rem' }}>
             Register student societies, assign academic patrons, and track student leadership.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
           <ExportButton
             data={filteredClubs.map(c => ({
               'Club Name': c.name,
@@ -231,7 +231,7 @@ export default function StudentClub() {
           <button 
             className="portal-btn-primary" 
             onClick={handleOpenAddModal}
-            style={{ padding: '0 24px', fontWeight: 900, height: '46px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}
+            style={{ padding: '0 18px', fontWeight: 900, height: '42px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap' }}
           >
             <i className="fas fa-plus"></i> Register {t('club')}
           </button>
@@ -304,7 +304,7 @@ export default function StudentClub() {
             {loading ? (
               <SkeletonLoader type="table" rows={6} columns={7} />
             ) : (
-              <PaginatedTable className="portal-table">
+              <PaginatedTable className="portal-table" style={{ minWidth: 680 }}>
                 <thead>
                   <tr>
                     <th style={{ width: '80px' }}>Logo</th>
@@ -378,7 +378,7 @@ export default function StudentClub() {
             </div>
             <div className="portal-modal-body">
               <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                <div style={{ display: 'flex', gap: '24px', alignItems: 'center' }}>
+                <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
                   <div style={{ 
                     width: '72px', height: '72px', borderRadius: '50%', background: '#f8fafc', border: '2px dashed #cbd5e1', 
                     overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' 
@@ -434,7 +434,7 @@ export default function StudentClub() {
                     <option value="Other">Other</option>
                   </select>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '15px' }}>
                   <div className="portal-form-group">
                     <SearchableCombobox
                       label="Patron (Staff Member)"
@@ -458,9 +458,9 @@ export default function StudentClub() {
                     />
                   </div>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '10px', flexWrap: 'wrap' }}>
                   <button type="button" className="portal-btn-ghost" onClick={() => setShowModal(false)}>Cancel</button>
-                  <button type="submit" className="portal-btn-primary" disabled={saving} style={{ padding: '0 32px', fontWeight: 900, height: '52px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <button type="submit" className="portal-btn-primary" disabled={saving} style={{ padding: '0 24px', fontWeight: 900, height: '44px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                     {saving ? <i className="fas fa-spinner fa-spin"></i> : <i className="fas fa-save"></i>}
                     {editingClubId ? 'UPDATE' : 'SAVE'} {t('club').toUpperCase()}
                   </button>

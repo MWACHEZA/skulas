@@ -1,24 +1,68 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../../../lib/api';
 import { SearchInput, ExportButton, SkeletonLoader, PaginatedTable } from '../../../components/shared';
 
 export type PharmacyTab = 'stock' | 'dispense-log' | 'low-stock' | 'expiry';
 
+interface PharmacyBatch {
+  id: string;
+  batchNumber: string;
+  quantity: number;
+  expiryDate: string;
+}
+
+interface ExpiringBatch extends PharmacyBatch {
+  drugName: string;
+  unit: string;
+}
+
+interface PharmacyCatalogItem {
+  id: string;
+  drugName: string;
+  category: string;
+  unit: string;
+  minStock: number;
+  location?: string;
+  totalStock?: number;
+  totalQty: number;
+  isLowStock?: boolean;
+  earliestExpiry?: string | null;
+  batches?: PharmacyBatch[];
+}
+
+interface DispenseLogItem {
+  id: string;
+  quantity: number;
+  dispensedAt: string;
+  stock?: { drugName?: string };
+  batch?: { batchNumber?: string };
+  visit?: { visitCode?: string };
+  dispensedBy?: { name?: string };
+}
+
+function getApiErrorMessage(err: unknown, fallback: string): string {
+  if (err && typeof err === 'object' && 'response' in err) {
+    const res = (err as { response?: { data?: { error?: string } } }).response;
+    if (res?.data?.error) return res.data.error;
+  }
+  return fallback;
+}
+
 export default function ClinicPharmacyPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const getSubTab = (): PharmacyTab => {
+  const getSubTab = useCallback((): PharmacyTab => {
     const sub = searchParams.get('subtab') as PharmacyTab;
     if (sub && ['stock', 'dispense-log', 'low-stock', 'expiry'].includes(sub)) return sub;
     const tabParam = searchParams.get('tab') as PharmacyTab;
     if (tabParam && ['stock', 'dispense-log', 'low-stock', 'expiry'].includes(tabParam)) return tabParam;
     return 'stock';
-  };
-  const [activeTab, setActiveTab] = useState<PharmacyTab>(getSubTab());
+  }, [searchParams]);
+  const [activeTab, setActiveTab] = useState<PharmacyTab>(() => getSubTab());
 
   const [loading, setLoading] = useState(true);
-  const [catalog, setCatalog] = useState<any[]>([]);
-  const [dispenseLogs, setDispenseLogs] = useState<any[]>([]);
+  const [catalog, setCatalog] = useState<PharmacyCatalogItem[]>([]);
+  const [dispenseLogs, setDispenseLogs] = useState<DispenseLogItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
 
   // Modals state
@@ -26,11 +70,11 @@ export default function ClinicPharmacyPage() {
   const [stockForm, setStockForm] = useState({ drugName: '', category: 'MEDICATION', unit: 'tablets', minStock: 20, location: 'Shelf A-1' });
 
   const [showAddBatchModal, setShowAddBatchModal] = useState(false);
-  const [selectedStockForBatch, setSelectedStockForBatch] = useState<any>(null);
+  const [selectedStockForBatch, setSelectedStockForBatch] = useState<PharmacyCatalogItem | null>(null);
   const [batchForm, setBatchForm] = useState({ batchNumber: '', quantity: 100, expiryDate: '' });
 
   const [showDispenseModal, setShowDispenseModal] = useState(false);
-  const [dispenseStock, setDispenseStock] = useState<any>(null);
+  const [dispenseStock, setDispenseStock] = useState<PharmacyCatalogItem | null>(null);
   const [dispenseQty, setDispenseQty] = useState(1);
   const [dispenseNotes, setDispenseNotes] = useState('');
 
@@ -39,7 +83,7 @@ export default function ClinicPharmacyPage() {
 
   useEffect(() => {
     setActiveTab(getSubTab());
-  }, [searchParams]);
+  }, [getSubTab]);
 
   const handleTabChange = (tab: PharmacyTab) => {
     setActiveTab(tab);
@@ -86,8 +130,8 @@ export default function ClinicPharmacyPage() {
       setShowAddStockModal(false);
       setStockForm({ drugName: '', category: 'MEDICATION', unit: 'tablets', minStock: 20, location: 'Shelf A-1' });
       loadData();
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.response?.data?.error || 'Failed to add drug item' });
+    } catch (err: unknown) {
+      setFeedback({ type: 'error', message: getApiErrorMessage(err, 'Failed to add drug item') });
     } finally {
       setProcessing(false);
     }
@@ -110,8 +154,8 @@ export default function ClinicPharmacyPage() {
       setSelectedStockForBatch(null);
       setBatchForm({ batchNumber: '', quantity: 100, expiryDate: '' });
       loadData();
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.response?.data?.error || 'Failed to add batch' });
+    } catch (err: unknown) {
+      setFeedback({ type: 'error', message: getApiErrorMessage(err, 'Failed to add batch') });
     } finally {
       setProcessing(false);
     }
@@ -138,8 +182,8 @@ export default function ClinicPharmacyPage() {
       setDispenseQty(1);
       setDispenseNotes('');
       loadData();
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.response?.data?.error || 'Failed to dispense medication' });
+    } catch (err: unknown) {
+      setFeedback({ type: 'error', message: getApiErrorMessage(err, 'Failed to dispense medication') });
     } finally {
       setProcessing(false);
     }
@@ -156,9 +200,9 @@ export default function ClinicPharmacyPage() {
   // Batches expiring soon
   const today = new Date();
   const ninetyDaysFromNow = new Date(today.getTime() + 90 * 24 * 60 * 60 * 1000);
-  const expiringBatches: any[] = [];
+  const expiringBatches: ExpiringBatch[] = [];
   catalog.forEach((item) => {
-    (item.batches || []).forEach((b: any) => {
+    (item.batches || []).forEach((b: PharmacyBatch) => {
       if (b.quantity > 0 && new Date(b.expiryDate) <= ninetyDaysFromNow) {
         expiringBatches.push({
           ...b,
@@ -170,10 +214,10 @@ export default function ClinicPharmacyPage() {
   });
 
   return (
-    <div className="portal-container" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '16px 12px', maxWidth: '1400px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       {/* Header */}
       <div className="portal-page-header" style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 10 }}>
+        <h1 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <i className="fas fa-pills" style={{ color: 'var(--portal-primary, #4f46e5)' }} />
           Clinic Pharmacy & Dispensary
         </h1>
@@ -201,7 +245,7 @@ export default function ClinicPharmacyPage() {
       )}
 
       {/* Tabs */}
-      <div className="portal-tabs" style={{ display: 'flex', gap: 8, borderBottom: '1px solid #e2e8f0', marginBottom: 20 }}>
+      <div className="portal-tabs portal-scroll-tabs" style={{ borderBottom: '1px solid #e2e8f0', marginBottom: 20, paddingBottom: 4 }}>
         <button
           onClick={() => handleTabChange('stock')}
           style={{
@@ -214,7 +258,9 @@ export default function ClinicPharmacyPage() {
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
-            gap: 8
+            gap: 8,
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-boxes" />
@@ -233,7 +279,9 @@ export default function ClinicPharmacyPage() {
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
-            gap: 8
+            gap: 8,
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-exclamation-triangle" />
@@ -257,7 +305,9 @@ export default function ClinicPharmacyPage() {
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
-            gap: 8
+            gap: 8,
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-calendar-times" />
@@ -286,7 +336,7 @@ export default function ClinicPharmacyPage() {
 
       {/* TAB 1: Stock Inventory */}
       {activeTab === 'stock' && (
-        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 24 }}>
+        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: '20px 16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
             <div style={{ width: '100%', maxWidth: 360 }}>
               <SearchInput
@@ -295,7 +345,7 @@ export default function ClinicPharmacyPage() {
                 placeholder="Search medication name, category, location..."
               />
             </div>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               <ExportButton
                 data={filteredCatalog.map(item => ({
                   drugName: item.drugName,
@@ -338,10 +388,11 @@ export default function ClinicPharmacyPage() {
               <p>No medications found matching your query.</p>
             </div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
+            <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+              <div className="portal-table-scroll-hint"><i className="fas fa-arrows-left-right" /> Swipe table horizontally</div>
+              <PaginatedTable style={{ width: '100%', minWidth: 800, borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
                 <thead>
-                  <tr style={{ borderBottom: '2px solid #f1f5f9', color: '#475569' }}>
+                  <tr style={{ borderBottom: '2px solid #f1f5f9', color: '#475569', whiteSpace: 'nowrap' }}>
                     <th style={{ padding: '12px 16px' }}>Medication Name</th>
                     <th style={{ padding: '12px 16px' }}>Category</th>
                     <th style={{ padding: '12px 16px' }}>Location</th>
@@ -410,7 +461,7 @@ export default function ClinicPharmacyPage() {
 
       {/* TAB 2: Low Stock Alerts */}
       {activeTab === 'low-stock' && (
-        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 24 }}>
+        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: '20px 16px' }}>
           <h2 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#1e293b', marginBottom: 8 }}>Depleted & Low Stock Requisitions</h2>
           <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 20 }}>
             Medications falling below safety thresholds automatically raise procurement requisitions directly into the school procurement chain.
@@ -422,10 +473,11 @@ export default function ClinicPharmacyPage() {
               <p style={{ fontWeight: 600 }}>All pharmacy stocks are currently within safe thresholds.</p>
             </div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
+            <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+              <div className="portal-table-scroll-hint"><i className="fas fa-arrows-left-right" /> Swipe table horizontally</div>
+              <PaginatedTable style={{ width: '100%', minWidth: 800, borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
                 <thead>
-                  <tr style={{ borderBottom: '2px solid #f1f5f9', color: '#475569' }}>
+                  <tr style={{ borderBottom: '2px solid #f1f5f9', color: '#475569', whiteSpace: 'nowrap' }}>
                     <th style={{ padding: '12px 16px' }}>Medication</th>
                     <th style={{ padding: '12px 16px' }}>Current Stock</th>
                     <th style={{ padding: '12px 16px' }}>Safety Minimum</th>
@@ -467,7 +519,7 @@ export default function ClinicPharmacyPage() {
 
       {/* TAB 3: FEFO Expiry Tracker */}
       {activeTab === 'expiry' && (
-        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 24 }}>
+        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: '20px 16px' }}>
           <h2 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#1e293b', marginBottom: 8 }}>First-Expired, First-Out (FEFO) Batches</h2>
           <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 20 }}>
             Batches expiring within 90 days. Our FEFO algorithm automatically dispenses from the earliest expiring batch first.
@@ -479,7 +531,9 @@ export default function ClinicPharmacyPage() {
               <p style={{ fontWeight: 600 }}>No medication batches expiring within the next 90 days.</p>
             </div>
           ) : (
-            <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
+            <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+              <div className="portal-table-scroll-hint"><i className="fas fa-arrows-left-right" /> Swipe table horizontally</div>
+              <PaginatedTable style={{ width: '100%', minWidth: 720, borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
               <thead>
                 <tr style={{ borderBottom: '2px solid #f1f5f9', color: '#475569' }}>
                   <th style={{ padding: '12px 16px' }}>Medication</th>
@@ -517,13 +571,14 @@ export default function ClinicPharmacyPage() {
                 })}
               </tbody>
             </PaginatedTable>
+            </div>
           )}
         </div>
       )}
 
       {/* TAB 4: Dispense Log */}
       {activeTab === 'dispense-log' && (
-        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 24 }}>
+        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: '20px 16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
             <div>
               <h2 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#1e293b', margin: 0 }}>Dispensing Transaction History</h2>
@@ -554,7 +609,9 @@ export default function ClinicPharmacyPage() {
             />
           </div>
 
-          <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
+          <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+            <div className="portal-table-scroll-hint"><i className="fas fa-arrows-left-right" /> Swipe table horizontally</div>
+            <PaginatedTable style={{ width: '100%', minWidth: 720, borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
             <thead>
               <tr style={{ borderBottom: '2px solid #f1f5f9', color: '#475569' }}>
                 <th style={{ padding: '12px 16px' }}>Medication</th>
@@ -580,13 +637,14 @@ export default function ClinicPharmacyPage() {
               ))}
             </tbody>
           </PaginatedTable>
+          </div>
         </div>
       )}
 
       {/* MODAL: Add Stock */}
       {showAddStockModal && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: '#fff', borderRadius: 12, padding: 24, width: '100%', maxWidth: 450, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
+          <div style={{ background: '#fff', borderRadius: 12, padding: 24, width: '100%', maxWidth: 450, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
             <h3 style={{ fontSize: '1.2rem', fontWeight: 600, marginBottom: 16 }}>Add Medication to Formulary</h3>
             <form onSubmit={handleCreateStock}>
               <div style={{ marginBottom: 12 }}>
@@ -655,8 +713,8 @@ export default function ClinicPharmacyPage() {
 
       {/* MODAL: Receive Batch */}
       {showAddBatchModal && selectedStockForBatch && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: '#fff', borderRadius: 12, padding: 24, width: '100%', maxWidth: 450, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
+          <div style={{ background: '#fff', borderRadius: 12, padding: 24, width: '100%', maxWidth: 450, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
             <h3 style={{ fontSize: '1.2rem', fontWeight: 600, marginBottom: 8 }}>Receive Batch — {selectedStockForBatch.drugName}</h3>
             <p style={{ color: '#64748b', fontSize: '0.85rem', marginBottom: 16 }}>Add incoming supplier delivery with lot/batch tracking.</p>
 
@@ -720,8 +778,8 @@ export default function ClinicPharmacyPage() {
 
       {/* MODAL: Dispense FEFO */}
       {showDispenseModal && dispenseStock && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: '#fff', borderRadius: 12, padding: 24, width: '100%', maxWidth: 450, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
+          <div style={{ background: '#fff', borderRadius: 12, padding: 24, width: '100%', maxWidth: 450, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
             <h3 style={{ fontSize: '1.2rem', fontWeight: 600, marginBottom: 8 }}>Dispense Medication — {dispenseStock.drugName}</h3>
             <p style={{ color: '#64748b', fontSize: '0.85rem', marginBottom: 16 }}>
               Total Stock Available: <strong>{dispenseStock.totalQty} {dispenseStock.unit}</strong>. FEFO will allocate from earliest expiring batch automatically.

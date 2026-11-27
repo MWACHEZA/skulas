@@ -350,53 +350,71 @@ export default function GeneralLedgerPage({ readOnly = false }: GeneralLedgerPag
               </tr>
             </thead>
             <tbody>
-              {entries.map((e, idx) => (
-                <tr key={e.id || idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '10px 14px', color: '#64748b', whiteSpace: 'nowrap' }}>
-                    {new Date(e.date).toLocaleDateString()}
-                  </td>
-                  <td style={{ padding: '10px 14px', fontFamily: 'monospace', fontWeight: 600, color: '#0f172a' }}>
-                    {e.entryNumber}
-                  </td>
-                  <td style={{ padding: '10px 14px' }}>
-                    <strong style={{ fontFamily: 'monospace', color: '#1e40af' }}>{e.accountCode}</strong> — {e.accountName}
-                  </td>
-                  <td style={{ padding: '10px 14px', color: '#334155' }}>{e.description}</td>
-                  <td style={{ padding: '10px 14px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: 600, padding: '2px 6px', borderRadius: '4px', backgroundColor: '#f1f5f9', color: '#475569' }}>
-                      {e.sourceType}
-                    </span>
-                  </td>
-                  <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'monospace', fontWeight: e.debit > 0 ? 600 : 400 }}>
-                    {e.debit > 0 ? `$${Number(e.debit).toFixed(2)}` : '—'}
-                  </td>
-                  <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'monospace', fontWeight: e.credit > 0 ? 600 : 400 }}>
-                    {e.credit > 0 ? `$${Number(e.credit).toFixed(2)}` : '—'}
-                  </td>
-                  {!readOnly && (
-                    <td style={{ padding: '10px 14px', textAlign: 'center' }}>
-                      <button
-                        onClick={() => setReversingEntry(e)}
-                        title="Post Reversal Entry"
-                        style={{
-                          padding: '4px 8px',
-                          borderRadius: '4px',
-                          border: '1px solid #e2e8f0',
-                          backgroundColor: '#fff',
-                          cursor: 'pointer',
-                          color: '#b91c1c',
-                          fontSize: '11px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px'
-                        }}
-                      >
-                        <RotateCcw size={12} /> Reverse
-                      </button>
+              {entries.map((e, idx) => {
+                const isFirstOfEntry = idx === 0 || entries[idx - 1]?.entryNumber !== e.entryNumber;
+                const isNextSameEntry = idx < entries.length - 1 && entries[idx + 1]?.entryNumber === e.entryNumber;
+                return (
+                  <tr
+                    key={e.id || idx}
+                    style={{
+                      borderTop: isFirstOfEntry && idx > 0 ? '2px solid #cbd5e1' : undefined,
+                      borderBottom: isNextSameEntry ? '1px dashed #f1f5f9' : '1px solid #e2e8f0',
+                      backgroundColor: isFirstOfEntry ? '#ffffff' : '#fcfdff'
+                    }}
+                  >
+                    <td style={{ padding: '10px 14px', color: isFirstOfEntry ? '#334155' : '#94a3b8', fontWeight: isFirstOfEntry ? 600 : 400, whiteSpace: 'nowrap' }}>
+                      {isFirstOfEntry ? new Date(e.date).toLocaleDateString() : ''}
                     </td>
-                  )}
-                </tr>
-              ))}
+                    <td style={{ padding: '10px 14px', fontFamily: 'monospace', fontWeight: isFirstOfEntry ? 700 : 500, color: isFirstOfEntry ? '#0f172a' : '#94a3b8' }}>
+                      {isFirstOfEntry ? e.entryNumber : '↳'}
+                    </td>
+                    <td style={{ padding: '10px 14px', paddingLeft: isFirstOfEntry ? '14px' : '26px' }}>
+                      <strong style={{ fontFamily: 'monospace', color: e.debit > 0 ? '#1e40af' : '#047857' }}>{e.accountCode}</strong> — {e.accountName}
+                    </td>
+                    <td style={{ padding: '10px 14px', color: isFirstOfEntry ? '#0f172a' : '#475569', fontWeight: isFirstOfEntry ? 600 : 400 }}>
+                      {!isFirstOfEntry && <span style={{ color: '#94a3b8', marginRight: 6 }}>↳</span>}
+                      {e.description}
+                    </td>
+                    <td style={{ padding: '10px 14px' }}>
+                      {isFirstOfEntry && (
+                        <span style={{ fontSize: '11px', fontWeight: 600, padding: '2px 6px', borderRadius: '4px', backgroundColor: '#f1f5f9', color: '#475569' }}>
+                          {e.sourceType}
+                        </span>
+                      )}
+                    </td>
+                    <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'monospace', fontWeight: e.debit > 0 ? 700 : 400, color: e.debit > 0 ? '#0f172a' : '#94a3b8' }}>
+                      {e.debit > 0 ? `${Number(e.debit).toFixed(2)}` : '—'}
+                    </td>
+                    <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'monospace', fontWeight: e.credit > 0 ? 600 : 400, color: e.credit > 0 ? '#047857' : '#94a3b8' }}>
+                      {e.credit > 0 ? `${Number(e.credit).toFixed(2)}` : '—'}
+                    </td>
+                    {!readOnly && (
+                      <td style={{ padding: '10px 14px', textAlign: 'center' }}>
+                        {isFirstOfEntry && (
+                          <button
+                            onClick={() => setReversingEntry(e)}
+                            title="Post Reversal Entry"
+                            style={{
+                              padding: '4px 8px',
+                              borderRadius: '4px',
+                              border: '1px solid #e2e8f0',
+                              backgroundColor: '#fff',
+                              cursor: 'pointer',
+                              color: '#b91c1c',
+                              fontSize: '11px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px'
+                            }}
+                          >
+                            <RotateCcw size={12} /> Reverse
+                          </button>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}

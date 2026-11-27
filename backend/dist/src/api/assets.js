@@ -16,6 +16,25 @@ function isFinancialRole(role) {
     const r = (role || '').toUpperCase();
     return r === 'SCHOOL_ADMIN' || r === 'SUPER_ADMIN' || r === 'BURSAR';
 }
+// Helper to check if user has maintenance permissions
+function canManageMaintenance(req) {
+    const role = (req.user?.role || '').toUpperCase();
+    if (['SCHOOL_ADMIN', 'SUPER_ADMIN', 'BURSAR'].includes(role))
+        return true;
+    if (role === 'ANCILLARY') {
+        const secRoles = (req.user?.secondaryRoles || []).map((r) => r.toLowerCase());
+        return secRoles.some((r) => r.includes('maintenance') ||
+            r.includes('supervisor') ||
+            r.includes('facility') ||
+            r.includes('handyman') ||
+            r.includes('technician') ||
+            r.includes('carpenter') ||
+            r.includes('electrician') ||
+            r.includes('plumber') ||
+            r.includes('grounds'));
+    }
+    return false;
+}
 /**
  * @route   GET /api/assets
  * @desc    Get assets with strict role-based server-side filtering
@@ -69,18 +88,36 @@ router.get('/', auth_1.requireAuth, async (req, res) => {
             whereClause.department = { equals: 'clinic', mode: 'insensitive' };
         }
         else if (role === 'ANCILLARY') {
-            // Ancillary staff: only assets assigned to them or their specific location
-            whereClause.OR = [
-                { custodianId: req.user.id },
-                { location: { in: ['kitchen', 'grounds', 'maintenance', 'canteen', 'hostel', 'security', 'transport'], mode: 'insensitive' } }
-            ];
+            const secondaryRoles = (req.user.secondaryRoles || []).map((r) => r.toLowerCase());
+            const isMaintenanceSupervisor = secondaryRoles.some((r) => r.includes('maintenance') || r.includes('supervisor') || r.includes('facility') || r.includes('handyman'));
+            if (isMaintenanceSupervisor) {
+                // Maintenance supervisors see all assets across campus to inspect, repair, and verify
+                if (departmentQuery && departmentQuery !== 'all') {
+                    whereClause.department = { equals: departmentQuery, mode: 'insensitive' };
+                }
+            }
+            else {
+                // Ancillary staff: only assets assigned to them or their specific location
+                whereClause.OR = [
+                    { custodianId: req.user.id },
+                    { location: { in: ['kitchen', 'grounds', 'maintenance', 'canteen', 'hostel', 'security', 'transport'], mode: 'insensitive' } }
+                ];
+            }
         }
         else {
             // Fallback: only assigned to them
             whereClause.custodianId = req.user.id;
         }
         if (statusQuery && statusQuery !== 'all') {
-            whereClause.status = statusQuery.toUpperCase();
+            if (statusQuery.toUpperCase() === 'NEEDS_INSPECTION') {
+                whereClause.OR = [
+                    { condition: 'pending_inspection' },
+                    { incidents: { some: { status: { in: ['PENDING', 'PENDING_VERIFICATION'] } } } }
+                ];
+            }
+            else {
+                whereClause.status = statusQuery.toUpperCase();
+            }
         }
         const rawAssets = await prisma_1.default.asset.findMany({
             where: whereClause,
@@ -484,14 +521,44 @@ router.post('/:id/dispose', auth_1.requireAuth, (0, auth_1.requireRole)('SCHOOL_
     const { notes } = req.body;
     const schoolId = req.user.schoolId;
     try {
+        const existing = await prisma_1.default.asset.findFirst({ where: { id: String(id), schoolId } });
+        if (!existing)
+            return res.status(404).json({ error: 'Asset not found' });
+        const remainingBookValue = existing.bookValue ?? existing.purchasePrice ?? 0;
         const updated = await prisma_1.default.asset.update({
             where: { id: String(id), schoolId },
             data: {
                 status: 'DISPOSED',
-                condition: 'condemned'
+                condition: 'condemned',
+                bookValue: 0
             }
         });
-        res.json({ message: 'Asset successfully marked as disposed', asset: updated });
+        // FINANCIAL SYSTEM INTEGRATION: Post loss on disposal / write-off double entry if asset had book value
+        if (remainingBookValue > 0) {
+            try {
+                await ledger_service_1.default.postDoubleEntry({
+                    tenantId: schoolId,
+                    debitCode: '5078', // Bad Debts & Asset Write-Offs Expense
+                    creditCode: existing.coaExpenseCode || '1500', // Fixed Assets
+                    amount: remainingBookValue,
+                    currency: 'USD',
+                    description: `Asset Write-Off / Disposal: ${existing.name} (${existing.assetNumber || 'AST'})`,
+                    reference: `DISPOSE-${existing.assetNumber || existing.id}`,
+                    sourceModule: 'asset_disposal',
+                    userId: req.user.id,
+                    bypassApprovalCheck: true
+                });
+            }
+            catch (glErr) {
+                console.warn('GL double entry posting note for asset disposal:', glErr.message);
+            }
+        }
+        res.json({
+            message: remainingBookValue > 0
+                ? `Asset marked as disposed. Remaining book value ($${remainingBookValue.toLocaleString()}) written off in GL.`
+                : 'Asset successfully marked as disposed',
+            asset: updated
+        });
     }
     catch (error) {
         res.status(500).json({ error: 'Failed to dispose asset' });
@@ -516,19 +583,175 @@ router.post('/:id/report-damage', auth_1.requireAuth, async (req, res) => {
                     reporterId: req.user.id,
                     issueType: String(issueType),
                     details: String(details),
-                    status: 'PENDING',
+                    status: 'PENDING_VERIFICATION',
                     schoolId
+                }
+            }),
+            // Condition marked as pending_inspection. An asset is only labeled DAMAGED after maintenance inspection!
+            prisma_1.default.asset.update({
+                where: { id: String(id) },
+                data: { condition: 'pending_inspection' }
+            })
+        ]);
+        res.status(201).json({
+            message: 'Damage reported. Asset flagged for maintenance inspection.',
+            incident,
+            asset: updatedAsset
+        });
+    }
+    catch (error) {
+        console.error('Report damage error:', error);
+        res.status(500).json({ error: 'Failed to report asset damage' });
+    }
+});
+/**
+ * @route   POST /api/assets/:id/verify-damage
+ * @desc    Verify whether an asset is genuinely damaged, beyond repair, or operational (Maintenance Role)
+ */
+router.post('/:id/verify-damage', auth_1.requireAuth, async (req, res) => {
+    if (!canManageMaintenance(req)) {
+        return res.status(403).json({ error: 'Unauthorized: Only maintenance personnel or supervisors can verify asset damage' });
+    }
+    const { id } = req.params;
+    const { finding, notes, incidentId } = req.body;
+    // finding: 'DAMAGED' | 'BEYOND_REPAIR' | 'OPERATIONAL'
+    if (!finding) {
+        return res.status(400).json({ error: 'Verification finding is required' });
+    }
+    try {
+        const asset = await prisma_1.default.asset.findFirst({
+            where: { id: String(id), schoolId: req.user.schoolId }
+        });
+        if (!asset)
+            return res.status(404).json({ error: 'Asset not found' });
+        let newCondition = 'good';
+        let newStatus = 'ACTIVE';
+        let incidentStatus = 'RESOLVED';
+        if (finding === 'DAMAGED') {
+            newCondition = 'damaged';
+            newStatus = 'DAMAGED';
+            incidentStatus = 'VERIFIED_DAMAGED';
+        }
+        else if (finding === 'BEYOND_REPAIR') {
+            newCondition = 'damaged';
+            newStatus = 'BEYOND_REPAIR';
+            incidentStatus = 'CONDEMNED';
+        }
+        else if (finding === 'OPERATIONAL') {
+            newCondition = asset.condition === 'pending_inspection' ? 'good' : asset.condition;
+            newStatus = 'ACTIVE';
+            incidentStatus = 'RESOLVED';
+        }
+        const updatedAsset = await prisma_1.default.asset.update({
+            where: { id: String(id) },
+            data: {
+                condition: newCondition,
+                status: newStatus
+            }
+        });
+        const resolutionNote = notes ? `[Verified by ${req.user.name}]: ${notes}` : `Verified by ${req.user.name} as ${finding}`;
+        if (incidentId) {
+            await prisma_1.default.assetIncident.update({
+                where: { id: String(incidentId) },
+                data: {
+                    status: incidentStatus,
+                    resolvedBy: req.user.name,
+                    fixDetails: resolutionNote
+                }
+            });
+        }
+        else {
+            await prisma_1.default.assetIncident.updateMany({
+                where: {
+                    assetId: String(id),
+                    schoolId: req.user.schoolId,
+                    status: { in: ['PENDING', 'PENDING_VERIFICATION'] }
+                },
+                data: {
+                    status: incidentStatus,
+                    resolvedBy: req.user.name,
+                    fixDetails: resolutionNote
+                }
+            });
+        }
+        res.json({
+            message: `Asset verification recorded: ${finding}`,
+            asset: updatedAsset
+        });
+    }
+    catch (error) {
+        console.error('Verify damage error:', error);
+        res.status(500).json({ error: 'Failed to verify asset damage' });
+    }
+});
+/**
+ * @route   POST /api/assets/:id/repair
+ * @desc    Record maintenance / repair performed (in-house or external party, cost, issue, resolution)
+ */
+router.post('/:id/repair', auth_1.requireAuth, async (req, res) => {
+    if (!canManageMaintenance(req)) {
+        return res.status(403).json({ error: 'Unauthorized: Only maintenance personnel or supervisors can record repairs' });
+    }
+    const { id } = req.params;
+    const { issue, fixType = 'IN_HOUSE', contractorName, contractorContact, technicianName, cost, actionTaken, resultingCondition = 'good', completionDate } = req.body;
+    if (!issue || !actionTaken) {
+        return res.status(400).json({ error: 'Issue description and action taken are required' });
+    }
+    try {
+        const asset = await prisma_1.default.asset.findFirst({
+            where: { id: String(id), schoolId: req.user.schoolId }
+        });
+        if (!asset)
+            return res.status(404).json({ error: 'Asset not found' });
+        const parsedCost = cost !== undefined && cost !== '' ? parseFloat(String(cost)) : 0;
+        const performer = fixType === 'EXTERNAL'
+            ? `External Contractor: ${contractorName || 'Third Party'}${contractorContact ? ` (${contractorContact})` : ''}`
+            : `In-House: ${technicianName || req.user.name || 'Maintenance Staff'}`;
+        const description = `[${fixType === 'EXTERNAL' ? 'EXTERNAL FIX' : 'IN-HOUSE FIX'}] Issue: ${issue} | Performed By: ${performer}`;
+        const notes = `Action Taken: ${actionTaken}. Cost: ${parsedCost.toFixed(2)}. Condition restored to: ${resultingCondition}. Completed by: ${req.user.name}`;
+        const perfDate = completionDate ? new Date(completionDate) : new Date();
+        const [maintenanceRecord, updatedAsset] = await prisma_1.default.$transaction([
+            prisma_1.default.assetMaintenance.create({
+                data: {
+                    assetId: String(id),
+                    scheduledDate: perfDate,
+                    performedDate: perfDate,
+                    description,
+                    notes,
+                    cost: parsedCost,
+                    schoolId: req.user.schoolId
                 }
             }),
             prisma_1.default.asset.update({
                 where: { id: String(id) },
-                data: { condition: 'damaged', status: 'DAMAGED' }
+                data: {
+                    condition: resultingCondition,
+                    status: 'ACTIVE'
+                }
             })
         ]);
-        res.status(201).json({ message: 'Damage reported successfully', incident, asset: updatedAsset });
+        // Automatically resolve any open incidents for this asset
+        await prisma_1.default.assetIncident.updateMany({
+            where: {
+                assetId: String(id),
+                schoolId: req.user.schoolId,
+                status: { in: ['PENDING', 'PENDING_VERIFICATION', 'VERIFIED_DAMAGED'] }
+            },
+            data: {
+                status: 'RESOLVED',
+                resolvedBy: req.user.name,
+                fixDetails: `Fixed via Maintenance: ${actionTaken} (${performer}, Cost: ${parsedCost.toFixed(2)})`
+            }
+        });
+        res.status(201).json({
+            message: 'Repair logged successfully and asset condition restored',
+            maintenance: maintenanceRecord,
+            asset: updatedAsset
+        });
     }
     catch (error) {
-        res.status(500).json({ error: 'Failed to report asset damage' });
+        console.error('Log repair error:', error);
+        res.status(500).json({ error: 'Failed to record maintenance repair' });
     }
 });
 /**

@@ -4,6 +4,8 @@ import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
 import { logAction } from '../utils/audit';
 import { validate } from '../middleware/validation';
 import { ProcurementService } from '../services/procurement.service';
+import { LedgerService } from '../services/ledger.service';
+import { getAccountId } from '../../prisma/seeders/coa.seeder';
 import {
   CreatePurchaseOrderSchema,
   ApprovePurchaseOrderSchema,
@@ -141,7 +143,322 @@ router.get('/requisitions', requireAuth, async (req: AuthRequest, res: Response)
   }
 });
 
+
+/**
+ * Synchronizes an approved/funded Requisition with:
+ *  1. General Ledger (JournalEntry: DR Fixed Asset / Inventory / Expense, CR Bank/Cash 1010/1020)
+ *  2. Asset Register (creates active, valued Asset records when requisition is for Capital Assets / Equipment / Furniture / ICT)
+ *  3. Tuckshop / Physical Store Inventory (increments/creates stock items when requisition is for stock/consumables)
+ */
+export function resolveLineItemAccountingAndTarget(
+  item: any,
+  fallbackReqType: string,
+  fallbackTitle: string,
+  deptName: string
+): {
+  targetType: 'CAPITAL_ASSET' | 'TUCKSHOP_STOCK' | 'STORE_CONSUMABLE';
+  debitCoaCode: string;
+  assetCategory: string;
+  categoryLabel: string;
+} {
+  const catCode = String(item?.category || item?.itemCategory || '').toUpperCase().trim();
+  const itemText = `${catCode} ${item?.name || item?.itemName || ''} ${fallbackReqType} ${fallbackTitle} ${deptName}`.toLowerCase();
+
+  // Explicit per-item category codes from the Requisition Line Item dropdown
+  if (catCode === 'ASSET_FURNITURE') {
+    return { targetType: 'CAPITAL_ASSET', debitCoaCode: '1530', assetCategory: 'Furniture', categoryLabel: 'Asset: Furniture & Fixtures (GL 1530)' };
+  }
+  if (catCode === 'ASSET_ICT') {
+    return { targetType: 'CAPITAL_ASSET', debitCoaCode: '1540', assetCategory: 'ICT & Electronics', categoryLabel: 'Asset: IT & Computers (GL 1540)' };
+  }
+  if (catCode === 'ASSET_LAB') {
+    return { targetType: 'CAPITAL_ASSET', debitCoaCode: '1550', assetCategory: 'Lab Equipment', categoryLabel: 'Asset: Lab & Science Equipment (GL 1550)' };
+  }
+  if (catCode === 'ASSET_MACHINERY') {
+    return { targetType: 'CAPITAL_ASSET', debitCoaCode: '1560', assetCategory: 'Machinery & Plant', categoryLabel: 'Asset: Machinery & Vehicles (GL 1560)' };
+  }
+  if (catCode === 'STOCK_TUCKSHOP') {
+    return { targetType: 'TUCKSHOP_STOCK', debitCoaCode: '1200', assetCategory: 'Tuckshop Stock', categoryLabel: 'Tuckshop Resale Stock (GL 1200)' };
+  }
+  if (catCode === 'STOCK_UNIFORMS') {
+    return { targetType: 'STORE_CONSUMABLE', debitCoaCode: '1201', assetCategory: 'Uniforms Stock', categoryLabel: 'Uniforms & Apparel Stock (GL 1201)' };
+  }
+  if (catCode === 'EXP_STATIONERY') {
+    return { targetType: 'STORE_CONSUMABLE', debitCoaCode: '5062', assetCategory: 'Stationery', categoryLabel: 'Stationery & Classroom Supplies (GL 5062)' };
+  }
+  if (catCode === 'EXP_BOOKS') {
+    return { targetType: 'STORE_CONSUMABLE', debitCoaCode: '5061', assetCategory: 'Books', categoryLabel: 'Books & Learning Resources (GL 5061)' };
+  }
+  if (catCode === 'EXP_MAINTENANCE') {
+    return { targetType: 'STORE_CONSUMABLE', debitCoaCode: '5044', assetCategory: 'Maintenance', categoryLabel: 'Maintenance, Plumbing & Electrical (GL 5044)' };
+  }
+  if (catCode === 'EXP_BOARDING') {
+    return { targetType: 'STORE_CONSUMABLE', debitCoaCode: '5032', assetCategory: 'Boarding & Cleaning', categoryLabel: 'Boarding & Cleaning Supplies (GL 5032)' };
+  }
+  if (catCode === 'EXP_KITCHEN') {
+    return { targetType: 'STORE_CONSUMABLE', debitCoaCode: '5030', assetCategory: 'Kitchen & Food', categoryLabel: 'Kitchen & Dining Provisions (GL 5030)' };
+  }
+  if (catCode === 'EXP_ADMIN') {
+    return { targetType: 'STORE_CONSUMABLE', debitCoaCode: '5090', assetCategory: 'General Admin', categoryLabel: 'General Office & Admin (GL 5090)' };
+  }
+
+  // Fallback intelligent classification by item name / requisition type
+  const isCapitalAsset =
+    itemText.includes('capital') ||
+    itemText.includes('asset') ||
+    itemText.includes('hardware') ||
+    itemText.includes('furniture') ||
+    itemText.includes('laboratory equipment') ||
+    /\b(chair|desk|table|computer|laptop|printer|projector|server|furniture|cabinet|bed|generator|borehole|vehicle|bus|microscope)\b/i.test(item?.name || '');
+
+  if (isCapitalAsset) {
+    if (/\b(computer|laptop|printer|projector|server|ict|it |router|network)\b/i.test(itemText)) {
+      return { targetType: 'CAPITAL_ASSET', debitCoaCode: '1540', assetCategory: 'ICT & Electronics', categoryLabel: 'Asset: IT & Computers (GL 1540)' };
+    }
+    if (/\b(lab|science|microscope)\b/i.test(itemText)) {
+      return { targetType: 'CAPITAL_ASSET', debitCoaCode: '1550', assetCategory: 'Lab Equipment', categoryLabel: 'Asset: Lab Equipment (GL 1550)' };
+    }
+    if (/\b(generator|borehole|tractor|pump|vehicle|bus)\b/i.test(itemText)) {
+      return { targetType: 'CAPITAL_ASSET', debitCoaCode: '1560', assetCategory: 'Machinery & Plant', categoryLabel: 'Asset: Machinery & Vehicles (GL 1560)' };
+    }
+    return { targetType: 'CAPITAL_ASSET', debitCoaCode: '1530', assetCategory: 'Furniture', categoryLabel: 'Asset: Furniture & Fixtures (GL 1530)' };
+  }
+
+  if (itemText.includes('tuckshop') || itemText.includes('canteen')) {
+    return { targetType: 'TUCKSHOP_STOCK', debitCoaCode: '1200', assetCategory: 'Tuckshop Stock', categoryLabel: 'Tuckshop Resale Stock (GL 1200)' };
+  }
+  if (itemText.includes('maintenance') || itemText.includes('repair') || itemText.includes('electrical') || itemText.includes('plumbing') || itemText.includes('bulb') || itemText.includes('tube')) {
+    return { targetType: 'STORE_CONSUMABLE', debitCoaCode: '5044', assetCategory: 'Maintenance', categoryLabel: 'Maintenance & Repairs (GL 5044)' };
+  }
+  if (itemText.includes('book') || itemText.includes('library')) {
+    return { targetType: 'STORE_CONSUMABLE', debitCoaCode: '5061', assetCategory: 'Books', categoryLabel: 'Books & Learning Resources (GL 5061)' };
+  }
+  if (itemText.includes('stationery') || itemText.includes('classroom') || itemText.includes('paper') || itemText.includes('marker') || itemText.includes('chalk')) {
+    return { targetType: 'STORE_CONSUMABLE', debitCoaCode: '5062', assetCategory: 'Stationery', categoryLabel: 'Stationery & Classroom (GL 5062)' };
+  }
+  if (itemText.includes('cleaning') || itemText.includes('hostel') || itemText.includes('boarding')) {
+    return { targetType: 'STORE_CONSUMABLE', debitCoaCode: '5032', assetCategory: 'Boarding & Cleaning', categoryLabel: 'Boarding & Cleaning (GL 5032)' };
+  }
+
+  return { targetType: 'STORE_CONSUMABLE', debitCoaCode: '5090', assetCategory: 'General Admin', categoryLabel: 'General Office & Admin (GL 5090)' };
+}
+
+export async function syncApprovedRequisitionWithSystem(reqInstance: any, approverUserId: string) {
+  const schoolId = reqInstance.schoolId;
+  if (!schoolId) return null;
+
+  // Idempotency guard: check if this requisition has already been posted to the General Ledger
+  const existingJe = await prisma.journalEntry.findFirst({
+    where: {
+      schoolId,
+      sourceId: reqInstance.id,
+      sourceType: { in: ['procurement', 'procurement_requisition', 'asset_acquisition'] },
+      isReversed: false
+    }
+  });
+  if (existingJe) return { alreadySynced: true, journalEntryId: existingJe.id };
+
+  const deptObj = reqInstance.departmentId
+    ? await prisma.department.findUnique({ where: { id: reqInstance.departmentId } })
+    : null;
+  const deptName = deptObj?.name || 'General';
+
+  const rawItems = Array.isArray(reqInstance.items)
+    ? (reqInstance.items as any[])
+    : typeof reqInstance.items === 'string'
+    ? (() => { try { return JSON.parse(reqInstance.items); } catch { return []; } })()
+    : [];
+
+  const totalAmount = Math.round((Number(reqInstance.estimatedAmount) || rawItems.reduce((s: number, it: any) => s + ((Number(it.quantity || it.qty) || 1) * (Number(it.unitPrice || it.price) || 0)), 0)) * 100) / 100;
+
+  const school = await prisma.school.findUnique({
+    where: { id: schoolId },
+    select: { code: true }
+  });
+  const schoolPrefix = school?.code || 'SKL';
+
+  const effectiveItems = rawItems.length > 0
+    ? rawItems.map((it: any) => ({
+        name: String(it.name || it.itemName || reqInstance.title).trim(),
+        quantity: Math.max(1, Number(it.quantity ?? it.qty) || 1),
+        unitPrice: Math.max(0, Number(it.unitPrice ?? it.price) || (rawItems.length === 1 && totalAmount > 0 ? totalAmount : 0)),
+        category: it.category || it.itemCategory || undefined
+      }))
+    : [{
+        name: String(reqInstance.title || 'Requisition Item').trim(),
+        quantity: 1,
+        unitPrice: totalAmount,
+        category: undefined
+      }];
+
+  const createdAssets: any[] = [];
+  let tuckshopItemsSynced = 0;
+  let storeItemsSynced = 0;
+  const debitCodesUsed = new Set<string>();
+  const glLines: Array<{ accountId: string; debit?: number; credit?: number; description: string }> = [];
+
+  let existingAssetCount = await prisma.asset.count({ where: { schoolId } });
+
+  // Process EACH line item according to its own individual category
+  for (const item of effectiveItems) {
+    const resolved = resolveLineItemAccountingAndTarget(
+      item,
+      String(reqInstance.requisitionType || ''),
+      String(reqInstance.title || ''),
+      deptName
+    );
+    debitCodesUsed.add(resolved.debitCoaCode);
+
+    const lineSubtotal = Math.round(item.quantity * item.unitPrice * 100) / 100;
+
+    if (resolved.targetType === 'CAPITAL_ASSET') {
+      const unitCount = Math.min(50, Math.max(1, Math.round(item.quantity)));
+      const unitCost = item.unitPrice > 0 ? item.unitPrice : (totalAmount / Math.max(1, effectiveItems.length * unitCount));
+      for (let i = 0; i < unitCount; i++) {
+        existingAssetCount++;
+        const assetNumber = `${schoolPrefix}-AST-${String(existingAssetCount).padStart(4, '0')}`;
+        const assetName = unitCount > 1 ? `${item.name} (Unit #${i + 1})` : item.name;
+        const created = await prisma.asset.create({
+          data: {
+            assetNumber,
+            name: assetName,
+            category: resolved.assetCategory,
+            quantity: 1,
+            location: deptName,
+            department: deptName,
+            condition: 'good',
+            status: 'ACTIVE',
+            approvalStatus: 'APPROVED',
+            purchaseDate: new Date(),
+            purchasePrice: Math.round(unitCost * 100) / 100,
+            bookValue: Math.round(unitCost * 100) / 100,
+            invoiceNumber: reqInstance.refNumber,
+            depreciationRate: 10,
+            coaExpenseCode: resolved.debitCoaCode,
+            registeredById: reqInstance.requesterId || approverUserId,
+            bursarApprovedAt: new Date(),
+            bursarApprovedById: approverUserId,
+            adminApprovedAt: new Date(),
+            adminApprovedById: approverUserId,
+            schoolId
+          }
+        });
+        createdAssets.push(created);
+      }
+    } else if (resolved.targetType === 'TUCKSHOP_STOCK') {
+      tuckshopItemsSynced++;
+      const existingTuck = await prisma.tuckshopItem.findFirst({
+        where: { schoolId, name: { equals: item.name, mode: 'insensitive' } }
+      });
+      if (existingTuck) {
+        await prisma.tuckshopItem.update({
+          where: { id: existingTuck.id },
+          data: {
+            stock: { increment: Math.round(item.quantity) },
+            ...(item.unitPrice > 0 ? { price: Math.round(item.unitPrice * 1.25 * 100) / 100 } : {})
+          }
+        });
+      } else {
+        const autoCode = `TCK-${Math.floor(100000 + Math.random() * 900000)}`;
+        await prisma.tuckshopItem.create({
+          data: {
+            schoolId,
+            name: item.name,
+            category: 'Snack',
+            price: item.unitPrice > 0 ? Math.round(item.unitPrice * 1.25 * 100) / 100 : 1.0,
+            stock: Math.round(item.quantity),
+            barcode: autoCode,
+            sku: autoCode
+          }
+        });
+      }
+    } else {
+      storeItemsSynced++;
+      const existingProd = await prisma.physicalProduct.findFirst({
+        where: { schoolId, name: { equals: item.name, mode: 'insensitive' } }
+      });
+      if (existingProd) {
+        await prisma.physicalProduct.update({
+          where: { id: existingProd.id },
+          data: {
+            quantity: { increment: item.quantity },
+            ...(item.unitPrice > 0 ? { price: item.unitPrice } : {})
+          }
+        });
+      } else {
+        await prisma.physicalProduct.create({
+          data: {
+            schoolId,
+            name: item.name,
+            unit: 'Units',
+            quantity: item.quantity,
+            price: item.unitPrice
+          }
+        });
+      }
+    }
+
+    if (lineSubtotal > 0) {
+      const debitAccountId = await getAccountId(schoolId, resolved.debitCoaCode, prisma);
+      glLines.push({
+        accountId: debitAccountId,
+        debit: lineSubtotal,
+        description: `↳ ${item.quantity}x ${item.name} [${reqInstance.refNumber}] — ${resolved.categoryLabel}`
+      });
+    }
+  }
+
+  // Fallback if totalAmount > 0 but individual line unit prices weren't itemized
+  const sumLineDebits = Math.round(glLines.reduce((s, l) => s + (l.debit || 0), 0) * 100) / 100;
+  if (totalAmount > 0 && glLines.length === 0) {
+    const firstCode = Array.from(debitCodesUsed)[0] || '5090';
+    const debitAccountId = await getAccountId(schoolId, firstCode, prisma);
+    glLines.push({
+      accountId: debitAccountId,
+      debit: totalAmount,
+      description: `[${reqInstance.refNumber}] ${reqInstance.title} — ${deptName}`
+    });
+  }
+
+  const finalCreditTotal = glLines.length > 0 ? Math.round(glLines.reduce((s, l) => s + (l.debit || 0), 0) * 100) / 100 : totalAmount;
+
+  let journalEntry = null;
+  if (finalCreditTotal > 0 && glLines.length > 0) {
+    const creditAccountId = await getAccountId(schoolId, '1010', prisma); // Bank Account — Main Operations
+    const itemSummary = effectiveItems.map((it: any) => `${it.quantity}x ${it.name}`).join(', ');
+
+    journalEntry = await LedgerService.postEntry({
+      schoolId,
+      date: new Date(),
+      description: `Requisition Approved [${reqInstance.refNumber}] — ${reqInstance.title} (${itemSummary})`,
+      sourceType: createdAssets.length > 0 && storeItemsSynced === 0 && tuckshopItemsSynced === 0 ? 'asset_acquisition' : 'procurement',
+      sourceId: reqInstance.id,
+      createdByUserId: approverUserId,
+      lines: [
+        ...glLines,
+        {
+          accountId: creditAccountId,
+          credit: finalCreditTotal,
+          description: `Disbursement for Requisition [${reqInstance.refNumber}] — ${reqInstance.title} (${deptName})`
+        }
+      ]
+    });
+  }
+
+  return {
+    alreadySynced: false,
+    debitCoaCodes: Array.from(debitCodesUsed),
+    debitCoaCode: Array.from(debitCodesUsed).join(', '),
+    isCapitalAsset: createdAssets.length > 0,
+    createdAssetsCount: createdAssets.length,
+    tuckshopItemsSynced,
+    storeItemsSynced,
+    journalEntryId: journalEntry?.id || null
+  };
+}
+
 const DEFAULT_REQUISITION_TYPES = [
+  'Capital Assets & Equipment',
   'Books & Learning Resources',
   'Stationery & Classroom Supplies',
   'Laboratory Equipment & Consumables',
@@ -191,7 +508,9 @@ router.post('/requisitions', requireAuth, async (req: AuthRequest, res: Response
     neededByDate,
     attachmentUrl,
     items,
-    status = 'PENDING'
+    status = 'PENDING',
+    departmentId: bodyDeptId,
+    department: bodyDeptName
   } = req.body;
   const user = req.user!;
   const schoolId = user.schoolId!;
@@ -201,13 +520,54 @@ router.post('/requisitions', requireAuth, async (req: AuthRequest, res: Response
     const count = await prisma.requisition.count({ where: { schoolId } });
     const refNumber = `REQ-${year}-${(count + 1).toString().padStart(4, '0')}`;
 
-    // Find the user's department and head
+    // Find user and resolve department
     const dbUser = await prisma.user.findFirst({ 
       where: { id: user.id },
       include: { dept: true }
     });
-    const departmentId = dbUser?.departmentId;
-    const hodId = dbUser?.dept?.headId;
+
+    let departmentId = dbUser?.departmentId || null;
+    let hodId = dbUser?.dept?.headId || null;
+
+    if (bodyDeptId) {
+      const explicitDept = await prisma.department.findFirst({
+        where: { id: String(bodyDeptId), schoolId }
+      });
+      if (explicitDept) {
+        departmentId = explicitDept.id;
+        hodId = explicitDept.headId || hodId;
+      }
+    } else if (bodyDeptName && typeof bodyDeptName === 'string') {
+      const trimmedName = bodyDeptName.trim();
+      let matchedDept = await prisma.department.findFirst({
+        where: {
+          schoolId,
+          name: { equals: trimmedName, mode: 'insensitive' }
+        }
+      });
+
+      // If user is from Maintenance and department doesn't exist yet, auto-create it or link
+      if (!matchedDept && (trimmedName.toLowerCase().includes('maintenance') || trimmedName.toLowerCase().includes('facility'))) {
+        try {
+          matchedDept = await prisma.department.create({
+            data: {
+              name: trimmedName,
+              code: 'MAINT',
+              schoolId,
+              headId: user.id
+            }
+          });
+        } catch {
+          // Fallback if duplicate code or constraint
+          matchedDept = await prisma.department.findFirst({ where: { schoolId } });
+        }
+      }
+
+      if (matchedDept) {
+        departmentId = matchedDept.id;
+        hodId = matchedDept.headId || hodId;
+      }
+    }
 
     const requisition = await prisma.requisition.create({
       data: {
@@ -409,12 +769,22 @@ router.patch('/requisitions/:id/approve', requireAuth, async (req: AuthRequest, 
       include: {
         requester: { select: { name: true } },
         requestedByStudent: { select: { name: true } },
-        hostelReq: { select: { name: true } }
+        hostelReq: { select: { name: true } },
+        department: true
       }
     });
 
-    await logAction(req, 'APPROVE_REQUISITION_STAGE', 'Requisition', String(id), { from: reqInstance.status, to: nextStatus });
-    res.json(updated);
+    let syncResult = null;
+    if (nextStatus === 'BURSAR_APPROVED' || nextStatus === 'APPROVED') {
+      try {
+        syncResult = await syncApprovedRequisitionWithSystem(updated, user.id);
+      } catch (syncErr) {
+        console.error('Requisition accounting/asset sync error:', syncErr);
+      }
+    }
+
+    await logAction(req, 'APPROVE_REQUISITION_STAGE', 'Requisition', String(id), { from: reqInstance.status, to: nextStatus, syncResult });
+    res.json({ ...updated, syncResult });
   } catch (err) {
     res.status(500).json({ error: 'Approval action failed' });
   }
@@ -499,12 +869,22 @@ router.post('/requisitions/:id/approve-stage', requireAuth, async (req: AuthRequ
       include: {
         requester: { select: { name: true } },
         requestedByStudent: { select: { name: true } },
-        hostelReq: { select: { name: true } }
+        hostelReq: { select: { name: true } },
+        department: true
       }
     });
 
-    await logAction(req, 'APPROVE_REQUISITION_STAGE', 'Requisition', String(id), { from: reqInstance.status, to: nextStatus });
-    res.json(updated);
+    let syncResult = null;
+    if (nextStatus === 'BURSAR_APPROVED' || nextStatus === 'APPROVED') {
+      try {
+        syncResult = await syncApprovedRequisitionWithSystem(updated, user.id);
+      } catch (syncErr) {
+        console.error('Requisition accounting/asset sync error:', syncErr);
+      }
+    }
+
+    await logAction(req, 'APPROVE_REQUISITION_STAGE', 'Requisition', String(id), { from: reqInstance.status, to: nextStatus, syncResult });
+    res.json({ ...updated, syncResult });
   } catch (err) {
     res.status(500).json({ error: 'Approval action failed' });
   }

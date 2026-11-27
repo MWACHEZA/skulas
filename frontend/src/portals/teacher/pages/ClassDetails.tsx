@@ -6,6 +6,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { getAvatarUrl } from '../../../utils/formatters';
 import SkeletonLoader from '../../../components/shared/SkeletonLoader';
+import ClassReleaseDesk from '../../../components/portals/shared/ClassReleaseDesk';
 
 interface StudentRosterItem {
   id: string;
@@ -100,7 +101,15 @@ export default function TeacherClassDetails() {
   };
 
   const handleMessageParent = (student: StudentRosterItem) => {
-    navigate(`/teacher/messages?recipient=${student.user?.email || student.studentId}&name=${encodeURIComponent(student.user?.name || student.name || 'Parent')}`);
+    const email = student.user?.email;
+    const phone = student.guardianPhone || student.user?.metadata?.nokPhone;
+    if (email) {
+      window.open(`mailto:${email}`, '_self');
+    } else if (phone) {
+      window.open(`sms:${phone}`, '_self');
+    } else {
+      showToast('No parent email or SMS contact on file', 'warning');
+    }
   };
 
   const handleGiveAward = (student: StudentRosterItem) => {
@@ -327,12 +336,14 @@ export default function TeacherClassDetails() {
                 <button className="portal-btn-secondary" style={{ width: '100%', textAlign: 'left' }} onClick={() => navigate('/teacher/reports')}>
                    <i className="fas fa-file-alt" style={{ marginRight: 10, width: 20 }}></i> Generate Term Reports
                 </button>
-                <button className="portal-btn-secondary" style={{ width: '100%', textAlign: 'left' }} onClick={() => navigate('/teacher/messages')}>
-                   <i className="fas fa-sms" style={{ marginRight: 10, width: 20 }}></i> Broadcast Class SMS
-                </button>
              </div>
           </div>
         </div>
+      </div>
+
+      {/* Class Teacher Marks Availability & Official Report Release Desk */}
+      <div style={{ marginTop: 24 }}>
+        <ClassReleaseDesk fixedClassId={classId} />
       </div>
     </>
   );

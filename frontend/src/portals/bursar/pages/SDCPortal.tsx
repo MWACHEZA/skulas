@@ -120,7 +120,8 @@ export default function BursarSDCPortal() {
               <h2><i className="fas fa-file-invoice" style={{ marginRight: 8, color: '#805ad5' }}></i>{t('governanceShort')} Meeting Minutes</h2>
             </div>
             <div className="portal-card-body" style={{ padding: 0 }}>
-              <PaginatedTable className="portal-table">
+              <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+              <PaginatedTable className="portal-table" style={{ minWidth: 380 }}>
                 <thead>
                   <tr>
                     <th>Topic</th>
@@ -161,6 +162,7 @@ export default function BursarSDCPortal() {
                   )}
                 </tbody>
               </PaginatedTable>
+              </div>
             </div>
           </div>
         </div>

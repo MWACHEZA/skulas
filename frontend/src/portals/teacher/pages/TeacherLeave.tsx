@@ -319,7 +319,7 @@ export default function TeacherLeave() {
   const MyLeaveTab = () => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* Balances Grid: Tenant catalog aware, responsive, non-overlapping */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '16px' }}>
+      <div className="portal-mobile-stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))', gap: '14px' }}>
         {effectiveTypes.map(t => {
           const type = t.code;
           const total = balance ? (balance[`${type}Total`] ?? t.defaultDays) : t.defaultDays;
@@ -412,7 +412,7 @@ export default function TeacherLeave() {
       </div>
 
       {/* Header and Action */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#fff', padding: '16px 20px', borderRadius: 10, border: '1px solid #e2e8f0' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, background: '#fff', padding: '16px 20px', borderRadius: 10, border: '1px solid #e2e8f0' }}>
         <div>
           <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#1e293b' }}>My Leave Applications</h3>
           <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.85rem' }}>View past leave submissions, working day totals, relief teachers, and current approval status.</p>
@@ -421,14 +421,14 @@ export default function TeacherLeave() {
           type="button"
           onClick={() => setShowApplyModal(true)}
           className="portal-btn portal-btn-primary"
-          style={{ padding: '10px 20px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}
+          style={{ padding: '10px 20px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}
         >
           <i className="fas fa-plus" /> Apply for Leave
         </button>
       </div>
 
       {/* Applications Table */}
-      <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+      <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
         {loading ? (
           <div style={{ padding: '16px' }}>
             <SkeletonLoader type="table" rows={6} columns={6} />
@@ -440,7 +440,7 @@ export default function TeacherLeave() {
             <p style={{ fontSize: '0.9rem', marginTop: 4 }}>You have not submitted any leave applications for this academic year.</p>
           </div>
         ) : (
-          <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 640, borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
                 <th style={{ padding: '12px 16px', fontWeight: 600, color: '#475569', fontSize: '0.85rem' }}>Type</th>
@@ -505,7 +505,7 @@ export default function TeacherLeave() {
 
   const DeptTab = () => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#fff', padding: '16px 20px', borderRadius: 10, border: '1px solid #e2e8f0' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, background: '#fff', padding: '16px 20px', borderRadius: 10, border: '1px solid #e2e8f0' }}>
         <div>
           <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#1e293b' }}>Department Approvals</h3>
           <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.85rem' }}>Review pending leave requests from department staff and verify cover arrangements.</p>
@@ -513,7 +513,7 @@ export default function TeacherLeave() {
         <ExportButton data={deptLeaves} filename="dept_leaves" visibleFormats={isAdmin ? ['excel', 'pdf', 'csv'] : ['excel', 'pdf']} />
       </div>
 
-      <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+      <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
         {deptLeaves.length === 0 ? (
           <div style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>
             No pending department leave requests.
@@ -534,7 +534,12 @@ export default function TeacherLeave() {
               {deptLeaves.map(l => (
                 <tr key={l.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                   <td style={{ padding: '12px 16px', fontWeight: 700, color: '#1e293b' }}>
-                    {l.user?.name || l.userId}
+                    <div>{l.user?.name || l.staff?.name || 'Staff Member'}</div>
+                    {(l.user?.role || l.staff?.role) && (
+                      <div style={{ fontSize: '0.75rem', fontWeight: 500, color: '#64748b' }}>
+                        {l.user?.role || l.staff?.role}
+                      </div>
+                    )}
                   </td>
                   <td style={{ padding: '12px 16px', textTransform: 'capitalize' }}>{l.leaveType || l.type}</td>
                   <td style={{ padding: '12px 16px', color: '#475569', fontSize: '0.85rem' }}>
@@ -569,7 +574,7 @@ export default function TeacherLeave() {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#fff', padding: '16px 20px', borderRadius: 10, border: '1px solid #e2e8f0', flexWrap: 'wrap', gap: 12 }}>
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', flex: '1 1 min(100%, 240px)', minWidth: 0 }}>
             <SearchInput value={adminSearch} onChange={setAdminSearch} placeholder="Search all staff leaves..." />
             <select
               value={statusFilter}
@@ -587,8 +592,8 @@ export default function TeacherLeave() {
           <ExportButton data={filtered} filename="all_leaves" visibleFormats={['excel', 'pdf', 'csv']} />
         </div>
 
-        <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', overflow: 'hidden' }}>
-          <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+          <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
                 <th style={{ padding: '12px 16px', fontWeight: 600, color: '#475569', fontSize: '0.85rem' }}>Staff</th>
@@ -605,7 +610,7 @@ export default function TeacherLeave() {
                 return (
                   <tr key={l.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                     <td style={{ padding: '12px 16px', fontWeight: 700, color: '#1e293b' }}>
-                      {l.user?.name || l.userId}
+                      {l.user?.name || l.staff?.name || 'Staff Member'}
                     </td>
                     <td style={{ padding: '12px 16px', textTransform: 'capitalize' }}>{l.leaveType || l.type}</td>
                     <td style={{ padding: '12px 16px', color: '#475569', fontSize: '0.85rem' }}>
@@ -666,8 +671,8 @@ export default function TeacherLeave() {
 
   const CoverArrangementsTab = () => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div style={{ background: '#fff', padding: '16px 20px', borderRadius: 10, border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
+      <div style={{ background: '#fff', padding: '16px 20px', borderRadius: 10, border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+        <div style={{ flex: '1 1 min(100%, 240px)', minWidth: 0 }}>
           <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#1e293b' }}>Staff Cover & Relief Arrangements</h3>
           <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.85rem' }}>
             {isTeacher
@@ -675,16 +680,17 @@ export default function TeacherLeave() {
               : 'Duty coverage scheduled during approved staff leaves, ensuring continuous operations without service disruption.'}
           </p>
         </div>
-        <span className="portal-badge info" style={{ fontWeight: 700 }}>Active Term Rotations</span>
+        <span className="portal-badge info" style={{ fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0 }}>Active Term Rotations</span>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 20 }}>
         {/* Coverage for My Absences */}
-        <div className="portal-card" style={{ padding: 20, background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0' }}>
+        <div className="portal-card" style={{ padding: 20, background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', minWidth: 0 }}>
           <h4 style={{ margin: '0 0 12px', fontSize: '1rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 8 }}>
             <i className="fas fa-user-shield" style={{ color: '#0284c7' }} /> {isTeacher ? 'Cover For My Classes (When on Leave)' : 'Cover For My Duties (When on Leave)'}
           </h4>
-          <table className="portal-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+          <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+          <table className="portal-table" style={{ width: '100%', minWidth: 380, borderCollapse: 'collapse', fontSize: '0.85rem' }}>
             <thead>
               <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
                 <th style={{ padding: 10 }}>Leave Date</th>
@@ -713,10 +719,11 @@ export default function TeacherLeave() {
               )}
             </tbody>
           </table>
+          </div>
         </div>
 
         {/* Available Cover Teachers / Staff */}
-        <div className="portal-card" style={{ padding: 20, background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0' }}>
+        <div className="portal-card" style={{ padding: 20, background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', minWidth: 0 }}>
           <h4 style={{ margin: '0 0 12px', fontSize: '1rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 8 }}>
             <i className="fas fa-users" style={{ color: '#15803d' }} /> {isTeacher ? 'Available Department Relief Teachers' : 'Available Department Relief Staff'}
           </h4>
@@ -752,7 +759,7 @@ export default function TeacherLeave() {
   ];
 
   return (
-    <div className="portal-container" style={{ padding: 24, maxWidth: 1200, margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '16px 0', maxWidth: 1200, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       <TabbedPage
         title="Leave Management"
         subtitle="Apply for institutional leave, monitor allowances, compute working days, and manage governance approvals."
@@ -827,7 +834,7 @@ export default function TeacherLeave() {
                 </select>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 12, marginBottom: 16 }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: 6 }}>
                     Start Date *
@@ -998,7 +1005,7 @@ export default function TeacherLeave() {
             </div>
 
             {/* Applicant & Details Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 20, fontSize: '0.9rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 16, marginBottom: 20, fontSize: '0.9rem' }}>
               <div><strong>Applicant:</strong> {printLeaveData.applicant?.name}</div>
               <div><strong>Staff Role / Dept:</strong> {printLeaveData.applicant?.role} &bull; {printLeaveData.leave?.department || 'Teaching'}</div>
               <div><strong>Leave Type:</strong> <span style={{ textTransform: 'capitalize' }}>{printLeaveData.leave?.leaveType}</span></div>
@@ -1013,7 +1020,7 @@ export default function TeacherLeave() {
             </div>
 
             {/* Sign-off Blocks */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16, marginTop: 30, borderTop: '1px solid #e2e8f0', paddingTop: 20, fontSize: '0.8rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 16, marginTop: 30, borderTop: '1px solid #e2e8f0', paddingTop: 20, fontSize: '0.8rem' }}>
               <div style={{ border: '1px dashed #cbd5e1', padding: 12, borderRadius: 6 }}>
                 <strong>1. HOD Endorsement:</strong>
                 <div style={{ marginTop: 24, borderBottom: '1px solid #94a3b8' }}></div>

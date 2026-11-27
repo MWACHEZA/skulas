@@ -45,9 +45,9 @@ export default function About() {
       </section>
 
       {/* About Section — Establishment Info + School Graphic */}
-      <section className="about-section" style={{ padding: '80px 0', backgroundColor: '#fff' }}>
+      <section className="about-section" style={{ padding: 'clamp(44px, 7vw, 80px) 0', backgroundColor: '#fff' }}>
         <div className="container">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '50px', alignItems: 'center' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 'clamp(24px, 5vw, 50px)', alignItems: 'center' }}>
             <div>
               <h2 style={{ fontSize: '2rem', color: '#1e293b', marginBottom: '24px', fontWeight: 800 }}>
                 About {name}
@@ -74,7 +74,7 @@ export default function About() {
             <div>
               <div style={{
                 background: 'linear-gradient(135deg, var(--school-primary, #0056b3), var(--school-accent, #d1410c))',
-                height: '300px', borderRadius: '16px',
+                minHeight: '220px', borderRadius: '16px',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 color: '#fff', padding: '30px', textAlign: 'center',
                 boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)'
@@ -118,7 +118,7 @@ export default function About() {
       {(directorName || directorImage) && (
         <section style={{ padding: '80px 0', backgroundColor: '#fff' }}>
           <div className="container">
-            <div style={{ maxWidth: '900px', margin: '0 auto', background: '#f8fafc', borderRadius: '24px', padding: '40px', border: '1px solid #e2e8f0', display: 'flex', gap: '40px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ maxWidth: '900px', margin: '0 auto', background: '#f8fafc', borderRadius: '24px', padding: 'clamp(20px, 4vw, 40px)', border: '1px solid #e2e8f0', display: 'flex', gap: 'clamp(20px, 4vw, 40px)', alignItems: 'center', flexWrap: 'wrap' }}>
               {directorImage && (
                 <div style={{ width: '150px', height: '150px', borderRadius: '50%', overflow: 'hidden', border: '4px solid #fff', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)', flexShrink: 0, margin: '0 auto' }}>
                   <img
@@ -131,7 +131,7 @@ export default function About() {
                   />
                 </div>
               )}
-              <div style={{ flex: 1, minWidth: '260px' }}>
+              <div style={{ flex: 1, minWidth: 'min(100%, 240px)' }}>
                 <i className="fas fa-quote-left" style={{ fontSize: '2rem', color: 'rgba(0, 86, 179, 0.2)', marginBottom: '15px', display: 'block' }}></i>
                 <p style={{ color: '#475569', fontSize: '1.1rem', fontStyle: 'italic', lineHeight: 1.8, marginBottom: '20px' }}>
                   "As {leaderLabel} of {name}, I am extremely proud to lead this wonderful institution. Our students achieve fantastic milestones, supported by our excellent staff, state-of-the-art facilities, and strong core values."

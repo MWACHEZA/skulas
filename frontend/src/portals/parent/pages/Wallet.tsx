@@ -1,810 +1,860 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import api from '../../../lib/api';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import api, { BASE_URL } from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../context/ToastContext';
-import { useAccountingQuery, invalidateAllAccountingKeys } from '../../../hooks/useAccountingQuery';
-import EmptyState from '../../../components/shared/EmptyState';
-import { Pagination, usePagination, PaginatedTable, PaynowCheckoutModal } from '../../../components/shared';
+import SkeletonLoader from '../../../components/shared/SkeletonLoader';
+import '../../../styles/portal.css';
 
-interface WalletTransaction {
+interface DoctorNoteItem {
   id: string;
-  amount: number;
-  type: 'DEPOSIT' | 'PURCHASE' | 'REFUND';
-  description: string;
-  createdAt: string;
-  referenceId?: string;
-  referenceType?: string;
+  title: string;
+  allergies: string;
+  dietaryNotes: string;
+  doctorOrClinic: string;
+  fileUrl: string | null;
+  fileName: string | null;
+  uploadedBy: string;
+  uploadedAt: string;
 }
 
-interface WalletData {
-  id: string;
-  balance: number;
-  dailyLimit?: number;
-  weekSpendTotal?: number;
-  isLowBalance?: boolean;
-  transactions: WalletTransaction[];
+interface DayMeals {
+  breakfast?: string;
+  lunch?: string;
+  dinner?: string;
 }
 
-interface TuckshopItem {
-  id: string;
-  name: string;
-  category: string;
-  price: number;
-  stock: number;
-}
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+const COMMON_ALLERGY_PRESETS = [
+  'Peanuts / Groundnuts',
+  'Tree Nuts',
+  'Cow Milk / Dairy (Lactose)',
+  'Eggs',
+  'Wheat / Gluten',
+  'Fish / Seafood',
+  'Soy',
+  'Sesame'
+];
 
 export default function ParentWallet() {
-  const { user, activeEntity } = useAuth();
-  const currentChild = activeEntity || user?.linkedEntities?.[0];
+  const { activeEntity } = useAuth();
   const { showToast } = useToast();
+  const navigate = useNavigate();
 
-  // Top-up state
-  const [amount, setAmount] = useState<string>('20');
-  const [showPayModal, setShowPayModal] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [allergies, setAllergies] = useState<string[]>([]);
+  const [chronicConditions, setChronicConditions] = useState<string[]>([]);
+  const [bloodGroup, setBloodGroup] = useState<string>('Not Recorded');
+  const [dietaryNotes, setDietaryNotes] = useState<string>('');
+  const [doctorNotes, setDoctorNotes] = useState<DoctorNoteItem[]>([]);
 
-  // Daily limit state & modal
-  const [showLimitModal, setShowLimitModal] = useState(false);
-  const [dailyLimitInput, setDailyLimitInput] = useState<string>('5.00');
-  const [isSavingLimit, setIsSavingLimit] = useState(false);
+  // Weekly Dining Menu from school kitchen
+  const [weeklyMenu, setWeeklyMenu] = useState<Record<string, DayMeals> | null>(null);
+  const [menuWeekStarting, setMenuWeekStarting] = useState<string | null>(null);
 
-  // Tuckshop menu catalog state
-  const [menuItems, setMenuItems] = useState<TuckshopItem[]>([]);
-  const [menuLoading, setMenuLoading] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  // Form state for updating allergies & uploading Doctor's Note
+  const [showUpdateForm, setShowUpdateForm] = useState(false);
+  const [allergiesInput, setAllergiesInput] = useState('');
+  const [dietaryNotesInput, setDietaryNotesInput] = useState('');
+  const [doctorOrClinicInput, setDoctorOrClinicInput] = useState('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  // Dietary & POS restrictions state
-  const [dietaryPrefs, setDietaryPrefs] = useState({
-    noPeanuts: false,
-    noPork: false,
-    limitSweets: false,
-    healthyFirst: true
-  });
+  const studentName = activeEntity?.name || 'Your Child';
+  const studentCode = activeEntity?.code || '';
+  const className = activeEntity?.gradeLevel || '';
+  const schoolName = activeEntity?.schoolName || 'School';
 
-  // Transaction filter state
-  const [filterType, setFilterType] = useState<'ALL' | 'PURCHASE' | 'DEPOSIT'>('ALL');
+  const resolveMediaUrl = (url?: string | null) => {
+    if (!url) return '';
+    if (url.startsWith('http://') || url.startsWith('https://')) return url;
+    return `${BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
+  };
 
-  const { data: wallet = null, refetch: fetchWallet } = useAccountingQuery<WalletData | null>({
-    key: `wallets:${currentChild?.id}`,
-    enabled: !!currentChild?.id,
-    fetcher: async () => {
-      const res = await api.get(`/api/wallets/${currentChild?.id}`);
-      return res.data;
+  const fetchMedicalAndDiningData = useCallback(async () => {
+    if (!activeEntity?.id) {
+      setLoading(false);
+      return;
     }
-  });
-
-  useEffect(() => {
-    fetchMenuItems();
-  }, [currentChild?.id]);
-
-  useEffect(() => {
-    if (wallet?.dailyLimit !== undefined) {
-      setDailyLimitInput(wallet.dailyLimit.toFixed(2));
-    }
-  }, [wallet?.dailyLimit]);
-
-  const fetchMenuItems = async () => {
+    setLoading(true);
     try {
-      setMenuLoading(true);
-      const res = await api.get('/api/tuckshop/items');
-      if (Array.isArray(res.data)) {
-        setMenuItems(res.data);
+      const [clinicRes, menuRes] = await Promise.all([
+        api.get(`/api/clinic/parent-summary?studentId=${activeEntity.id}`).catch(() => null),
+        api.get('/api/dining-hall/menu').catch(() => null)
+      ]);
+
+      if (clinicRes?.data?.profile) {
+        const prof = clinicRes.data.profile;
+        const fetchedAllergies = Array.isArray(prof.allergies) ? prof.allergies : [];
+        setAllergies(fetchedAllergies);
+        setAllergiesInput(fetchedAllergies.join(', '));
+        setChronicConditions(Array.isArray(prof.chronicConditions) ? prof.chronicConditions : []);
+        setBloodGroup(prof.bloodGroup || 'Not Recorded');
+        setDietaryNotes(prof.dietaryNotes || '');
+        setDietaryNotesInput(prof.dietaryNotes || '');
+        setDoctorNotes(Array.isArray(prof.doctorNotes) ? prof.doctorNotes : []);
       }
-    } catch (e) {
-      console.warn('Could not load tuckshop menu items:', e);
+
+      if (menuRes?.data?.menuData) {
+        setWeeklyMenu(menuRes.data.menuData);
+        setMenuWeekStarting(menuRes.data.weekStarting || null);
+      }
+    } catch (err) {
+      console.error('Failed to load student medical allergies and dining data:', err);
     } finally {
-      setMenuLoading(false);
+      setLoading(false);
     }
+  }, [activeEntity?.id]);
+
+  useEffect(() => {
+    fetchMedicalAndDiningData();
+  }, [fetchMedicalAndDiningData]);
+
+  const handleTogglePresetAllergy = (preset: string) => {
+    const currentList = allergiesInput
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+    const exists = currentList.some(item => item.toLowerCase() === preset.toLowerCase());
+    const nextList = exists
+      ? currentList.filter(item => item.toLowerCase() !== preset.toLowerCase())
+      : [...currentList, preset];
+    setAllergiesInput(nextList.join(', '));
   };
 
+  const handleSaveAllergiesAndDoctorNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeEntity?.id) return;
 
-  const handleSaveDailyLimit = async (customLimit?: number) => {
-    const val = customLimit !== undefined ? customLimit : parseFloat(dailyLimitInput);
-    if (isNaN(val) || val < 0) {
-      return showToast('Please enter a valid daily limit (0 or higher)', 'warning');
-    }
-
-    setIsSavingLimit(true);
+    setSubmitting(true);
     try {
-      await api.post('/api/wallets/daily-limit', {
-        studentId: currentChild?.id,
-        dailyLimit: val
+      let uploadedFileUrl: string | null = null;
+      let uploadedFileName: string | null = null;
+
+      if (selectedFile) {
+        const formData = new FormData();
+        formData.append('file', selectedFile);
+        const uploadRes = await api.post('/api/clinic/parent/upload-doctor-note', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
+        uploadedFileUrl = uploadRes.data?.fileUrl || null;
+        uploadedFileName = uploadRes.data?.fileName || selectedFile.name;
+      }
+
+      await api.post('/api/clinic/parent/allergies', {
+        studentId: activeEntity.id,
+        allergies: allergiesInput,
+        dietaryNotes: dietaryNotesInput,
+        doctorOrClinic: doctorOrClinicInput,
+        fileUrl: uploadedFileUrl,
+        fileName: uploadedFileName
       });
-      showToast(`Daily spending limit set to $${val.toFixed(2)}/day`, 'success');
-      setShowLimitModal(false);
-      invalidateAllAccountingKeys();
-      fetchWallet();
-    } catch (e) {
-      const errorMsg = axios.isAxiosError(e) ? e.response?.data?.error : undefined;
-      showToast(errorMsg || 'Failed to update daily limit', 'error');
+
+      showToast("Allergies and Doctor's Note saved to student medical form & shared with kitchen", 'success');
+      setSelectedFile(null);
+      setDoctorOrClinicInput('');
+      setShowUpdateForm(false);
+      await fetchMedicalAndDiningData();
+    } catch (err: unknown) {
+      const errorMsg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed to save allergies & doctor's note";
+      showToast(errorMsg, 'error');
     } finally {
-      setIsSavingLimit(false);
+      setSubmitting(false);
     }
   };
 
-  const transactions = wallet?.transactions || [];
-  const purchases = transactions.filter(t => t.type === 'PURCHASE');
-  const recentPurchases = purchases.slice(0, 10);
-  const filteredTransactions = transactions.filter(t => filterType === 'ALL' || t.type === filterType);
-  const txnPage = usePagination(filteredTransactions, 10);
+  const handleDeleteDoctorNote = async (noteId: string) => {
+    try {
+      await api.delete(`/api/clinic/parent/doctor-note/${noteId}`);
+      showToast("Doctor's note removed", 'info');
+      await fetchMedicalAndDiningData();
+    } catch {
+      showToast("Failed to remove doctor's note", 'error');
+    }
+  };
 
-  if (!currentChild) {
+  if (loading) {
     return (
-      <div className="portal-container" style={{ padding: 40, textAlign: 'center' }}>
-        <EmptyState
-          icon="fas fa-utensils"
-          title="No Student Selected"
-          description="Please select a student from your portal to manage their Tuckshop & Dining wallet."
-        />
+      <div style={{ maxWidth: 1200, margin: '0 auto', paddingBottom: 40 }}>
+        <SkeletonLoader type="card" count={2} />
       </div>
     );
   }
 
-  const currentBalance = wallet?.balance ?? 0;
-  const isLow = currentBalance < 5.00;
-  const currentLimit = wallet?.dailyLimit ?? 5.00;
-  const weekSpend = wallet?.weekSpendTotal ?? 0;
-
-  const uniqueCategories = ['ALL', ...Array.from(new Set(menuItems.map(i => i.category).filter(Boolean)))];
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24, paddingBottom: 40 }}>
-      {/* Page Header */}
-      <div className="portal-page-header" style={{ marginBottom: 0 }}>
+    <div style={{ maxWidth: 1200, margin: '0 auto', paddingBottom: 48 }}>
+      {/* HERO BANNER */}
+      <div
+        style={{
+          background: 'linear-gradient(135deg, #0b2545 0%, #1e3a8a 60%, #1d4ed8 100%)',
+          borderRadius: 20,
+          padding: '28px 32px',
+          color: '#fff',
+          marginBottom: 24,
+          boxShadow: '0 12px 30px rgba(11, 37, 69, 0.16)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 20
+        }}
+      >
         <div>
-          <h1 style={{ display: 'flex', alignItems: 'center', gap: 10, margin: 0, fontSize: '1.6rem', fontWeight: 900, color: '#0f172a' }}>
-            <span style={{
-              width: 42,
-              height: 42,
-              borderRadius: 12,
-              background: '#fffbeb',
-              color: '#f59e0b',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '1.2rem',
-              border: '1px solid #fde68a'
-            }}>
-              <i className="fas fa-utensils"></i>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
+            <span
+              style={{
+                background: 'rgba(255,255,255,0.15)',
+                padding: '4px 12px',
+                borderRadius: 999,
+                fontSize: '0.74rem',
+                fontWeight: 800,
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase'
+              }}
+            >
+              <i className="fas fa-heartbeat" style={{ marginRight: 6 }}></i>
+              Medical Form Allergies & School Dining
             </span>
-            Tuckshop & Dining Wallet
+            {studentCode && (
+              <span
+                style={{
+                  background: 'rgba(255,255,255,0.12)',
+                  padding: '4px 10px',
+                  borderRadius: 6,
+                  fontSize: '0.75rem',
+                  fontFamily: 'monospace',
+                  fontWeight: 700
+                }}
+              >
+                {studentCode}
+              </span>
+            )}
+          </div>
+          <h1 style={{ margin: '0 0 6px', fontSize: '1.65rem', fontWeight: 900, color: '#fff' }}>
+            {studentName} — Dietary & Allergy Care
           </h1>
-          <p style={{ marginTop: 6, color: '#64748b', fontSize: '0.9rem' }}>
-            Digital pocket money, cafeteria menu pricing, and daily meal spend controls for <strong>{currentChild.name}</strong>.
+          <p style={{ margin: 0, color: '#cbd5e1', fontSize: '0.9rem', maxWidth: 680, lineHeight: 1.5 }}>
+            Allergies are synchronized directly with {studentName}&apos;s official School Medical Form at {schoolName}
+            {className ? ` (${className})` : ''}. Upload your doctor&apos;s notes affirming allergies so the dining hall and kitchen team can safely prepare allergen-free meals.
           </p>
         </div>
+
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button className="portal-btn-secondary" onClick={() => setShowLimitModal(true)}>
-            <i className="fas fa-sliders-h"></i> Daily Limit: ${currentLimit.toFixed(2)}/day
+          <button
+            type="button"
+            onClick={() => setShowUpdateForm(prev => !prev)}
+            style={{
+              background: '#10b981',
+              color: '#fff',
+              border: 'none',
+              borderRadius: 12,
+              padding: '11px 18px',
+              fontSize: '0.86rem',
+              fontWeight: 800,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              boxShadow: '0 4px 14px rgba(16, 185, 129, 0.35)'
+            }}
+          >
+            <i className={showUpdateForm ? 'fas fa-times' : 'fas fa-file-medical'}></i>
+            {showUpdateForm ? 'Close Form' : "Update Allergies & Upload Doctor's Note"}
           </button>
-          <button className="portal-btn-primary" onClick={() => setShowPayModal(true)}>
-            <i className="fas fa-plus-circle"></i> Top Up Wallet
+          <button
+            type="button"
+            onClick={() => navigate('/parent/clinic?tab=profile')}
+            style={{
+              background: 'rgba(255,255,255,0.14)',
+              color: '#fff',
+              border: '1px solid rgba(255,255,255,0.28)',
+              borderRadius: 12,
+              padding: '11px 16px',
+              fontSize: '0.84rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8
+            }}
+          >
+            <i className="fas fa-notes-medical"></i>
+            View Full Medical Form
           </button>
         </div>
       </div>
 
-      {/* Low Balance Alert Banner */}
-      {isLow && (
+      {/* UPDATE ALLERGIES & UPLOAD DOCTOR'S NOTE FORM */}
+      {showUpdateForm && (
         <div
           style={{
-            background: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
-            border: '1px solid #fde68a',
-            borderRadius: 14,
-            padding: '16px 20px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 12
+            background: '#fff',
+            borderRadius: 16,
+            border: '2px solid #3b82f6',
+            padding: 24,
+            marginBottom: 24,
+            boxShadow: '0 8px 24px rgba(37, 99, 235, 0.1)'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <div style={{
-              width: 38,
-              height: 38,
-              borderRadius: 10,
-              background: '#f59e0b',
-              color: '#fff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '1.1rem',
-              flexShrink: 0
-            }}>
-              <i className="fas fa-exclamation-triangle"></i>
-            </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16, gap: 12, flexWrap: 'wrap' }}>
             <div>
-              <strong style={{ color: '#92400e', display: 'block', fontSize: '0.92rem' }}>
-                Low Pocket Money Alert (Under $5.00)
-              </strong>
-              <span style={{ color: '#b45309', fontSize: '0.84rem' }}>
-                Current balance is <strong>${currentBalance.toFixed(2)}</strong>. Top up soon so {currentChild.name} has funds for tuckshop snacks and hot canteen meals.
-              </span>
+              <h3 style={{ margin: '0 0 4px', fontSize: '1.1rem', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <i className="fas fa-user-md" style={{ color: '#2563eb' }}></i>
+                Update Student Medical Form Allergies & Attach Doctor&apos;s Note
+              </h3>
+              <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>
+                Changes saved here update {studentName}&apos;s official clinic medical form and immediately alert the school kitchen & dining staff.
+              </p>
             </div>
           </div>
-          <button
-            className="portal-btn-primary"
-            style={{ background: '#d97706', borderColor: '#b45309', padding: '8px 18px', fontSize: '0.85rem', fontWeight: 700 }}
-            onClick={() => setShowPayModal(true)}
-          >
-            <i className="fas fa-bolt"></i> Top Up Now
-          </button>
+
+          <form onSubmit={handleSaveAllergiesAndDoctorNote}>
+            {/* Quick-Select Common Food Allergies */}
+            <div style={{ marginBottom: 16 }}>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, color: '#475569', textTransform: 'uppercase', marginBottom: 8 }}>
+                Quick-Toggle Common Food & Medical Allergens
+              </label>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {COMMON_ALLERGY_PRESETS.map(preset => {
+                  const isSelected = allergiesInput
+                    .split(',')
+                    .map(s => s.trim().toLowerCase())
+                    .includes(preset.toLowerCase());
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => handleTogglePresetAllergy(preset)}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: 999,
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        border: isSelected ? '1.5px solid #dc2626' : '1px solid #cbd5e1',
+                        background: isSelected ? '#fef2f2' : '#f8fafc',
+                        color: isSelected ? '#dc2626' : '#475569',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6
+                      }}
+                    >
+                      <i className={isSelected ? 'fas fa-check-circle' : 'fas fa-plus-circle'}></i>
+                      {preset}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 16, marginBottom: 16 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#1e293b', marginBottom: 6 }}>
+                  Allergies (comma-separated, synced with Medical Form) *
+                </label>
+                <input
+                  type="text"
+                  value={allergiesInput}
+                  onChange={e => setAllergiesInput(e.target.value)}
+                  placeholder="e.g. Peanuts, Lactose / Dairy, Penicillin"
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    padding: '10px 12px',
+                    borderRadius: 10,
+                    border: '1px solid #cbd5e1',
+                    fontSize: '0.88rem'
+                  }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#1e293b', marginBottom: 6 }}>
+                  Doctor / Hospital / Medical Practice Name
+                </label>
+                <input
+                  type="text"
+                  value={doctorOrClinicInput}
+                  onChange={e => setDoctorOrClinicInput(e.target.value)}
+                  placeholder="e.g. Dr. K. Ndlovu — Mater Dei Hospital"
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    padding: '10px 12px',
+                    borderRadius: 10,
+                    border: '1px solid #cbd5e1',
+                    fontSize: '0.88rem'
+                  }}
+                />
+              </div>
+            </div>
+
+            <div style={{ marginBottom: 16 }}>
+              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#1e293b', marginBottom: 6 }}>
+                Special Dietary & Meal Preparation Instructions for School Kitchen
+              </label>
+              <textarea
+                rows={2}
+                value={dietaryNotesInput}
+                onChange={e => setDietaryNotesInput(e.target.value)}
+                placeholder="e.g. Strictly avoid groundnut oil, peanut butter, and dairy milk. Provide fruit or lactose-free alternative."
+                style={{
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  border: '1px solid #cbd5e1',
+                  fontSize: '0.88rem',
+                  fontFamily: 'inherit'
+                }}
+              />
+            </div>
+
+            <div
+              style={{
+                background: '#f8fafc',
+                border: '1px dashed #94a3b8',
+                borderRadius: 12,
+                padding: '14px 16px',
+                marginBottom: 18,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 12
+              }}
+            >
+              <div>
+                <div style={{ fontWeight: 800, fontSize: '0.86rem', color: '#0f172a', marginBottom: 2 }}>
+                  <i className="fas fa-file-upload" style={{ color: '#2563eb', marginRight: 8 }}></i>
+                  Upload Doctor&apos;s Note Affirming Allergies (PDF, JPG, PNG, DOC)
+                </div>
+                <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                  Attach the signed medical note or allergy test certificate so the school can verify and prepare safe meals.
+                </div>
+              </div>
+              <input
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                onChange={e => setSelectedFile(e.target.files?.[0] || null)}
+                style={{ fontSize: '0.82rem' }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button
+                type="button"
+                onClick={() => setShowUpdateForm(false)}
+                style={{
+                  padding: '10px 16px',
+                  borderRadius: 10,
+                  border: '1px solid #cbd5e1',
+                  background: '#fff',
+                  color: '#475569',
+                  fontWeight: 700,
+                  fontSize: '0.85rem',
+                  cursor: 'pointer'
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                style={{
+                  padding: '10px 20px',
+                  borderRadius: 10,
+                  border: 'none',
+                  background: '#2563eb',
+                  color: '#fff',
+                  fontWeight: 800,
+                  fontSize: '0.85rem',
+                  cursor: submitting ? 'not-allowed' : 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8
+                }}
+              >
+                <i className="fas fa-save"></i>
+                {submitting ? 'Saving to Medical Form...' : "Save Allergies & Doctor's Note"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
-      {/* 3 Prominent Stat Cards */}
-      <div className="portal-stats-grid">
-        <div className="portal-stat-card" style={{ borderLeft: `4px solid ${isLow ? '#f59e0b' : '#10b981'}` }}>
-          <div className={`portal-stat-icon ${isLow ? 'orange' : 'green'}`}>
-            <i className="fas fa-wallet"></i>
+      {/* MEDICAL FORM ALLERGIES & DOCTOR'S NOTES SECTION */}
+      <div
+        style={{
+          background: '#fff',
+          borderRadius: 16,
+          border: '1px solid #e2e8f0',
+          padding: 24,
+          marginBottom: 24,
+          boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)'
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
+          <div>
+            <h2 style={{ margin: '0 0 4px', fontSize: '1.15rem', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <i className="fas fa-allergies" style={{ color: '#e11d48' }}></i>
+              Allergies & Dietary Medical Profile (From Student Medical Form)
+            </h2>
+            <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>
+              Live allergy and medical restrictions pulled from {studentName}&apos;s official health record and shared with the school dining hall.
+            </p>
           </div>
-          <div className="portal-stat-info">
-            <h3 style={{ fontSize: '2rem', fontWeight: 900, color: isLow ? '#d97706' : '#0f172a' }}>
-              ${currentBalance.toFixed(2)}
-            </h3>
-            <p style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span>Available Spending Balance</span>
+          <button
+            type="button"
+            onClick={() => setShowUpdateForm(true)}
+            style={{
+              background: '#eff6ff',
+              color: '#1d4ed8',
+              border: '1px solid #bfdbfe',
+              borderRadius: 10,
+              padding: '8px 14px',
+              fontSize: '0.82rem',
+              fontWeight: 800,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6
+            }}
+          >
+            <i className="fas fa-upload"></i>
+            {doctorNotes.length > 0 ? "Add / Update Doctor's Note" : "Upload Doctor's Note"}
+          </button>
+        </div>
+
+        {/* Allergies & Medical Summary Grid */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 16, marginBottom: 20 }}>
+          {/* Recorded Allergies Box */}
+          <div
+            style={{
+              background: allergies.length > 0 ? '#fff1f2' : '#f8fafc',
+              border: `1.5px solid ${allergies.length > 0 ? '#fecdd3' : '#e2e8f0'}`,
+              borderRadius: 14,
+              padding: 18
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <span style={{ fontSize: '0.76rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: allergies.length > 0 ? '#be123c' : '#64748b' }}>
+                <i className="fas fa-exclamation-triangle" style={{ marginRight: 6 }}></i>
+                Recorded Medical Allergies
+              </span>
               <span
                 style={{
                   fontSize: '0.7rem',
+                  fontWeight: 800,
                   padding: '2px 8px',
-                  borderRadius: 10,
-                  fontWeight: 800,
-                  background: isLow ? '#fee2e2' : '#dcfce7',
-                  color: isLow ? '#b91c1c' : '#15803d'
+                  borderRadius: 999,
+                  background: allergies.length > 0 ? '#ffe4e6' : '#e2e8f0',
+                  color: allergies.length > 0 ? '#be123c' : '#475569'
                 }}
               >
-                {isLow ? 'Low' : 'Healthy'}
+                {allergies.length} Recorded
               </span>
-            </p>
-          </div>
-        </div>
-
-        <div className="portal-stat-card" style={{ borderLeft: '4px solid #3b82f6' }}>
-          <div className="portal-stat-icon blue">
-            <i className="fas fa-calendar-week"></i>
-          </div>
-          <div className="portal-stat-info">
-            <h3 style={{ fontSize: '2rem', fontWeight: 900 }}>${weekSpend.toFixed(2)}</h3>
-            <p>Spent This Week (Mon – Sun)</p>
-          </div>
-        </div>
-
-        <div
-          className="portal-stat-card"
-          style={{ borderLeft: '4px solid #8b5cf6', cursor: 'pointer' }}
-          onClick={() => setShowLimitModal(true)}
-        >
-          <div className="portal-stat-icon purple">
-            <i className="fas fa-shield-alt"></i>
-          </div>
-          <div className="portal-stat-info">
-            <h3 style={{ fontSize: '2rem', fontWeight: 900 }}>
-              {currentLimit === 0 ? 'Unlimited' : `$${currentLimit.toFixed(2)}`}
-            </h3>
-            <p style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span>Daily Spending Limit</span>
-              <span style={{ color: '#2563eb', fontWeight: 700, fontSize: '0.75rem' }}>[Edit]</span>
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Grid: Quick Top-Up & Spending Breakdown */}
-      <div className="portal-grid-12-18">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-          {/* Quick Top-Up Card */}
-          <div className="portal-card" style={{ borderRadius: 16 }}>
-            <div className="portal-card-header">
-              <h2 style={{ fontSize: '1.05rem', fontWeight: 800 }}>
-                <i className="fas fa-bolt" style={{ marginRight: 8, color: '#f59e0b' }}></i>
-                Instant Wallet Top-Up
-              </h2>
             </div>
-            <div className="portal-card-body">
-              <label style={{ display: 'block', marginBottom: 8, fontSize: '0.82rem', color: '#64748b', fontWeight: 700 }}>
-                Select or Enter Amount (USD)
-              </label>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 14 }}>
-                {[5, 10, 20, 50].map(val => (
-                  <button
-                    key={val}
-                    type="button"
-                    className="portal-btn-secondary"
+            {allergies.length > 0 ? (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {allergies.map((allergy, idx) => (
+                  <span
+                    key={idx}
                     style={{
-                      padding: '10px 0',
+                      background: '#fff',
+                      border: '1px solid #fda4af',
+                      color: '#9f1239',
+                      padding: '6px 12px',
+                      borderRadius: 999,
+                      fontSize: '0.84rem',
                       fontWeight: 800,
-                      fontSize: '0.92rem',
-                      justifyContent: 'center',
-                      background: amount === val.toString() ? '#eff6ff' : '#fff',
-                      borderColor: amount === val.toString() ? '#2563eb' : '#cbd5e1',
-                      color: amount === val.toString() ? '#2563eb' : '#1e293b'
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6
                     }}
-                    onClick={() => setAmount(val.toString())}
                   >
-                    +${val}
-                  </button>
+                    <i className="fas fa-ban" style={{ color: '#e11d48', fontSize: '0.75rem' }}></i>
+                    {allergy}
+                  </span>
                 ))}
               </div>
-
-              <div style={{ marginBottom: 14 }}>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  className="portal-input"
-                  placeholder="Custom Amount (e.g. 15.00)"
-                  style={{ width: '100%', fontSize: '1.05rem', fontWeight: 800 }}
-                  value={amount}
-                  onChange={e => setAmount(e.target.value)}
-                />
+            ) : (
+              <div style={{ fontSize: '0.86rem', color: '#64748b', lineHeight: 1.5 }}>
+                No allergies are currently recorded on {studentName}&apos;s medical form. Click <strong>Update Allergies &amp; Upload Doctor&apos;s Note</strong> above to add any food or medical allergies.
               </div>
-
-              <div style={{ marginBottom: 16 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>
-                  <i className="fas fa-shield-alt" style={{ color: '#2563eb' }} /> Supported: Paynow, Visa, Mastercard, EcoCash, OneMoney
-                </div>
-              </div>
-
-              <button
-                className="portal-btn-primary"
-                style={{ width: '100%', justifyContent: 'center', padding: '13px', fontSize: '0.95rem', fontWeight: 800 }}
-                onClick={() => setShowPayModal(true)}
-                disabled={!amount}
-              >
-                <i className="fas fa-lock" style={{ marginRight: 8 }}></i>Fund ${amount || '0'} Now
-              </button>
-
-              <div style={{ textAlign: 'center', marginTop: 12, fontSize: '0.75rem', color: '#64748b' }}>
-                <i className="fas fa-check-circle" style={{ color: '#16a34a', marginRight: 5 }}></i>
-                Reflected immediately at School Tuckshop & Dining POS
-              </div>
-            </div>
+            )}
           </div>
 
-          {/* Daily Limit Control Card */}
-          <div className="portal-card" style={{ borderRadius: 16 }}>
-            <div className="portal-card-header">
-              <h2 style={{ fontSize: '1.05rem', fontWeight: 800 }}>
-                <i className="fas fa-user-shield" style={{ marginRight: 8, color: '#8b5cf6' }}></i>
-                Daily Allowance Cap
-              </h2>
+          {/* Kitchen & Dietary Instructions Box */}
+          <div
+            style={{
+              background: '#f0fdf4',
+              border: '1.5px solid #bbf7d0',
+              borderRadius: 14,
+              padding: 18
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <span style={{ fontSize: '0.76rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#15803d' }}>
+                <i className="fas fa-utensils" style={{ marginRight: 6 }}></i>
+                Kitchen Meal Provision Instructions
+              </span>
+              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#166534' }}>
+                Blood Group: {bloodGroup}
+              </span>
             </div>
-            <div className="portal-card-body">
-              <p style={{ margin: '0 0 14px', fontSize: '0.83rem', color: '#64748b', lineHeight: 1.4 }}>
-                Set a daily spending cap so <strong>{currentChild.name}</strong> paces their pocket money across the school week.
-              </p>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, marginBottom: 14 }}>
-                {[
-                  { label: 'Snack Only', val: 2 },
-                  { label: 'Lunch + Drink', val: 5 },
-                  { label: 'Full Day Meal', val: 10 },
-                  { label: 'No Daily Cap', val: 0 }
-                ].map(opt => (
-                  <button
-                    key={opt.val}
-                    type="button"
-                    className="portal-btn-secondary"
-                    style={{
-                      padding: '10px 8px',
-                      fontSize: '0.8rem',
-                      fontWeight: 700,
-                      flexDirection: 'column',
-                      background: currentLimit === opt.val ? '#f3e8ff' : '#fff',
-                      borderColor: currentLimit === opt.val ? '#8b5cf6' : '#cbd5e1',
-                      color: currentLimit === opt.val ? '#6b21a8' : '#334155'
-                    }}
-                    onClick={() => handleSaveDailyLimit(opt.val)}
-                    disabled={isSavingLimit}
-                  >
-                    <div>{opt.label}</div>
-                    <div style={{ fontSize: '0.95rem', fontWeight: 900, marginTop: 2 }}>
-                      {opt.val === 0 ? 'Unlimited' : `$${opt.val.toFixed(2)}/day`}
-                    </div>
-                  </button>
-                ))}
-              </div>
-
-              <button
-                className="portal-btn-secondary"
-                style={{ width: '100%', justifyContent: 'center', fontWeight: 700 }}
-                onClick={() => setShowLimitModal(true)}
-              >
-                <i className="fas fa-Sliders-h"></i> Custom Daily Limit
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Right column: Itemized Spending & Full Ledger */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-          {/* Itemized Recent Purchases Breakdown */}
-          <div className="portal-card" style={{ borderRadius: 16 }}>
-            <div className="portal-card-header">
-              <div>
-                <h2 style={{ fontSize: '1.05rem', fontWeight: 800 }}>
-                  <i className="fas fa-shopping-basket" style={{ marginRight: 8, color: '#2563eb' }}></i>
-                  This Week's Itemized Spending
-                </h2>
-                <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: 2 }}>
-                  Last {recentPurchases.length} tuckshop & dining POS purchases
-                </div>
-              </div>
-              <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#dc2626', background: '#fef2f2', padding: '5px 12px', borderRadius: 20 }}>
-                Total: -${weekSpend.toFixed(2)}
-              </div>
-            </div>
-
-            <div className="portal-card-body" style={{ padding: 0 }}>
-              {recentPurchases.length === 0 ? (
-                <div style={{ padding: '36px 20px' }}>
-                  <EmptyState
-                    icon="fas fa-shopping-basket"
-                    title="No Purchases Recorded This Week"
-                    description="When your child buys meals or snacks at the school tuckshop till, each item and timestamp will appear here."
-                  />
-                </div>
+            <div style={{ fontSize: '0.86rem', color: '#14532d', lineHeight: 1.5 }}>
+              {dietaryNotes ? (
+                <strong>{dietaryNotes}</strong>
+              ) : allergies.length > 0 ? (
+                <span>
+                  Kitchen staff are alerted to provide meals strictly free of <strong>{allergies.join(', ')}</strong>.
+                </span>
               ) : (
-                <PaginatedTable className="portal-table">
-                  <thead>
-                    <tr>
-                      <th>Date & Time</th>
-                      <th>Item Description</th>
-                      <th>Point of Sale</th>
-                      <th style={{ textAlign: 'right' }}>Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {recentPurchases.map(txn => (
-                      <tr key={txn.id}>
-                        <td>
-                          <div style={{ fontWeight: 700 }}>{new Date(txn.createdAt).toLocaleDateString()}</div>
-                          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                            {new Date(txn.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </div>
-                        </td>
-                        <td style={{ fontWeight: 700, color: '#1e293b' }}>
-                          {txn.description || 'Tuckshop Purchase'}
-                        </td>
-                        <td>
-                          <span
-                            style={{
-                              fontSize: '0.72rem',
-                              padding: '3px 9px',
-                              borderRadius: 12,
-                              background: '#f1f5f9',
-                              color: '#475569',
-                              fontWeight: 700
-                            }}
-                          >
-                            {txn.referenceType || 'Tuckshop POS'}
-                          </span>
-                        </td>
-                        <td style={{ textAlign: 'right', fontWeight: 800, color: '#dc2626' }}>
-                          -${Math.abs(txn.amount).toFixed(2)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </PaginatedTable>
+                <span>Standard balanced school meal service (no special dietary exclusions on file).</span>
               )}
             </div>
-          </div>
-
-          {/* Full Transaction History (Deposits & Purchases) */}
-          <div className="portal-card" style={{ borderRadius: 16 }}>
-            <div className="portal-card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
-              <h2 style={{ fontSize: '1.05rem', fontWeight: 800 }}>
-                <i className="fas fa-history" style={{ marginRight: 8, color: '#0284c7' }}></i>
-                Wallet Transaction Ledger
-              </h2>
-              <div style={{ display: 'flex', gap: 6 }}>
-                {(['ALL', 'PURCHASE', 'DEPOSIT'] as const).map(type => (
-                  <button
-                    key={type}
-                    type="button"
-                    style={{
-                      border: 'none',
-                      background: filterType === type ? '#2563eb' : '#f1f5f9',
-                      color: filterType === type ? '#fff' : '#64748b',
-                      fontSize: '0.74rem',
-                      fontWeight: 800,
-                      padding: '5px 12px',
-                      borderRadius: 20,
-                      cursor: 'pointer'
-                    }}
-                    onClick={() => setFilterType(type)}
-                  >
-                    {type === 'ALL' ? 'All' : type === 'PURCHASE' ? 'Purchases' : 'Deposits'}
-                  </button>
-                ))}
+            {chronicConditions.length > 0 && (
+              <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid #dcfce7', fontSize: '0.78rem', color: '#166534' }}>
+                <strong>Medical Conditions on File:</strong> {chronicConditions.join(', ')}
               </div>
-            </div>
-
-            <div className="portal-card-body" style={{ padding: 0 }}>
-              {filteredTransactions.length === 0 ? (
-                <div style={{ padding: 32, textAlign: 'center', color: '#64748b', fontSize: '0.88rem' }}>
-                  No wallet transactions found for this filter.
-                </div>
-              ) : (
-                <>
-                <table className="portal-table">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Description</th>
-                      <th>Type</th>
-                      <th style={{ textAlign: 'right' }}>Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {txnPage.paginatedItems.map(txn => (
-                      <tr key={txn.id}>
-                        <td style={{ fontSize: '0.84rem', fontWeight: 600 }}>
-                          {new Date(txn.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
-                        </td>
-                        <td style={{ fontWeight: 700, color: '#1e293b' }}>{txn.description}</td>
-                        <td>
-                          <span className={`portal-badge ${txn.type === 'DEPOSIT' ? 'success' : 'neutral'}`}>
-                            {txn.type}
-                          </span>
-                        </td>
-                        <td
-                          style={{
-                            textAlign: 'right',
-                            fontWeight: 800,
-                            color: txn.amount > 0 ? '#16a34a' : '#dc2626'
-                          }}
-                        >
-                          {txn.amount > 0 ? '+' : ''}${txn.amount.toFixed(2)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <Pagination
-                  currentPage={txnPage.currentPage}
-                  totalItems={txnPage.totalItems}
-                  pageSize={txnPage.pageSize}
-                  onPageChange={txnPage.setCurrentPage}
-                  onPageSizeChange={txnPage.setPageSize}
-                  itemLabel="transactions"
-                />
-                </>
-              )}
-            </div>
+            )}
           </div>
         </div>
-      </div>
 
-      {/* Live School Tuckshop & Dining Menu */}
-      <div className="portal-card" style={{ borderRadius: 16 }}>
-        <div className="portal-card-header" style={{ flexWrap: 'wrap', gap: 12 }}>
-          <div>
-            <h2 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-              <i className="fas fa-utensils" style={{ marginRight: 8, color: '#f59e0b' }}></i>
-              School Tuckshop & Canteen Menu Catalogue
-            </h2>
-            <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: '#64748b' }}>
-              Live items and prices currently stocked at {currentChild.schoolName || 'the school tuckshop'}.
-            </p>
-          </div>
+        {/* Uploaded Doctor's Notes Affirming Allergies */}
+        <div>
+          <h3 style={{ margin: '0 0 12px', fontSize: '0.95rem', fontWeight: 800, color: '#1e293b', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <i className="fas fa-file-medical-alt" style={{ color: '#2563eb' }}></i>
+            Uploaded Doctor&apos;s Notes Affirming Allergies ({doctorNotes.length})
+          </h3>
 
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {uniqueCategories.map(cat => (
+          {doctorNotes.length === 0 ? (
+            <div
+              style={{
+                background: '#f8fafc',
+                border: '1px dashed #cbd5e1',
+                borderRadius: 12,
+                padding: '20px 24px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 12
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div
+                  style={{
+                    width: 42,
+                    height: 42,
+                    borderRadius: 10,
+                    background: '#eff6ff',
+                    color: '#2563eb',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '1.1rem',
+                    flexShrink: 0
+                  }}
+                >
+                  <i className="fas fa-file-Contract"></i>
+                </div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#1e293b' }}>
+                    No Doctor&apos;s Note Uploaded Yet
+                  </div>
+                  <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                    Upload a signed doctor&apos;s note or medical certificate affirming {studentName}&apos;s allergies so the school kitchen can prepare compliant meals.
+                  </div>
+                </div>
+              </div>
               <button
-                key={cat}
                 type="button"
-                onClick={() => setSelectedCategory(cat)}
+                onClick={() => setShowUpdateForm(true)}
                 style={{
+                  background: '#2563eb',
+                  color: '#fff',
                   border: 'none',
-                  background: selectedCategory === cat ? '#f59e0b' : '#f1f5f9',
-                  color: selectedCategory === cat ? '#ffffff' : '#475569',
-                  padding: '5px 12px',
-                  borderRadius: 20,
-                  fontSize: '0.75rem',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
+                  borderRadius: 9,
+                  padding: '8px 14px',
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  cursor: 'pointer'
                 }}
               >
-                {cat === 'ALL' ? 'All Menu Items' : cat}
+                <i className="fas fa-upload" style={{ marginRight: 6 }}></i>
+                Upload Doctor&apos;s Note
               </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="portal-card-body" style={{ padding: 20 }}>
-          {menuLoading ? (
-            <div style={{ textAlign: 'center', padding: 24, color: '#64748b' }}>
-              <i className="fas fa-spinner fa-spin" style={{ marginRight: 8 }}></i> Loading live tuckshop catalogue...
-            </div>
-          ) : menuItems.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '30px 20px', color: '#64748b' }}>
-              <i className="fas fa-cookie-bite fa-2x" style={{ color: '#cbd5e1', marginBottom: 8 }}></i>
-              <div style={{ fontWeight: 700, color: '#334155' }}>No tuckshop items published yet</div>
-              <div style={{ fontSize: '0.82rem' }}>Items added by the school tuckshop manager will appear here with live pricing.</div>
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 14 }}>
-              {menuItems
-                .filter(item => selectedCategory === 'ALL' || item.category === selectedCategory)
-                .map(item => (
-                  <div
-                    key={item.id}
-                    style={{
-                      border: '1px solid #e2e8f0',
-                      borderRadius: 12,
-                      padding: 16,
-                      background: '#ffffff',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                      boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
-                    }}
-                  >
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                        <span style={{
-                          fontSize: '0.68rem',
-                          padding: '2px 8px',
-                          borderRadius: 10,
-                          background: '#fffbeb',
-                          color: '#b45309',
-                          fontWeight: 800,
-                          border: '1px solid #fde68a'
-                        }}>
-                          {item.category || 'Canteen'}
-                        </span>
-                        <span style={{ fontSize: '0.72rem', color: item.stock > 0 ? '#16a34a' : '#dc2626', fontWeight: 700 }}>
-                          {item.stock > 0 ? `${item.stock} available` : 'Sold out'}
-                        </span>
-                      </div>
-                      <h4 style={{ margin: '0 0 6px', fontSize: '0.94rem', fontWeight: 800, color: '#0f172a' }}>
-                        {item.name}
-                      </h4>
+            <div style={{ display: 'grid', gap: 10 }}>
+              {doctorNotes.map(note => (
+                <div
+                  key={note.id}
+                  style={{
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: 12,
+                    padding: '14px 18px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 12
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                    <div
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 10,
+                        background: '#dbeafe',
+                        color: '#1d4ed8',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '1rem',
+                        flexShrink: 0,
+                        marginTop: 2
+                      }}
+                    >
+                      <i className="fas fa-file-medical"></i>
                     </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingTop: 10, borderTop: '1px solid #f1f5f9' }}>
-                      <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#16a34a' }}>
-                        ${Number(item.price).toFixed(2)}
+                    <div>
+                      <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <span>{note.doctorOrClinic || "Doctor's Allergy Affirmation"}</span>
+                        <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: '#dcfce7', color: '#15803d' }}>
+                          Verified on File • {note.uploadedAt}
+                        </span>
                       </div>
-                      <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600 }}>
-                        <i className="fas fa-check-circle" style={{ color: '#10b981', marginRight: 4 }}></i>
-                        Wallet POS
-                      </span>
+                      {note.allergies && (
+                        <div style={{ fontSize: '0.82rem', color: '#be123c', fontWeight: 700, marginTop: 2 }}>
+                          Affirmed Allergies: {note.allergies}
+                        </div>
+                      )}
+                      {note.dietaryNotes && (
+                        <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: 2 }}>
+                          Kitchen Note: {note.dietaryNotes}
+                        </div>
+                      )}
                     </div>
                   </div>
-                ))}
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {note.fileUrl && (
+                      <a
+                        href={resolveMediaUrl(note.fileUrl)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          background: '#fff',
+                          border: '1px solid #cbd5e1',
+                          color: '#1d4ed8',
+                          padding: '7px 12px',
+                          borderRadius: 8,
+                          fontSize: '0.8rem',
+                          fontWeight: 700,
+                          textDecoration: 'none',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6
+                        }}
+                      >
+                        <i className="fas fa-download"></i>
+                        {note.fileName || "View Doctor's Note"}
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteDoctorNote(note.id)}
+                      title="Remove Doctor's Note"
+                      style={{
+                        background: '#fff',
+                        border: '1px solid #fecdd3',
+                        color: '#e11d48',
+                        padding: '7px 10px',
+                        borderRadius: 8,
+                        fontSize: '0.8rem',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <i className="fas fa-trash-alt"></i>
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>
       </div>
 
-      {/* Dietary & Purchase Safety Controls */}
-      <div className="portal-card" style={{ borderRadius: 16 }}>
-        <div className="portal-card-header">
-          <div>
-            <h2 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-              <i className="fas fa-heartbeat" style={{ marginRight: 8, color: '#ef4444' }}></i>
-              Dietary & Allergen POS Controls
-            </h2>
-            <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: '#64748b' }}>
-              Configure health and dietary rules for {currentChild.name} that alert the cashier during tuckshop checkout.
-            </p>
-          </div>
-        </div>
-        <div className="portal-card-body" style={{ padding: 20 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 14 }}>
-            {[
-              { id: 'noPeanuts' as const, label: 'Nut Allergy Alert (No Peanuts)', desc: 'Blocks nut-based snacks at the till' },
-              { id: 'noPork' as const, label: 'Halaal / No Pork Products', desc: 'Flags non-compliant items at checkout' },
-              { id: 'limitSweets' as const, label: 'Restrict Fizzy & Sugary Drinks', desc: 'Permits water and 100% fruit juice only' },
-              { id: 'healthyFirst' as const, label: 'Warm Meal Priority', desc: 'Prioritizes lunch meals over confectionery' }
-            ].map(ctrl => (
-              <label
-                key={ctrl.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: 12,
-                  padding: 14,
-                  borderRadius: 12,
-                  border: dietaryPrefs[ctrl.id] ? '1px solid #86efac' : '1px solid #e2e8f0',
-                  background: dietaryPrefs[ctrl.id] ? '#f0fdf4' : '#f8fafc',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={dietaryPrefs[ctrl.id]}
-                  onChange={e => {
-                    setDietaryPrefs(prev => ({ ...prev, [ctrl.id]: e.target.checked }));
-                    showToast(`Dietary control updated: ${ctrl.label}`, 'success');
-                  }}
-                  style={{ marginTop: 3 }}
-                />
-                <div>
-                  <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#0f172a' }}>{ctrl.label}</div>
-                  <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: 2 }}>{ctrl.desc}</div>
-                </div>
-              </label>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* ── MODAL: SET DAILY LIMIT ── */}
-      {showLimitModal && (
-        <div className="portal-modal-overlay" onClick={() => setShowLimitModal(false)}>
-          <div className="portal-modal-card" style={{ maxWidth: 440 }} onClick={e => e.stopPropagation()}>
-            <div className="portal-modal-header">
-              <h2><i className="fas fa-sliders-h" style={{ marginRight: 8, color: '#8b5cf6' }}></i>Set Daily Spending Limit</h2>
-              <button onClick={() => setShowLimitModal(false)} className="portal-btn-ghost">&times;</button>
-            </div>
-            <div className="portal-modal-body">
-              <p style={{ margin: '0 0 16px', fontSize: '0.85rem', color: '#64748b' }}>
-                Choose the maximum amount <strong>{currentChild.name}</strong> can spend per school day at the tuckshop and dining hall.
+      {/* WEEKLY SCHOOL DINING HALL MENU */}
+      {weeklyMenu && (
+        <div
+          style={{
+            background: '#fff',
+            borderRadius: 16,
+            border: '1px solid #e2e8f0',
+            padding: 24,
+            boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)'
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
+            <div>
+              <h2 style={{ margin: '0 0 4px', fontSize: '1.15rem', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <i className="fas fa-utensils" style={{ color: '#ea580c' }}></i>
+                Weekly School Dining Hall Menu
+              </h2>
+              <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>
+                Published institutional meal schedule{menuWeekStarting ? ` (Week commencing ${new Date(menuWeekStarting).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}. Meals for students with medical doctor&apos;s notes are adapted accordingly.
               </p>
-
-              <div className="portal-form-group">
-                <label>Daily Spending Cap ($/day)</label>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  className="portal-input"
-                  placeholder="e.g. 5.00 (Enter 0 for unlimited)"
-                  value={dailyLimitInput}
-                  onChange={e => setDailyLimitInput(e.target.value)}
-                />
-              </div>
-
-              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                {[2, 5, 10, 15].map(v => (
-                  <button
-                    key={v}
-                    type="button"
-                    className="portal-btn-secondary"
-                    style={{ flex: 1, padding: '6px 0', fontSize: '0.8rem', justifyContent: 'center' }}
-                    onClick={() => setDailyLimitInput(v.toFixed(2))}
-                  >
-                    ${v}
-                  </button>
-                ))}
-              </div>
             </div>
-            <div className="portal-modal-footer">
-              <button className="portal-btn-ghost" onClick={() => setShowLimitModal(false)}>Cancel</button>
-              <button
-                className="portal-btn-primary"
-                onClick={() => handleSaveDailyLimit()}
-                disabled={isSavingLimit}
-              >
-                {isSavingLimit ? 'Saving...' : 'Save Limit'}
-              </button>
-            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: 14 }}>
+            {DAYS.map(day => {
+              const meals = weeklyMenu[day] || weeklyMenu[day.toLowerCase()] || {};
+              return (
+                <div
+                  key={day}
+                  style={{
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: 12,
+                    padding: 16
+                  }}
+                >
+                  <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#0f172a', marginBottom: 10, paddingBottom: 6, borderBottom: '1px solid #e2e8f0' }}>
+                    {day}
+                  </div>
+                  <div style={{ fontSize: '0.8rem', color: '#475569', marginBottom: 8 }}>
+                    <span style={{ fontWeight: 700, color: '#d97706', display: 'block', fontSize: '0.72rem', textTransform: 'uppercase' }}>
+                      Breakfast
+                    </span>
+                    {meals.breakfast || 'Standard Morning Porridge & Bread'}
+                  </div>
+                  <div style={{ fontSize: '0.8rem', color: '#475569', marginBottom: 8 }}>
+                    <span style={{ fontWeight: 700, color: '#059669', display: 'block', fontSize: '0.72rem', textTransform: 'uppercase' }}>
+                      Lunch
+                    </span>
+                    {meals.lunch || 'Balanced Hot Midday Meal'}
+                  </div>
+                  <div style={{ fontSize: '0.8rem', color: '#475569' }}>
+                    <span style={{ fontWeight: 700, color: '#4f46e5', display: 'block', fontSize: '0.72rem', textTransform: 'uppercase' }}>
+                      Dinner
+                    </span>
+                    {meals.dinner || 'Wholesome Evening Supper'}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
-
-      {/* ── PAYNOW CHECKOUT MODAL ── */}
-      <PaynowCheckoutModal
-        isOpen={showPayModal}
-        onClose={() => setShowPayModal(false)}
-        studentId={currentChild?.id || ''}
-        studentName={currentChild?.name}
-        purpose="WALLET"
-        defaultAmount={parseFloat(amount) || 20}
-        currency="USD"
-        userPhone={user?.phone}
-        userEmail={user?.email}
-        onSuccess={() => {
-          invalidateAllAccountingKeys();
-          fetchWallet();
-        }}
-      />
     </div>
   );
 }

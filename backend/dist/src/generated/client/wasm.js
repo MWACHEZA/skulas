@@ -151,7 +151,8 @@ exports.Prisma.SchoolScalarFieldEnum = {
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
   idCardTemplate: 'idCardTemplate',
-  settings: 'settings'
+  settings: 'settings',
+  subscription: 'subscription'
 };
 
 exports.Prisma.GradingScaleScalarFieldEnum = {
@@ -181,6 +182,30 @@ exports.Prisma.HostelRoomScalarFieldEnum = {
   cost: 'cost',
   description: 'description',
   schoolId: 'schoolId',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.LeadershipAssignmentScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  studentId: 'studentId',
+  leadershipRole: 'leadershipRole',
+  hostelId: 'hostelId',
+  term: 'term',
+  academicYear: 'academicYear',
+  isActive: 'isActive',
+  assignedById: 'assignedById',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.StudentAllowedItemScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  itemSku: 'itemSku',
+  itemName: 'itemName',
+  category: 'category',
+  isActive: 'isActive',
   createdAt: 'createdAt'
 };
 
@@ -315,7 +340,10 @@ exports.Prisma.UserScalarFieldEnum = {
   staffId: 'staffId',
   schoolId: 'schoolId',
   departmentId: 'departmentId',
+  gatePin: 'gatePin',
   metadata: 'metadata',
+  termsAcceptedAt: 'termsAcceptedAt',
+  privacyPolicyAcceptedAt: 'privacyPolicyAcceptedAt',
   isLocked: 'isLocked',
   mustChangePassword: 'mustChangePassword',
   passwordLastChanged: 'passwordLastChanged',
@@ -382,6 +410,7 @@ exports.Prisma.StudentScalarFieldEnum = {
   admissionsNotes: 'admissionsNotes',
   academicHistory: 'academicHistory',
   enrollmentDate: 'enrollmentDate',
+  nationalId: 'nationalId',
   hexcoId: 'hexcoId',
   houseId: 'houseId',
   motherTongue: 'motherTongue',
@@ -399,6 +428,9 @@ exports.Prisma.StudentScalarFieldEnum = {
   dormitory: 'dormitory',
   birthCertificateUrl: 'birthCertificateUrl',
   age: 'age',
+  parentalConsent: 'parentalConsent',
+  parentalConsentBy: 'parentalConsentBy',
+  parentalConsentAt: 'parentalConsentAt',
   clubId: 'clubId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -557,6 +589,70 @@ exports.Prisma.FeeLineItemScalarFieldEnum = {
   date: 'date'
 };
 
+exports.Prisma.StudentInvoiceScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  studentId: 'studentId',
+  termId: 'termId',
+  term: 'term',
+  year: 'year',
+  batchId: 'batchId',
+  invoiceNumber: 'invoiceNumber',
+  totalAmount: 'totalAmount',
+  currency: 'currency',
+  status: 'status',
+  sourceModule: 'sourceModule',
+  sourceId: 'sourceId',
+  idempotencyKey: 'idempotencyKey',
+  journalEntryId: 'journalEntryId',
+  dueDate: 'dueDate',
+  createdBy: 'createdBy',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.StudentInvoiceItemScalarFieldEnum = {
+  id: 'id',
+  invoiceId: 'invoiceId',
+  billingItemCode: 'billingItemCode',
+  description: 'description',
+  quantity: 'quantity',
+  unitPrice: 'unitPrice',
+  totalAmount: 'totalAmount',
+  revenueAccountCode: 'revenueAccountCode',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.ReceiptScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  studentId: 'studentId',
+  receiptNumber: 'receiptNumber',
+  amount: 'amount',
+  paymentCurrency: 'paymentCurrency',
+  invoiceCurrency: 'invoiceCurrency',
+  exchangeRate: 'exchangeRate',
+  paymentMethod: 'paymentMethod',
+  idempotencyKey: 'idempotencyKey',
+  fiscalSignature: 'fiscalSignature',
+  fiscalQr: 'fiscalQr',
+  fiscalReceiptNumber: 'fiscalReceiptNumber',
+  receivedBy: 'receivedBy',
+  status: 'status',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.PaymentAllocationScalarFieldEnum = {
+  id: 'id',
+  receiptId: 'receiptId',
+  invoiceId: 'invoiceId',
+  invoiceItemId: 'invoiceItemId',
+  allocatedAmount: 'allocatedAmount',
+  type: 'type',
+  createdAt: 'createdAt'
+};
+
 exports.Prisma.AssignmentScalarFieldEnum = {
   id: 'id',
   title: 'title',
@@ -610,12 +706,29 @@ exports.Prisma.AnnouncementScalarFieldEnum = {
   id: 'id',
   title: 'title',
   content: 'content',
+  body: 'body',
+  category: 'category',
+  priority: 'priority',
+  audience: 'audience',
+  targetClassId: 'targetClassId',
+  isPinned: 'isPinned',
+  expiryDate: 'expiryDate',
+  createdById: 'createdById',
   targetRole: 'targetRole',
   visiblePortals: 'visiblePortals',
   isPublic: 'isPublic',
   schoolId: 'schoolId',
   publishedAt: 'publishedAt',
-  expiresAt: 'expiresAt'
+  expiresAt: 'expiresAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AnnouncementReadScalarFieldEnum = {
+  id: 'id',
+  announcementId: 'announcementId',
+  userId: 'userId',
+  readAt: 'readAt'
 };
 
 exports.Prisma.AuditLogScalarFieldEnum = {
@@ -654,6 +767,10 @@ exports.Prisma.BookScalarFieldEnum = {
   condition: 'condition',
   categoryId: 'categoryId',
   subjectId: 'subjectId',
+  syllabusId: 'syllabusId',
+  curriculum: 'curriculum',
+  level: 'level',
+  topics: 'topics',
   classId: 'classId',
   teacherId: 'teacherId',
   coverUrl: 'coverUrl',
@@ -728,6 +845,7 @@ exports.Prisma.BookLoanScalarFieldEnum = {
   fineCalculated: 'fineCalculated',
   lastReminderDate: 'lastReminderDate',
   lastReminderType: 'lastReminderType',
+  invoiceId: 'invoiceId',
   schoolId: 'schoolId'
 };
 
@@ -775,6 +893,9 @@ exports.Prisma.LibraryDigitalResourceScalarFieldEnum = {
   fileFormat: 'fileFormat',
   categoryId: 'categoryId',
   subjectId: 'subjectId',
+  syllabusId: 'syllabusId',
+  curriculum: 'curriculum',
+  level: 'level',
   accessLevel: 'accessLevel',
   yearPublished: 'yearPublished',
   description: 'description',
@@ -833,6 +954,15 @@ exports.Prisma.SchoolSettingScalarFieldEnum = {
   mandatoryReceipts: 'mandatoryReceipts',
   showBalanceOnReceipts: 'showBalanceOnReceipts',
   showUniformsModule: 'showUniformsModule',
+  financialApprovalThreshold: 'financialApprovalThreshold',
+  tier1ApprovalRole: 'tier1ApprovalRole',
+  tier2ApprovalRole: 'tier2ApprovalRole',
+  debtorLimit: 'debtorLimit',
+  tillVarianceThreshold: 'tillVarianceThreshold',
+  gateFeeThreshold: 'gateFeeThreshold',
+  allowNegativeStock: 'allowNegativeStock',
+  vatNumber: 'vatNumber',
+  vatRate: 'vatRate',
   smtpEmail: 'smtpEmail',
   smtpHost: 'smtpHost',
   smtpPort: 'smtpPort',
@@ -859,7 +989,6 @@ exports.Prisma.SchoolSettingScalarFieldEnum = {
   nextTermBegin: 'nextTermBegin',
   language: 'language',
   timezone: 'timezone',
-  tawktoPropertyId: 'tawktoPropertyId',
   theme: 'theme',
   textAlignment: 'textAlignment',
   themeColour: 'themeColour',
@@ -885,10 +1014,14 @@ exports.Prisma.SchoolSettingScalarFieldEnum = {
   gateMinPaidAmount: 'gateMinPaidAmount',
   gateMinPaidPercent: 'gateMinPaidPercent',
   gateRequiredType: 'gateRequiredType',
+  gateGraceDays: 'gateGraceDays',
+  gateCutoffTime: 'gateCutoffTime',
   idCardTemplateFront: 'idCardTemplateFront',
   idCardTemplateBack: 'idCardTemplateBack',
   setupStatus: 'setupStatus',
   housesModuleEnabled: 'housesModuleEnabled',
+  transportGpsEnabled: 'transportGpsEnabled',
+  transportTodayStatus: 'transportTodayStatus',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
@@ -898,10 +1031,21 @@ exports.Prisma.PaymentPlanScalarFieldEnum = {
   schoolId: 'schoolId',
   studentId: 'studentId',
   parentUserId: 'parentUserId',
+  totalAmount: 'totalAmount',
+  planType: 'planType',
+  installmentsCount: 'installmentsCount',
+  status: 'status',
+  allowGateEntry: 'allowGateEntry',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.PaymentPlanInstallmentScalarFieldEnum = {
+  id: 'id',
+  planId: 'planId',
   amount: 'amount',
   dueDate: 'dueDate',
   status: 'status',
-  notes: 'notes',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
@@ -983,6 +1127,10 @@ exports.Prisma.ApplicationScalarFieldEnum = {
   address: 'address',
   schoolId: 'schoolId',
   notes: 'notes',
+  termsAcceptedAt: 'termsAcceptedAt',
+  parentalConsent: 'parentalConsent',
+  parentalConsentBy: 'parentalConsentBy',
+  parentalConsentAt: 'parentalConsentAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
@@ -1071,6 +1219,31 @@ exports.Prisma.PurchaseOrderScalarFieldEnum = {
   totalAmount: 'totalAmount',
   status: 'status',
   schoolId: 'schoolId',
+  coaCode: 'coaCode',
+  department: 'department',
+  budgetChecked: 'budgetChecked',
+  budgetOverrun: 'budgetOverrun',
+  budgetRemaining: 'budgetRemaining',
+  approvedById: 'approvedById',
+  approvedAt: 'approvedAt',
+  rejectionReason: 'rejectionReason',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.GoodsReceivedNoteScalarFieldEnum = {
+  id: 'id',
+  grnNumber: 'grnNumber',
+  schoolId: 'schoolId',
+  purchaseOrderId: 'purchaseOrderId',
+  supplierId: 'supplierId',
+  receivedDate: 'receivedDate',
+  receivedById: 'receivedById',
+  deliveryNoteNumber: 'deliveryNoteNumber',
+  status: 'status',
+  items: 'items',
+  totalValueReceived: 'totalValueReceived',
+  notes: 'notes',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
@@ -1079,8 +1252,16 @@ exports.Prisma.InvoiceScalarFieldEnum = {
   id: 'id',
   invoiceNo: 'invoiceNo',
   supplierId: 'supplierId',
+  purchaseOrderId: 'purchaseOrderId',
+  grnId: 'grnId',
   amount: 'amount',
+  items: 'items',
   status: 'status',
+  matchingStatus: 'matchingStatus',
+  matchingNotes: 'matchingNotes',
+  approvedById: 'approvedById',
+  approvedAt: 'approvedAt',
+  journalEntryId: 'journalEntryId',
   dueDate: 'dueDate',
   schoolId: 'schoolId',
   createdAt: 'createdAt',
@@ -1122,26 +1303,97 @@ exports.Prisma.StaffLeaveScalarFieldEnum = {
   status: 'status',
   approvedBy: 'approvedBy',
   schoolId: 'schoolId',
+  coverTeacherId: 'coverTeacherId',
+  rejectionReason: 'rejectionReason',
+  department: 'department',
+  hodApprovedAt: 'hodApprovedAt',
+  hodApprovedById: 'hodApprovedById',
+  headApprovedAt: 'headApprovedAt',
+  attachmentUrl: 'attachmentUrl',
+  days: 'days',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
 
+exports.Prisma.LeaveBalanceScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  userId: 'userId',
+  annualTotal: 'annualTotal',
+  annualUsed: 'annualUsed',
+  sickTotal: 'sickTotal',
+  sickUsed: 'sickUsed',
+  compassionateTotal: 'compassionateTotal',
+  compassionateUsed: 'compassionateUsed',
+  maternityTotal: 'maternityTotal',
+  maternityUsed: 'maternityUsed',
+  studyTotal: 'studyTotal',
+  studyUsed: 'studyUsed',
+  unpaidTotal: 'unpaidTotal',
+  unpaidUsed: 'unpaidUsed',
+  academicYear: 'academicYear',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+};
+
 exports.Prisma.AssetScalarFieldEnum = {
   id: 'id',
+  assetNumber: 'assetNumber',
   name: 'name',
   category: 'category',
   serialNumber: 'serialNumber',
   location: 'location',
   condition: 'condition',
+  status: 'status',
+  department: 'department',
+  departmentId: 'departmentId',
+  quantity: 'quantity',
   purchaseDate: 'purchaseDate',
   purchasePrice: 'purchasePrice',
+  supplierName: 'supplierName',
+  invoiceNumber: 'invoiceNumber',
+  depreciationRate: 'depreciationRate',
+  accumulatedDepreciation: 'accumulatedDepreciation',
+  bookValue: 'bookValue',
+  lastDepreciationDate: 'lastDepreciationDate',
+  coaExpenseCode: 'coaExpenseCode',
+  coaAccumulatedCode: 'coaAccumulatedCode',
+  warrantyExpiry: 'warrantyExpiry',
+  photoUrl: 'photoUrl',
   custodianId: 'custodianId',
+  registeredById: 'registeredById',
+  approvalStatus: 'approvalStatus',
+  hodApprovedAt: 'hodApprovedAt',
+  hodApprovedById: 'hodApprovedById',
+  bursarApprovedAt: 'bursarApprovedAt',
+  bursarApprovedById: 'bursarApprovedById',
+  adminApprovedAt: 'adminApprovedAt',
+  adminApprovedById: 'adminApprovedById',
+  rejectionReason: 'rejectionReason',
   schoolId: 'schoolId',
   nextMaintenance: 'nextMaintenance',
   maintenanceInterval: 'maintenanceInterval',
   attachments: 'attachments',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AssetDepreciationScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  assetId: 'assetId',
+  date: 'date',
+  fiscalYear: 'fiscalYear',
+  fiscalPeriod: 'fiscalPeriod',
+  depreciationAmount: 'depreciationAmount',
+  bookValueBefore: 'bookValueBefore',
+  bookValueAfter: 'bookValueAfter',
+  rateUsed: 'rateUsed',
+  method: 'method',
+  journalEntryId: 'journalEntryId',
+  processedById: 'processedById',
+  notes: 'notes',
+  createdAt: 'createdAt'
 };
 
 exports.Prisma.AssetIncidentScalarFieldEnum = {
@@ -1203,6 +1455,8 @@ exports.Prisma.TuckshopItemScalarFieldEnum = {
   category: 'category',
   price: 'price',
   stock: 'stock',
+  barcode: 'barcode',
+  sku: 'sku',
   schoolId: 'schoolId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -1229,31 +1483,6 @@ exports.Prisma.DigitalResourceScalarFieldEnum = {
   subjectId: 'subjectId',
   schoolId: 'schoolId',
   createdAt: 'createdAt'
-};
-
-exports.Prisma.SyllabusScalarFieldEnum = {
-  id: 'id',
-  schoolId: 'schoolId',
-  classId: 'classId',
-  subjectId: 'subjectId',
-  topic: 'topic',
-  content: 'content',
-  week: 'week',
-  createdAt: 'createdAt'
-};
-
-exports.Prisma.LessonPlanScalarFieldEnum = {
-  id: 'id',
-  schoolId: 'schoolId',
-  classId: 'classId',
-  subjectId: 'subjectId',
-  syllabusId: 'syllabusId',
-  teacherId: 'teacherId',
-  week: 'week',
-  session: 'session',
-  content: 'content',
-  createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
 };
 
 exports.Prisma.SalaryStubScalarFieldEnum = {
@@ -1340,7 +1569,16 @@ exports.Prisma.RequisitionScalarFieldEnum = {
   schoolId: 'schoolId',
   purchaseOrderId: 'purchaseOrderId',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  requesterRole: 'requesterRole',
+  hostelReqId: 'hostelReqId',
+  requestedByStudentId: 'requestedByStudentId',
+  matronApprovedAt: 'matronApprovedAt',
+  matronApprovedById: 'matronApprovedById',
+  rejectionReason: 'rejectionReason',
+  issuedAt: 'issuedAt',
+  issuedById: 'issuedById',
+  receivedAt: 'receivedAt'
 };
 
 exports.Prisma.HostelScalarFieldEnum = {
@@ -1353,13 +1591,17 @@ exports.Prisma.HostelScalarFieldEnum = {
   categoryId: 'categoryId',
   roomId: 'roomId',
   schoolId: 'schoolId',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  wardenUserId: 'wardenUserId'
 };
 
 exports.Prisma.RoomScalarFieldEnum = {
   id: 'id',
   name: 'name',
+  roomNumber: 'roomNumber',
   capacity: 'capacity',
+  bedCount: 'bedCount',
+  conditionStatus: 'conditionStatus',
   hostelId: 'hostelId',
   createdAt: 'createdAt'
 };
@@ -1516,6 +1758,11 @@ exports.Prisma.FeeGroupScalarFieldEnum = {
   schoolId: 'schoolId',
   incomeAccountId: 'incomeAccountId',
   arAccountId: 'arAccountId',
+  itemCode: 'itemCode',
+  revenueAccountCode: 'revenueAccountCode',
+  applicableTo: 'applicableTo',
+  frequency: 'frequency',
+  module: 'module',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
@@ -1546,6 +1793,7 @@ exports.Prisma.PhysicalProductConsumptionScalarFieldEnum = {
   dispatchedBy: 'dispatchedBy',
   date: 'date',
   schoolId: 'schoolId',
+  hostelId: 'hostelId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
@@ -1877,6 +2125,16 @@ exports.Prisma.WebsiteSettingsScalarFieldEnum = {
   bannerTitleColor: 'bannerTitleColor',
   schoolPrimaryColor: 'schoolPrimaryColor',
   bannerImage: 'bannerImage',
+  heroBg: 'heroBg',
+  ctaBanner: 'ctaBanner',
+  aboutBanner: 'aboutBanner',
+  departmentsBanner: 'departmentsBanner',
+  sportsBanner: 'sportsBanner',
+  clubsBanner: 'clubsBanner',
+  newsBanner: 'newsBanner',
+  galleryBanner: 'galleryBanner',
+  contactBanner: 'contactBanner',
+  noticeboardBanner: 'noticeboardBanner',
   aboutTitle: 'aboutTitle',
   youtubeLink: 'youtubeLink',
   directorName: 'directorName',
@@ -2123,6 +2381,14 @@ exports.Prisma.ClinicVisitScalarFieldEnum = {
   treatment: 'treatment',
   prescription: 'prescription',
   notes: 'notes',
+  source: 'source',
+  acuity: 'acuity',
+  isEmergency: 'isEmergency',
+  isConfidential: 'isConfidential',
+  disposition: 'disposition',
+  triageById: 'triageById',
+  consultedById: 'consultedById',
+  closedAt: 'closedAt',
   status: 'status',
   visitDate: 'visitDate',
   createdAt: 'createdAt',
@@ -2225,10 +2491,10 @@ exports.Prisma.DiningHallReportScalarFieldEnum = {
 
 exports.Prisma.PrefectDutyScalarFieldEnum = {
   id: 'id',
-  prefectName: 'prefectName',
-  zone: 'zone',
-  timeSlot: 'timeSlot',
-  day: 'day',
+  studentId: 'studentId',
+  date: 'date',
+  role: 'role',
+  status: 'status',
   schoolId: 'schoolId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -2236,10 +2502,11 @@ exports.Prisma.PrefectDutyScalarFieldEnum = {
 
 exports.Prisma.PrefectMeetingScalarFieldEnum = {
   id: 'id',
-  title: 'title',
   date: 'date',
-  chair: 'chair',
-  recordsText: 'recordsText',
+  chairId: 'chairId',
+  agenda: 'agenda',
+  minutes: 'minutes',
+  status: 'status',
   schoolId: 'schoolId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -2302,6 +2569,8 @@ exports.Prisma.ChartOfAccountScalarFieldEnum = {
   type: 'type',
   parentId: 'parentId',
   isSystemAccount: 'isSystemAccount',
+  isBank: 'isBank',
+  isTemplate: 'isTemplate',
   isActive: 'isActive',
   description: 'description',
   createdAt: 'createdAt',
@@ -2315,8 +2584,13 @@ exports.Prisma.JournalEntryScalarFieldEnum = {
   date: 'date',
   description: 'description',
   status: 'status',
+  currency: 'currency',
+  exchangeRateUsed: 'exchangeRateUsed',
+  ipAddress: 'ipAddress',
   isReversing: 'isReversing',
   reversedById: 'reversedById',
+  isReversed: 'isReversed',
+  reversedByCnId: 'reversedByCnId',
   sourceType: 'sourceType',
   sourceId: 'sourceId',
   period: 'period',
@@ -2331,9 +2605,12 @@ exports.Prisma.JournalEntryLineScalarFieldEnum = {
   journalEntryId: 'journalEntryId',
   accountId: 'accountId',
   schoolId: 'schoolId',
+  coaCode: 'coaCode',
   description: 'description',
   debit: 'debit',
   credit: 'credit',
+  baseAmount: 'baseAmount',
+  taxCode: 'taxCode',
   currency: 'currency',
   exchangeRate: 'exchangeRate',
   debitForeign: 'debitForeign',
@@ -2350,10 +2627,90 @@ exports.Prisma.AccountingPeriodScalarFieldEnum = {
   id: 'id',
   schoolId: 'schoolId',
   period: 'period',
+  year: 'year',
+  term: 'term',
+  startDate: 'startDate',
+  endDate: 'endDate',
   status: 'status',
   closedBy: 'closedBy',
   closedAt: 'closedAt',
   notes: 'notes',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.ExchangeRateScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  date: 'date',
+  fromCurrency: 'fromCurrency',
+  toCurrency: 'toCurrency',
+  rate: 'rate',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.ApprovalScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  entityType: 'entityType',
+  entityId: 'entityId',
+  requestedBy: 'requestedBy',
+  amount: 'amount',
+  currency: 'currency',
+  status: 'status',
+  tier: 'tier',
+  approverRole: 'approverRole',
+  approvedBy: 'approvedBy',
+  approvedAt: 'approvedAt',
+  rejectionReason: 'rejectionReason',
+  thresholdRule: 'thresholdRule',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.BudgetScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  year: 'year',
+  term: 'term',
+  coaCode: 'coaCode',
+  amount: 'amount',
+  currency: 'currency',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.StockMovementScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  module: 'module',
+  itemId: 'itemId',
+  itemName: 'itemName',
+  batchNumber: 'batchNumber',
+  direction: 'direction',
+  quantity: 'quantity',
+  unitCost: 'unitCost',
+  totalCost: 'totalCost',
+  date: 'date',
+  reference: 'reference',
+  journalEntryId: 'journalEntryId',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.TaxBracketScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  currency: 'currency',
+  effectiveFrom: 'effectiveFrom',
+  effectiveTo: 'effectiveTo',
+  minIncome: 'minIncome',
+  maxIncome: 'maxIncome',
+  rate: 'rate',
+  deduction: 'deduction',
+  aidsLevyRate: 'aidsLevyRate',
+  nssaCeiling: 'nssaCeiling',
+  nssaRate: 'nssaRate',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
@@ -2418,6 +2775,1370 @@ exports.Prisma.PlatformSettingScalarFieldEnum = {
   createdAt: 'createdAt'
 };
 
+exports.Prisma.Icd10ParentLabelScalarFieldEnum = {
+  id: 'id',
+  code: 'code',
+  plainLabel: 'plainLabel',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.StudentHealthProfileScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  studentId: 'studentId',
+  allergies: 'allergies',
+  chronicConditions: 'chronicConditions',
+  bloodGroup: 'bloodGroup',
+  emergencyContactName: 'emergencyContactName',
+  emergencyContactPhone: 'emergencyContactPhone',
+  emergencyContactRel: 'emergencyContactRel',
+  treatmentConsent: 'treatmentConsent',
+  consentBy: 'consentBy',
+  consentedAt: 'consentedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.ClinicVitalScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  visitId: 'visitId',
+  temp: 'temp',
+  bp: 'bp',
+  pulse: 'pulse',
+  spo2: 'spo2',
+  weight: 'weight',
+  height: 'height',
+  recordedById: 'recordedById',
+  recordedAt: 'recordedAt'
+};
+
+exports.Prisma.ClinicDiagnosisScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  visitId: 'visitId',
+  icd10Code: 'icd10Code',
+  notes: 'notes',
+  parentNote: 'parentNote',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.ClinicPrescriptionScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  visitId: 'visitId',
+  drugName: 'drugName',
+  dosage: 'dosage',
+  frequency: 'frequency',
+  duration: 'duration',
+  prescribedById: 'prescribedById',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.PharmacyStockScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  drugName: 'drugName',
+  category: 'category',
+  unit: 'unit',
+  minStock: 'minStock',
+  location: 'location',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.PharmacyBatchScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  stockId: 'stockId',
+  batchNumber: 'batchNumber',
+  quantity: 'quantity',
+  expiryDate: 'expiryDate',
+  receivedAt: 'receivedAt'
+};
+
+exports.Prisma.PharmacyDispenseScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  visitId: 'visitId',
+  stockId: 'stockId',
+  batchId: 'batchId',
+  quantity: 'quantity',
+  dispensedById: 'dispensedById',
+  dispensedAt: 'dispensedAt'
+};
+
+exports.Prisma.ClinicBedScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  bedNumber: 'bedNumber',
+  ward: 'ward',
+  status: 'status',
+  notes: 'notes',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.ClinicAdmissionScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  bedId: 'bedId',
+  visitId: 'visitId',
+  studentId: 'studentId',
+  status: 'status',
+  dietNotes: 'dietNotes',
+  dischargeNotes: 'dischargeNotes',
+  admittedAt: 'admittedAt',
+  dischargedAt: 'dischargedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.ClinicMonitoringLogScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  admissionId: 'admissionId',
+  temp: 'temp',
+  bp: 'bp',
+  pulse: 'pulse',
+  spo2: 'spo2',
+  notes: 'notes',
+  recordedById: 'recordedById',
+  recordedAt: 'recordedAt'
+};
+
+exports.Prisma.ClinicAccessAuditScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  studentId: 'studentId',
+  userId: 'userId',
+  action: 'action',
+  resource: 'resource',
+  ipAddress: 'ipAddress',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.ClinicEmergencyLogScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  visitId: 'visitId',
+  studentId: 'studentId',
+  title: 'title',
+  description: 'description',
+  acuity: 'acuity',
+  ambulanceCalled: 'ambulanceCalled',
+  ambulanceDetails: 'ambulanceDetails',
+  parentContacted: 'parentContacted',
+  parentContactPhone: 'parentContactPhone',
+  parentContactNotes: 'parentContactNotes',
+  photoUrls: 'photoUrls',
+  loggedById: 'loggedById',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.ClinicSettingScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  hasDoctorQueue: 'hasDoctorQueue',
+  bedCount: 'bedCount',
+  monitoringIntervalHours: 'monitoringIntervalHours',
+  tempAlertThreshold: 'tempAlertThreshold',
+  billingEnabled: 'billingEnabled',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.FiscalDeviceScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  serialNo: 'serialNo',
+  deviceModel: 'deviceModel',
+  location: 'location',
+  apiUrl: 'apiUrl',
+  isActive: 'isActive',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.FiscalDeviceSecretScalarFieldEnum = {
+  id: 'id',
+  deviceId: 'deviceId',
+  schoolId: 'schoolId',
+  activationKey: 'activationKey',
+  apiToken: 'apiToken',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.FiscalInvoiceScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  glTransactionId: 'glTransactionId',
+  deviceId: 'deviceId',
+  receiptNo: 'receiptNo',
+  fiscalCode: 'fiscalCode',
+  fiscalDayNo: 'fiscalDayNo',
+  qrCode: 'qrCode',
+  receiptHash: 'receiptHash',
+  payload: 'payload',
+  response: 'response',
+  status: 'status',
+  amount: 'amount',
+  vatAmount: 'vatAmount',
+  currency: 'currency',
+  paymentMethod: 'paymentMethod',
+  isCreditNote: 'isCreditNote',
+  originalFiscalId: 'originalFiscalId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.DocumentSequenceScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  prefix: 'prefix',
+  description: 'description',
+  lastNumber: 'lastNumber',
+  year: 'year',
+  format: 'format',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.CreditNoteScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  creditNoteNumber: 'creditNoteNumber',
+  originalJournalEntryId: 'originalJournalEntryId',
+  reversalJournalEntryId: 'reversalJournalEntryId',
+  fiscalInvoiceId: 'fiscalInvoiceId',
+  reason: 'reason',
+  totalAmount: 'totalAmount',
+  totalVat: 'totalVat',
+  currency: 'currency',
+  issuedByUserId: 'issuedByUserId',
+  status: 'status',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.CreditNoteLineScalarFieldEnum = {
+  id: 'id',
+  creditNoteId: 'creditNoteId',
+  schoolId: 'schoolId',
+  coaCode: 'coaCode',
+  amount: 'amount',
+  vatAmount: 'vatAmount',
+  description: 'description',
+  studentId: 'studentId',
+  supplierId: 'supplierId',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.TillSessionScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  deviceId: 'deviceId',
+  sessionNumber: 'sessionNumber',
+  openedByUserId: 'openedByUserId',
+  openedAt: 'openedAt',
+  closedByUserId: 'closedByUserId',
+  closedAt: 'closedAt',
+  openingFloat: 'openingFloat',
+  closingCounted: 'closingCounted',
+  expectedSales: 'expectedSales',
+  variance: 'variance',
+  status: 'status',
+  notes: 'notes',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.CashupDenominationScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  tillSessionId: 'tillSessionId',
+  currency: 'currency',
+  denomination: 'denomination',
+  count: 'count',
+  total: 'total',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.CashupPaymentScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  tillSessionId: 'tillSessionId',
+  paymentMethod: 'paymentMethod',
+  expectedAmount: 'expectedAmount',
+  countedAmount: 'countedAmount',
+  variance: 'variance',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.StudentClearanceScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  studentId: 'studentId',
+  status: 'status',
+  libraryCleared: 'libraryCleared',
+  libraryNotes: 'libraryNotes',
+  librarySignedBy: 'librarySignedBy',
+  librarySignedAt: 'librarySignedAt',
+  feesCleared: 'feesCleared',
+  feesBalance: 'feesBalance',
+  feesNotes: 'feesNotes',
+  feesSignedBy: 'feesSignedBy',
+  feesSignedAt: 'feesSignedAt',
+  hostelCleared: 'hostelCleared',
+  hostelNotes: 'hostelNotes',
+  hostelSignedBy: 'hostelSignedBy',
+  hostelSignedAt: 'hostelSignedAt',
+  finalCleared: 'finalCleared',
+  finalSignedBy: 'finalSignedBy',
+  finalSignedAt: 'finalSignedAt',
+  certificateNo: 'certificateNo',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AttendanceRegisterScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  classId: 'classId',
+  date: 'date',
+  session: 'session',
+  submitted: 'submitted',
+  locked: 'locked',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AttendanceRecordScalarFieldEnum = {
+  id: 'id',
+  registerId: 'registerId',
+  studentId: 'studentId',
+  status: 'status',
+  notes: 'notes',
+  time: 'time'
+};
+
+exports.Prisma.PeriodAttendanceScalarFieldEnum = {
+  id: 'id',
+  studentId: 'studentId',
+  timetablePeriodId: 'timetablePeriodId',
+  date: 'date',
+  status: 'status',
+  scannedAt: 'scannedAt'
+};
+
+exports.Prisma.QrCodeSessionScalarFieldEnum = {
+  id: 'id',
+  teacherId: 'teacherId',
+  classId: 'classId',
+  periodId: 'periodId',
+  date: 'date',
+  code: 'code',
+  expiresAt: 'expiresAt',
+  locationData: 'locationData',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.SyllabusScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  subjectId: 'subjectId',
+  form: 'form',
+  level: 'level',
+  curriculum: 'curriculum',
+  year: 'year',
+  totalHours: 'totalHours',
+  status: 'status',
+  url: 'url',
+  uploadedById: 'uploadedById',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.SyllabusTopicScalarFieldEnum = {
+  id: 'id',
+  syllabusId: 'syllabusId',
+  code: 'code',
+  topic: 'topic',
+  term: 'term',
+  week: 'week',
+  expectedWeek: 'expectedWeek',
+  topicTitle: 'topicTitle',
+  objectives: 'objectives',
+  content: 'content',
+  competencies: 'competencies',
+  hours: 'hours',
+  status: 'status',
+  isCovered: 'isCovered',
+  coveredAt: 'coveredAt',
+  coveredById: 'coveredById',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.SchemeOfWorkScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  teacherId: 'teacherId',
+  subjectId: 'subjectId',
+  form: 'form',
+  term: 'term',
+  year: 'year',
+  status: 'status',
+  comments: 'comments',
+  rejectionReason: 'rejectionReason',
+  syllabusTopicId: 'syllabusTopicId',
+  syllabusId: 'syllabusId',
+  classId: 'classId',
+  hodApprovedById: 'hodApprovedById',
+  hodApprovedAt: 'hodApprovedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.SchemeItemScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  schemeId: 'schemeId',
+  syllabusTopicId: 'syllabusTopicId',
+  week: 'week',
+  plannedDate: 'plannedDate',
+  periodsRequired: 'periodsRequired',
+  subTopic: 'subTopic',
+  activities: 'activities',
+  resources: 'resources',
+  assessmentMethod: 'assessmentMethod',
+  status: 'status',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.LessonPlanScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  schemeId: 'schemeId',
+  schemeItemId: 'schemeItemId',
+  teacherId: 'teacherId',
+  classId: 'classId',
+  subjectId: 'subjectId',
+  date: 'date',
+  period: 'period',
+  objectives: 'objectives',
+  flow: 'flow',
+  resources: 'resources',
+  assessment: 'assessment',
+  homework: 'homework',
+  differentiation: 'differentiation',
+  reflection: 'reflection',
+  introduction: 'introduction',
+  development: 'development',
+  conclusion: 'conclusion',
+  aids: 'aids',
+  evaluation: 'evaluation',
+  status: 'status',
+  missedReason: 'missedReason',
+  coverTeacherId: 'coverTeacherId',
+  hodReviewedById: 'hodReviewedById',
+  hodReviewedAt: 'hodReviewedAt',
+  hodFeedback: 'hodFeedback',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.LessonPlanResourceScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  lessonPlanId: 'lessonPlanId',
+  title: 'title',
+  url: 'url',
+  fileType: 'fileType',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.AssessmentTypeScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  name: 'name',
+  weightDefault: 'weightDefault',
+  isExam: 'isExam',
+  category: 'category',
+  description: 'description',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AssessmentScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  title: 'title',
+  subjectId: 'subjectId',
+  classId: 'classId',
+  term: 'term',
+  year: 'year',
+  assessmentTypeId: 'assessmentTypeId',
+  syllabusTopicIds: 'syllabusTopicIds',
+  totalMarks: 'totalMarks',
+  passMark: 'passMark',
+  weight: 'weight',
+  date: 'date',
+  durationMinutes: 'durationMinutes',
+  status: 'status',
+  createdById: 'createdById',
+  isExam: 'isExam',
+  instructions: 'instructions',
+  publishedAt: 'publishedAt',
+  moderatedById: 'moderatedById',
+  moderatedAt: 'moderatedAt',
+  moderationNotes: 'moderationNotes',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AssessmentQuestionScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  assessmentId: 'assessmentId',
+  questionBankId: 'questionBankId',
+  questionOrder: 'questionOrder',
+  section: 'section',
+  questionText: 'questionText',
+  type: 'type',
+  options: 'options',
+  correctAnswer: 'correctAnswer',
+  marks: 'marks',
+  syllabusTopicId: 'syllabusTopicId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.QuestionBankScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  subjectId: 'subjectId',
+  syllabusTopicId: 'syllabusTopicId',
+  difficulty: 'difficulty',
+  type: 'type',
+  questionText: 'questionText',
+  options: 'options',
+  answer: 'answer',
+  marks: 'marks',
+  imageUrl: 'imageUrl',
+  explanation: 'explanation',
+  createdById: 'createdById',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.ExamTimetableScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  assessmentId: 'assessmentId',
+  classId: 'classId',
+  date: 'date',
+  startTime: 'startTime',
+  endTime: 'endTime',
+  roomId: 'roomId',
+  roomName: 'roomName',
+  invigilatorId: 'invigilatorId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.StudentAssessmentScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  assessmentId: 'assessmentId',
+  studentId: 'studentId',
+  marksObtained: 'marksObtained',
+  percentage: 'percentage',
+  grade: 'grade',
+  comment: 'comment',
+  markedById: 'markedById',
+  markedAt: 'markedAt',
+  moderatedMarks: 'moderatedMarks',
+  moderatedGrade: 'moderatedGrade',
+  moderationComment: 'moderationComment',
+  isModerated: 'isModerated',
+  status: 'status',
+  answers: 'answers',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.QuestionScalarFieldEnum = {
+  id: 'id',
+  type: 'type',
+  text: 'text',
+  form: 'form',
+  subjectId: 'subjectId',
+  syllabusTopicId: 'syllabusTopicId',
+  difficulty: 'difficulty',
+  marks: 'marks',
+  options: 'options',
+  explanation: 'explanation',
+  isShared: 'isShared',
+  createdById: 'createdById',
+  schoolId: 'schoolId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.CbtExamScalarFieldEnum = {
+  id: 'id',
+  title: 'title',
+  classId: 'classId',
+  subjectId: 'subjectId',
+  description: 'description',
+  instructions: 'instructions',
+  startTime: 'startTime',
+  endTime: 'endTime',
+  durationMinutes: 'durationMinutes',
+  passingPercentage: 'passingPercentage',
+  shuffleQuestions: 'shuffleQuestions',
+  shuffleOptions: 'shuffleOptions',
+  attemptLimit: 'attemptLimit',
+  createdById: 'createdById',
+  schoolId: 'schoolId',
+  status: 'status',
+  questions: 'questions',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.CbtAttemptScalarFieldEnum = {
+  id: 'id',
+  examId: 'examId',
+  studentId: 'studentId',
+  startTime: 'startTime',
+  submitTime: 'submitTime',
+  score: 'score',
+  isFlagged: 'isFlagged',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.DisciplineRecordScalarFieldEnum = {
+  id: 'id',
+  studentId: 'studentId',
+  reporterId: 'reporterId',
+  reporterRole: 'reporterRole',
+  type: 'type',
+  points: 'points',
+  date: 'date',
+  offenceType: 'offenceType',
+  description: 'description',
+  severity: 'severity',
+  status: 'status',
+  approvalStatus: 'approvalStatus',
+  approvedBy: 'approvedBy',
+  approvedAt: 'approvedAt',
+  rejectionReason: 'rejectionReason',
+  houseId: 'houseId',
+  actionTaken: 'actionTaken',
+  suspensionTriggered: 'suspensionTriggered',
+  suspensionDays: 'suspensionDays',
+  suspensionStartDate: 'suspensionStartDate',
+  suspensionEndDate: 'suspensionEndDate',
+  schoolId: 'schoolId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.CalendarEventScalarFieldEnum = {
+  id: 'id',
+  title: 'title',
+  date: 'date',
+  endTime: 'endTime',
+  location: 'location',
+  type: 'type',
+  sourceModule: 'sourceModule',
+  sourceId: 'sourceId',
+  schoolId: 'schoolId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.SportsEventScalarFieldEnum = {
+  id: 'id',
+  title: 'title',
+  type: 'type',
+  sport: 'sport',
+  date: 'date',
+  venue: 'venue',
+  opponent: 'opponent',
+  compulsory: 'compulsory',
+  schoolId: 'schoolId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.TransportRequestScalarFieldEnum = {
+  id: 'id',
+  eventId: 'eventId',
+  status: 'status',
+  details: 'details',
+  schoolId: 'schoolId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.FacilitiesRequestScalarFieldEnum = {
+  id: 'id',
+  eventId: 'eventId',
+  status: 'status',
+  details: 'details',
+  schoolId: 'schoolId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.CateringRequestScalarFieldEnum = {
+  id: 'id',
+  eventId: 'eventId',
+  status: 'status',
+  details: 'details',
+  schoolId: 'schoolId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AwardConfigScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  category: 'category',
+  title: 'title',
+  points: 'points',
+  requiresApprovalBy: 'requiresApprovalBy',
+  autoAddsToHousePoints: 'autoAddsToHousePoints',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.StudentAwardScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  studentId: 'studentId',
+  nominatedById: 'nominatedById',
+  category: 'category',
+  title: 'title',
+  reason: 'reason',
+  evidenceUrl: 'evidenceUrl',
+  points: 'points',
+  rewardType: 'rewardType',
+  amount: 'amount',
+  status: 'status',
+  approvedById: 'approvedById',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.StaffAwardScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  employeeId: 'employeeId',
+  awardedById: 'awardedById',
+  awardType: 'awardType',
+  title: 'title',
+  reason: 'reason',
+  rewardType: 'rewardType',
+  amount: 'amount',
+  fundingSource: 'fundingSource',
+  status: 'status',
+  certificateUrl: 'certificateUrl',
+  complianceOverrideReason: 'complianceOverrideReason',
+  payrollAllowanceCreated: 'payrollAllowanceCreated',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.BursaryTypeScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  type: 'type',
+  defaultPercentage: 'defaultPercentage',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.StudentBursaryScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  studentId: 'studentId',
+  type: 'type',
+  sponsor: 'sponsor',
+  percentage: 'percentage',
+  validFrom: 'validFrom',
+  validTo: 'validTo',
+  status: 'status',
+  approvedById: 'approvedById',
+  suggestedFromAwardId: 'suggestedFromAwardId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.HostelBedAllocationScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  studentId: 'studentId',
+  hostelId: 'hostelId',
+  roomId: 'roomId',
+  termId: 'termId',
+  term: 'term',
+  year: 'year',
+  feeAmount: 'feeAmount',
+  invoiceId: 'invoiceId',
+  status: 'status',
+  allocatedAt: 'allocatedAt',
+  vacatedAt: 'vacatedAt',
+  vacatedReason: 'vacatedReason',
+  creditNoteId: 'creditNoteId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.StudentTransportAllocationScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  studentId: 'studentId',
+  transportId: 'transportId',
+  routeId: 'routeId',
+  termId: 'termId',
+  year: 'year',
+  feeAmount: 'feeAmount',
+  invoiceId: 'invoiceId',
+  status: 'status',
+  flaggedForDebt: 'flaggedForDebt',
+  allocatedAt: 'allocatedAt',
+  cancelledAt: 'cancelledAt',
+  creditNoteId: 'creditNoteId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.SchoolTripScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  title: 'title',
+  type: 'type',
+  destination: 'destination',
+  purpose: 'purpose',
+  date: 'date',
+  departureTime: 'departureTime',
+  returnTime: 'returnTime',
+  cost: 'cost',
+  currency: 'currency',
+  description: 'description',
+  transport: 'transport',
+  busId: 'busId',
+  staffId: 'staffId',
+  nurseStaffId: 'nurseStaffId',
+  requiredDocuments: 'requiredDocuments',
+  consentDeadline: 'consentDeadline',
+  riskAssessmentFile: 'riskAssessmentFile',
+  riskLevel: 'riskLevel',
+  itinerary: 'itinerary',
+  seatLimit: 'seatLimit',
+  status: 'status',
+  publishedAt: 'publishedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.TripConsentScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  tripId: 'tripId',
+  studentId: 'studentId',
+  parentId: 'parentId',
+  parentName: 'parentName',
+  parentPhone: 'parentPhone',
+  status: 'status',
+  signatureName: 'signatureName',
+  signatureIp: 'signatureIp',
+  consentedAt: 'consentedAt',
+  consentedBy: 'consentedBy',
+  agreedRiskAssessment: 'agreedRiskAssessment',
+  agreedToPay: 'agreedToPay',
+  paymentStatus: 'paymentStatus',
+  invoiceId: 'invoiceId',
+  creditNoteId: 'creditNoteId',
+  boardedAt: 'boardedAt',
+  seatNumber: 'seatNumber',
+  notes: 'notes',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.MedicalConsentScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  studentId: 'studentId',
+  parentId: 'parentId',
+  consentType: 'consentType',
+  status: 'status',
+  allergiesConfirmed: 'allergiesConfirmed',
+  emergencyContactName: 'emergencyContactName',
+  emergencyContactPhone: 'emergencyContactPhone',
+  signatureName: 'signatureName',
+  signatureIp: 'signatureIp',
+  consentedAt: 'consentedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.BookLoanFineScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  loanId: 'loanId',
+  studentId: 'studentId',
+  amount: 'amount',
+  fineType: 'fineType',
+  reason: 'reason',
+  invoiceId: 'invoiceId',
+  status: 'status',
+  waivedAmount: 'waivedAmount',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.BoardingRollCallScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  hostelId: 'hostelId',
+  date: 'date',
+  time: 'time',
+  studentId: 'studentId',
+  status: 'status',
+  markedById: 'markedById',
+  notes: 'notes',
+  smsDispatched: 'smsDispatched',
+  disciplineCaseCreated: 'disciplineCaseCreated',
+  clinicAdmitted: 'clinicAdmitted',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.ExeatScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  studentId: 'studentId',
+  type: 'type',
+  reason: 'reason',
+  departureAt: 'departureAt',
+  returnAt: 'returnAt',
+  status: 'status',
+  parentSignature: 'parentSignature',
+  parentIp: 'parentIp',
+  parentSignedAt: 'parentSignedAt',
+  approvedByHousemasterId: 'approvedByHousemasterId',
+  approvalNotes: 'approvalNotes',
+  returnedAt: 'returnedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.DiningPantryItemScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  itemName: 'itemName',
+  unit: 'unit',
+  stockQty: 'stockQty',
+  minAlertQty: 'minAlertQty',
+  unitCost: 'unitCost',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.DiningRecipeScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  mealType: 'mealType',
+  recipeName: 'recipeName',
+  description: 'description',
+  ingredients: 'ingredients',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.UniformCategoryScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  name: 'name',
+  description: 'description',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.UniformProductScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  name: 'name',
+  categoryId: 'categoryId',
+  gender: 'gender',
+  size: 'size',
+  ageRange: 'ageRange',
+  costPrice: 'costPrice',
+  sellingPrice: 'sellingPrice',
+  stockQty: 'stockQty',
+  minStockAlert: 'minStockAlert',
+  barcode: 'barcode',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.UniformKitScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  name: 'name',
+  classLevel: 'classLevel',
+  gender: 'gender',
+  items: 'items',
+  totalPrice: 'totalPrice',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.UniformIssuanceScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  studentId: 'studentId',
+  termId: 'termId',
+  term: 'term',
+  year: 'year',
+  items: 'items',
+  totalAmount: 'totalAmount',
+  invoiceId: 'invoiceId',
+  issuedById: 'issuedById',
+  issuedAt: 'issuedAt',
+  paymentStatus: 'paymentStatus',
+  collectionStatus: 'collectionStatus',
+  notes: 'notes',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.UniformStockLedgerScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  productId: 'productId',
+  type: 'type',
+  qtyChange: 'qtyChange',
+  referenceId: 'referenceId',
+  balanceAfter: 'balanceAfter',
+  unitCost: 'unitCost',
+  notes: 'notes',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.AttendanceSessionScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  date: 'date',
+  classId: 'classId',
+  period: 'period',
+  teacherId: 'teacherId',
+  type: 'type',
+  submitted: 'submitted',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AttendanceSessionRecordScalarFieldEnum = {
+  id: 'id',
+  sessionId: 'sessionId',
+  studentId: 'studentId',
+  status: 'status',
+  notes: 'notes',
+  markedById: 'markedById',
+  markedAt: 'markedAt',
+  parentNotifiedAt: 'parentNotifiedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.StaffAttendanceDailyScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  staffId: 'staffId',
+  date: 'date',
+  firstIn: 'firstIn',
+  lastOut: 'lastOut',
+  totalHours: 'totalHours',
+  status: 'status',
+  lateMinutes: 'lateMinutes',
+  leaveCrossCheck: 'leaveCrossCheck',
+  flaggedTardiness: 'flaggedTardiness',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.BiometricRawLogScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  deviceId: 'deviceId',
+  staffId: 'staffId',
+  punchTime: 'punchTime',
+  punchType: 'punchType',
+  processed: 'processed',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.HrTardinessLogScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  staffId: 'staffId',
+  date: 'date',
+  lateMinutes: 'lateMinutes',
+  actionStatus: 'actionStatus',
+  notes: 'notes',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.StudentQrCodeScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  studentId: 'studentId',
+  qrToken: 'qrToken',
+  isActive: 'isActive',
+  printedAt: 'printedAt',
+  deactivatedAt: 'deactivatedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.StaffQrCodeScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  staffId: 'staffId',
+  qrToken: 'qrToken',
+  isActive: 'isActive',
+  printedAt: 'printedAt',
+  deactivatedAt: 'deactivatedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.GateLogScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  studentId: 'studentId',
+  staffId: 'staffId',
+  scannedAt: 'scannedAt',
+  scannedByGuardId: 'scannedByGuardId',
+  deviceId: 'deviceId',
+  direction: 'direction',
+  entryStatus: 'entryStatus',
+  feeStatusSnapshot: 'feeStatusSnapshot',
+  balanceAtScan: 'balanceAtScan',
+  paymentPlanId: 'paymentPlanId',
+  denialReason: 'denialReason',
+  attendanceRecordId: 'attendanceRecordId',
+  overrideByStaffId: 'overrideByStaffId',
+  overrideReason: 'overrideReason',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.TenantKeyScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  schoolCode: 'schoolCode',
+  keyId: 'keyId',
+  algorithm: 'algorithm',
+  publicKey: 'publicKey',
+  encryptedPrivateKey: 'encryptedPrivateKey',
+  isActive: 'isActive',
+  expiresAt: 'expiresAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.ScanLogScalarFieldEnum = {
+  id: 'id',
+  tenantId: 'tenantId',
+  type: 'type',
+  entityId: 'entityId',
+  scannerUserId: 'scannerUserId',
+  result: 'result',
+  reason: 'reason',
+  scannedAt: 'scannedAt',
+  deviceId: 'deviceId',
+  syncedAt: 'syncedAt',
+  offline: 'offline',
+  metadata: 'metadata'
+};
+
+exports.Prisma.AlumniRecordScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  studentId: 'studentId',
+  userId: 'userId',
+  regNumber: 'regNumber',
+  name: 'name',
+  email: 'email',
+  phone: 'phone',
+  dob: 'dob',
+  graduationYear: 'graduationYear',
+  lastClass: 'lastClass',
+  house: 'house',
+  currentCity: 'currentCity',
+  currentCountry: 'currentCountry',
+  employer: 'employer',
+  jobTitle: 'jobTitle',
+  industry: 'industry',
+  bio: 'bio',
+  avatar: 'avatar',
+  status: 'status',
+  isClaimed: 'isClaimed',
+  claimedAt: 'claimedAt',
+  claimToken: 'claimToken',
+  consentGiven: 'consentGiven',
+  consentDate: 'consentDate',
+  isPublic: 'isPublic',
+  showEmail: 'showEmail',
+  showPhone: 'showPhone',
+  showEmployer: 'showEmployer',
+  showCity: 'showCity',
+  showGradYear: 'showGradYear',
+  showHouse: 'showHouse',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AlumniEventScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  title: 'title',
+  description: 'description',
+  date: 'date',
+  endDate: 'endDate',
+  venue: 'venue',
+  type: 'type',
+  ticketFee: 'ticketFee',
+  capacity: 'capacity',
+  isPublished: 'isPublished',
+  calendarEventId: 'calendarEventId',
+  createdById: 'createdById',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AlumniEventRsvpScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  eventId: 'eventId',
+  alumniId: 'alumniId',
+  status: 'status',
+  guestsCount: 'guestsCount',
+  notes: 'notes',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AlumniStoryScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  title: 'title',
+  content: 'content',
+  authorName: 'authorName',
+  alumniId: 'alumniId',
+  imageUrl: 'imageUrl',
+  category: 'category',
+  isApproved: 'isApproved',
+  approvedAt: 'approvedAt',
+  approvedBy: 'approvedBy',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AlumniJobScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  title: 'title',
+  company: 'company',
+  location: 'location',
+  jobType: 'jobType',
+  description: 'description',
+  requirements: 'requirements',
+  contactEmail: 'contactEmail',
+  applyUrl: 'applyUrl',
+  salaryRange: 'salaryRange',
+  expiryDate: 'expiryDate',
+  isApproved: 'isApproved',
+  approvedAt: 'approvedAt',
+  postedByAlumniId: 'postedByAlumniId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AlumniChapterScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  name: 'name',
+  region: 'region',
+  city: 'city',
+  description: 'description',
+  contactPerson: 'contactPerson',
+  contactEmail: 'contactEmail',
+  contactPhone: 'contactPhone',
+  leadAlumniId: 'leadAlumniId',
+  meetingSchedule: 'meetingSchedule',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AlumniChapterMemberScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  chapterId: 'chapterId',
+  alumniId: 'alumniId',
+  joinedAt: 'joinedAt'
+};
+
+exports.Prisma.AlumniMentorshipScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  mentorId: 'mentorId',
+  menteeAlumniId: 'menteeAlumniId',
+  menteeStudentId: 'menteeStudentId',
+  menteeName: 'menteeName',
+  field: 'field',
+  status: 'status',
+  notes: 'notes',
+  startedAt: 'startedAt',
+  endedAt: 'endedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AlumniDonationScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  alumniId: 'alumniId',
+  donorName: 'donorName',
+  donorEmail: 'donorEmail',
+  amount: 'amount',
+  currency: 'currency',
+  fund: 'fund',
+  paymentMethod: 'paymentMethod',
+  reference: 'reference',
+  ledgerEntryId: 'ledgerEntryId',
+  status: 'status',
+  isAnonymous: 'isAnonymous',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.LoginAttemptScalarFieldEnum = {
+  id: 'id',
+  email: 'email',
+  ipAddress: 'ipAddress',
+  success: 'success',
+  attemptedAt: 'attemptedAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -2447,6 +4168,23 @@ exports.Prisma.NullsOrder = {
   first: 'first',
   last: 'last'
 };
+exports.LeadershipRole = exports.$Enums.LeadershipRole = {
+  HEAD_BOY: 'HEAD_BOY',
+  HEAD_GIRL: 'HEAD_GIRL',
+  HOSTEL_PREFECT: 'HOSTEL_PREFECT',
+  DINING_PREFECT: 'DINING_PREFECT',
+  SRC_PRESIDENT: 'SRC_PRESIDENT',
+  SRC_MEMBER: 'SRC_MEMBER'
+};
+
+exports.RequesterRole = exports.$Enums.RequesterRole = {
+  TEACHER: 'TEACHER',
+  ANCILLARY: 'ANCILLARY',
+  ADMIN: 'ADMIN',
+  STUDENT_LEADER: 'STUDENT_LEADER',
+  CLINIC: 'CLINIC'
+};
+
 exports.AccountType = exports.$Enums.AccountType = {
   ASSET: 'ASSET',
   LIABILITY: 'LIABILITY',
@@ -2461,6 +4199,8 @@ exports.Prisma.ModelName = {
   GradingScale: 'GradingScale',
   HostelCategory: 'HostelCategory',
   HostelRoom: 'HostelRoom',
+  LeadershipAssignment: 'LeadershipAssignment',
+  StudentAllowedItem: 'StudentAllowedItem',
   UniformItem: 'UniformItem',
   UniformStockOrder: 'UniformStockOrder',
   UniformStockOrderItem: 'UniformStockOrderItem',
@@ -2487,10 +4227,15 @@ exports.Prisma.ModelName = {
   StaffAttendance: 'StaffAttendance',
   Fee: 'Fee',
   FeeLineItem: 'FeeLineItem',
+  StudentInvoice: 'StudentInvoice',
+  StudentInvoiceItem: 'StudentInvoiceItem',
+  Receipt: 'Receipt',
+  PaymentAllocation: 'PaymentAllocation',
   Assignment: 'Assignment',
   QuestionPaper: 'QuestionPaper',
   TimetableSlot: 'TimetableSlot',
   Announcement: 'Announcement',
+  AnnouncementRead: 'AnnouncementRead',
   AuditLog: 'AuditLog',
   Book: 'Book',
   StudentHouse: 'StudentHouse',
@@ -2505,6 +4250,7 @@ exports.Prisma.ModelName = {
   News: 'News',
   SchoolSetting: 'SchoolSetting',
   PaymentPlan: 'PaymentPlan',
+  PaymentPlanInstallment: 'PaymentPlanInstallment',
   Gallery: 'Gallery',
   Club: 'Club',
   Sport: 'Sport',
@@ -2517,11 +4263,14 @@ exports.Prisma.ModelName = {
   Tender: 'Tender',
   TenderBid: 'TenderBid',
   PurchaseOrder: 'PurchaseOrder',
+  GoodsReceivedNote: 'GoodsReceivedNote',
   Invoice: 'Invoice',
   Message: 'Message',
   SupportTicket: 'SupportTicket',
   StaffLeave: 'StaffLeave',
+  LeaveBalance: 'LeaveBalance',
   Asset: 'Asset',
+  AssetDepreciation: 'AssetDepreciation',
   AssetIncident: 'AssetIncident',
   AssetMaintenance: 'AssetMaintenance',
   TransportRoute: 'TransportRoute',
@@ -2529,8 +4278,6 @@ exports.Prisma.ModelName = {
   TuckshopItem: 'TuckshopItem',
   TuckshopSale: 'TuckshopSale',
   DigitalResource: 'DigitalResource',
-  Syllabus: 'Syllabus',
-  LessonPlan: 'LessonPlan',
   SalaryStub: 'SalaryStub',
   ShiftAssignment: 'ShiftAssignment',
   ApplicantDocument: 'ApplicantDocument',
@@ -2611,10 +4358,104 @@ exports.Prisma.ModelName = {
   JournalEntry: 'JournalEntry',
   JournalEntryLine: 'JournalEntryLine',
   AccountingPeriod: 'AccountingPeriod',
+  ExchangeRate: 'ExchangeRate',
+  Approval: 'Approval',
+  Budget: 'Budget',
+  StockMovement: 'StockMovement',
+  TaxBracket: 'TaxBracket',
   UniformStockMovement: 'UniformStockMovement',
   BankStatement: 'BankStatement',
   BankStatementLine: 'BankStatementLine',
-  PlatformSetting: 'PlatformSetting'
+  PlatformSetting: 'PlatformSetting',
+  Icd10ParentLabel: 'Icd10ParentLabel',
+  StudentHealthProfile: 'StudentHealthProfile',
+  ClinicVital: 'ClinicVital',
+  ClinicDiagnosis: 'ClinicDiagnosis',
+  ClinicPrescription: 'ClinicPrescription',
+  PharmacyStock: 'PharmacyStock',
+  PharmacyBatch: 'PharmacyBatch',
+  PharmacyDispense: 'PharmacyDispense',
+  ClinicBed: 'ClinicBed',
+  ClinicAdmission: 'ClinicAdmission',
+  ClinicMonitoringLog: 'ClinicMonitoringLog',
+  ClinicAccessAudit: 'ClinicAccessAudit',
+  ClinicEmergencyLog: 'ClinicEmergencyLog',
+  ClinicSetting: 'ClinicSetting',
+  FiscalDevice: 'FiscalDevice',
+  FiscalDeviceSecret: 'FiscalDeviceSecret',
+  FiscalInvoice: 'FiscalInvoice',
+  DocumentSequence: 'DocumentSequence',
+  CreditNote: 'CreditNote',
+  CreditNoteLine: 'CreditNoteLine',
+  TillSession: 'TillSession',
+  CashupDenomination: 'CashupDenomination',
+  CashupPayment: 'CashupPayment',
+  StudentClearance: 'StudentClearance',
+  AttendanceRegister: 'AttendanceRegister',
+  AttendanceRecord: 'AttendanceRecord',
+  PeriodAttendance: 'PeriodAttendance',
+  QrCodeSession: 'QrCodeSession',
+  Syllabus: 'Syllabus',
+  SyllabusTopic: 'SyllabusTopic',
+  SchemeOfWork: 'SchemeOfWork',
+  SchemeItem: 'SchemeItem',
+  LessonPlan: 'LessonPlan',
+  LessonPlanResource: 'LessonPlanResource',
+  AssessmentType: 'AssessmentType',
+  Assessment: 'Assessment',
+  AssessmentQuestion: 'AssessmentQuestion',
+  QuestionBank: 'QuestionBank',
+  ExamTimetable: 'ExamTimetable',
+  StudentAssessment: 'StudentAssessment',
+  Question: 'Question',
+  CbtExam: 'CbtExam',
+  CbtAttempt: 'CbtAttempt',
+  DisciplineRecord: 'DisciplineRecord',
+  CalendarEvent: 'CalendarEvent',
+  SportsEvent: 'SportsEvent',
+  TransportRequest: 'TransportRequest',
+  FacilitiesRequest: 'FacilitiesRequest',
+  CateringRequest: 'CateringRequest',
+  AwardConfig: 'AwardConfig',
+  StudentAward: 'StudentAward',
+  StaffAward: 'StaffAward',
+  BursaryType: 'BursaryType',
+  StudentBursary: 'StudentBursary',
+  HostelBedAllocation: 'HostelBedAllocation',
+  StudentTransportAllocation: 'StudentTransportAllocation',
+  SchoolTrip: 'SchoolTrip',
+  TripConsent: 'TripConsent',
+  MedicalConsent: 'MedicalConsent',
+  BookLoanFine: 'BookLoanFine',
+  BoardingRollCall: 'BoardingRollCall',
+  Exeat: 'Exeat',
+  DiningPantryItem: 'DiningPantryItem',
+  DiningRecipe: 'DiningRecipe',
+  UniformCategory: 'UniformCategory',
+  UniformProduct: 'UniformProduct',
+  UniformKit: 'UniformKit',
+  UniformIssuance: 'UniformIssuance',
+  UniformStockLedger: 'UniformStockLedger',
+  AttendanceSession: 'AttendanceSession',
+  AttendanceSessionRecord: 'AttendanceSessionRecord',
+  StaffAttendanceDaily: 'StaffAttendanceDaily',
+  BiometricRawLog: 'BiometricRawLog',
+  HrTardinessLog: 'HrTardinessLog',
+  StudentQrCode: 'StudentQrCode',
+  StaffQrCode: 'StaffQrCode',
+  GateLog: 'GateLog',
+  TenantKey: 'TenantKey',
+  ScanLog: 'ScanLog',
+  AlumniRecord: 'AlumniRecord',
+  AlumniEvent: 'AlumniEvent',
+  AlumniEventRsvp: 'AlumniEventRsvp',
+  AlumniStory: 'AlumniStory',
+  AlumniJob: 'AlumniJob',
+  AlumniChapter: 'AlumniChapter',
+  AlumniChapterMember: 'AlumniChapterMember',
+  AlumniMentorship: 'AlumniMentorship',
+  AlumniDonation: 'AlumniDonation',
+  LoginAttempt: 'LoginAttempt'
 };
 
 /**

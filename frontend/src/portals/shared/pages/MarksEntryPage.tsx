@@ -129,6 +129,17 @@ export default function MarksEntryPage() {
   const [lastModeration, setLastModeration] = useState<any>(null);
   const [isSavingModeration, setIsSavingModeration] = useState(false);
 
+  // Subject & Class Teacher Parent Visibility Release State
+  const [releaseState, setReleaseState] = useState<{
+    isTertiary: boolean;
+    subjectTeacherReleased: boolean;
+    classTeacherReleased: boolean;
+    visibleToParents: boolean;
+    reportsReleased: boolean;
+    permissions?: { isAdmin: boolean; isClassTeacher: boolean; isSubjectTeacher: boolean };
+  } | null>(null);
+  const [togglingRelease, setTogglingRelease] = useState(false);
+
   useEffect(() => {
     if (registeredTerms.length > 0 && !registeredTerms.includes(term)) {
       setTerm(registeredTerms[0]);
@@ -268,10 +279,47 @@ export default function MarksEntryPage() {
       setAssessmentColumns(discoveredColumns);
       setMarks(initialMarks);
       toast.success(`${studentData.length} student records synchronized`);
+      fetchReleaseStatus();
     } catch (error) {
       toast.error('Failed to synchronize student performance data');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchReleaseStatus = async () => {
+    if (!selectedClassId || !selectedSubjectId) return;
+    try {
+      const res = await api.get('/api/reports/release-status', {
+        params: { classId: selectedClassId, subjectId: selectedSubjectId, term, year }
+      });
+      setReleaseState(res.data);
+    } catch {
+      setReleaseState(null);
+    }
+  };
+
+  const handleToggleReleaseMarks = async (
+    scope: 'SUBJECT_TEACHER' | 'CLASS_TEACHER' | 'TERTIARY_COURSE',
+    released: boolean
+  ) => {
+    if (!selectedClassId || !selectedSubjectId) return;
+    setTogglingRelease(true);
+    try {
+      await api.post('/api/reports/release-marks', {
+        classId: selectedClassId,
+        subjectId: selectedSubjectId,
+        term,
+        year,
+        scope,
+        released
+      });
+      toast.success(released ? 'Marks availability updated!' : 'Marks hidden from parent/student view.');
+      await fetchReleaseStatus();
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to update marks release state');
+    } finally {
+      setTogglingRelease(false);
     }
   };
 
@@ -687,7 +735,7 @@ export default function MarksEntryPage() {
               : 'Record tests, exercises, and exams. Select which marks count toward terminal reports, and auto-calculate class positions and averages.'}
           </p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
           {selectedSubjectId && (
             <button
               onClick={() => setIsScaleModalOpen(true)}
@@ -720,59 +768,73 @@ export default function MarksEntryPage() {
       {/* ASSESSMENT CONFIGURATION FILTER CARD */}
       <div className="portal-card animate-in fade-in slide-in-from-top-4 duration-500" style={{ marginBottom: '32px' }}>
         <div className="portal-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6366f1', border: '1px solid #e2e8f0' }}>
-              <i className="fas fa-sliders-h" style={{ fontSize: '1.2rem' }}></i>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: '1 1 240px', minWidth: 0 }}>
+            <div style={{ width: '44px', height: '44px', flexShrink: 0, borderRadius: '12px', background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6366f1', border: '1px solid #e2e8f0' }}>
+              <i className="fas fa-sliders-h" style={{ fontSize: '1.1rem' }}></i>
             </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 900, color: '#1e293b' }}>Assessment Scope Configuration</h3>
-              <p style={{ margin: '4px 0 0 0', color: '#64748b', fontWeight: 600, fontSize: '0.9rem' }}>
+            <div style={{ minWidth: 0 }}>
+              <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 900, color: '#1e293b' }}>Assessment Scope Configuration</h3>
+              <p style={{ margin: '4px 0 0 0', color: '#64748b', fontWeight: 600, fontSize: '0.88rem' }}>
                 Define the academic parameters and target registry for student performance auditing.
               </p>
             </div>
           </div>
 
           {/* Explicit Framework Mode Selector */}
-          <div style={{ display: 'flex', gap: '8px', background: '#f8fafc', padding: '6px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', background: '#f8fafc', padding: '6px', borderRadius: '12px', border: '1px solid #e2e8f0', width: '100%', maxWidth: '520px', boxSizing: 'border-box' }}>
             <button
               type="button"
               onClick={() => setFrameworkMode('K12')}
               className={isK12Effective ? 'portal-btn-primary' : 'portal-btn-ghost'}
               style={{
-                padding: '8px 16px',
-                fontSize: '0.85rem',
-                fontWeight: 900,
+                flex: '1 1 200px',
+                padding: '8px 12px',
+                height: 'auto',
+                minHeight: '38px',
+                fontSize: '0.82rem',
+                fontWeight: 800,
                 borderRadius: '8px',
                 display: 'flex',
                 alignItems: 'center',
+                justifyContent: 'center',
                 gap: '8px',
+                whiteSpace: 'normal',
+                textAlign: 'center',
+                lineHeight: 1.25,
                 background: isK12Effective ? '#4338ca' : 'transparent',
                 color: isK12Effective ? '#ffffff' : '#64748b',
                 border: isK12Effective ? 'none' : '1px solid transparent'
               }}
             >
-              <i className="fas fa-school"></i>
-              K-12 Terminal Assessment (CATs & Exams)
+              <i className="fas fa-school" style={{ flexShrink: 0 }}></i>
+              <span>K-12 Terminal Assessment (CATs &amp; Exams)</span>
             </button>
             <button
               type="button"
               onClick={() => setFrameworkMode('TERTIARY')}
               className={!isK12Effective ? 'portal-btn-primary' : 'portal-btn-ghost'}
               style={{
-                padding: '8px 16px',
-                fontSize: '0.85rem',
-                fontWeight: 900,
+                flex: '1 1 160px',
+                padding: '8px 12px',
+                height: 'auto',
+                minHeight: '38px',
+                fontSize: '0.82rem',
+                fontWeight: 800,
                 borderRadius: '8px',
                 display: 'flex',
                 alignItems: 'center',
+                justifyContent: 'center',
                 gap: '8px',
+                whiteSpace: 'normal',
+                textAlign: 'center',
+                lineHeight: 1.25,
                 background: !isK12Effective ? '#4338ca' : 'transparent',
                 color: !isK12Effective ? '#ffffff' : '#64748b',
                 border: !isK12Effective ? 'none' : '1px solid transparent'
               }}
             >
-              <i className="fas fa-university"></i>
-              Weighted CA + Exam
+              <i className="fas fa-university" style={{ flexShrink: 0 }}></i>
+              <span>Weighted CA + Exam</span>
             </button>
           </div>
         </div>
@@ -844,7 +906,7 @@ export default function MarksEntryPage() {
                 ))}
               </select>
             </div>
-            <div className="form-group" style={{ margin: 0, minWidth: '220px' }}>
+            <div className="form-group" style={{ margin: 0, minWidth: 0 }}>
               <button
                 onClick={loadStudents}
                 disabled={loading || !selectedClassId || !selectedSubjectId}
@@ -1027,6 +1089,84 @@ export default function MarksEntryPage() {
             </div>
           </div>
 
+          {/* LIVE PARENT / STUDENT RELEASE GATE BANNER */}
+          {releaseState && (
+            <div
+              style={{
+                background: releaseState.visibleToParents ? '#ecfdf5' : '#fffbeb',
+                border: `1px solid ${releaseState.visibleToParents ? '#6ee7b7' : '#fcd34d'}`,
+                borderRadius: '12px',
+                padding: '12px 18px',
+                marginBottom: '14px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '12px'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: '0.84rem' }}>
+                <span className={`portal-badge ${releaseState.visibleToParents ? 'success' : 'warning'}`} style={{ fontWeight: 800 }}>
+                  <i className={`fas ${releaseState.visibleToParents ? 'fa-eye' : 'fa-eye-slash'}`} style={{ marginRight: 6 }}></i>
+                  {releaseState.isTertiary
+                    ? releaseState.visibleToParents ? 'Course Results Published' : 'Results Draft (Hidden)'
+                    : releaseState.visibleToParents ? 'Visible to Parents & Students' : 'Hidden from Parents'}
+                </span>
+                {!releaseState.isTertiary && (
+                  <>
+                    <span style={{ color: '#475569', fontWeight: 600 }}>
+                      1. Subject Teacher: <strong style={{ color: releaseState.subjectTeacherReleased ? '#059669' : '#b45309' }}>{releaseState.subjectTeacherReleased ? 'Published ✓' : 'Pending'}</strong>
+                    </span>
+                    <span style={{ color: '#cbd5e1' }}>•</span>
+                    <span style={{ color: '#475569', fontWeight: 600 }}>
+                      2. Class Teacher: <strong style={{ color: releaseState.classTeacherReleased ? '#059669' : '#b45309' }}>{releaseState.classTeacherReleased ? 'Approved ✓' : 'Awaiting Approval'}</strong>
+                    </span>
+                  </>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  disabled={togglingRelease}
+                  onClick={() =>
+                    handleToggleReleaseMarks(
+                      releaseState.isTertiary ? 'TERTIARY_COURSE' : 'SUBJECT_TEACHER',
+                      !releaseState.subjectTeacherReleased
+                    )
+                  }
+                  className={releaseState.subjectTeacherReleased ? 'portal-btn-secondary' : 'portal-btn-primary'}
+                  style={{ padding: '7px 14px', fontSize: '0.8rem', fontWeight: 700, borderRadius: 8 }}
+                >
+                  <i className={`fas ${releaseState.subjectTeacherReleased ? 'fa-eye-slash' : 'fa-check-circle'}`} style={{ marginRight: 6 }}></i>
+                  {releaseState.isTertiary
+                    ? (releaseState.subjectTeacherReleased ? 'Unpublish Results' : 'Publish Course Results')
+                    : (releaseState.subjectTeacherReleased ? 'Hide Subject Marks' : 'Subject Teacher: Make Available')}
+                </button>
+
+                {!releaseState.isTertiary && releaseState.permissions?.isClassTeacher && (
+                  <button
+                    type="button"
+                    disabled={togglingRelease}
+                    onClick={() => handleToggleReleaseMarks('CLASS_TEACHER', !releaseState.classTeacherReleased)}
+                    className={releaseState.classTeacherReleased ? 'portal-btn-secondary' : 'portal-btn-primary'}
+                    style={{
+                      padding: '7px 14px',
+                      fontSize: '0.8rem',
+                      fontWeight: 700,
+                      borderRadius: 8,
+                      background: !releaseState.classTeacherReleased ? '#059669' : undefined,
+                      borderColor: !releaseState.classTeacherReleased ? '#047857' : undefined
+                    }}
+                  >
+                    <i className={`fas ${releaseState.classTeacherReleased ? 'fa-lock' : 'fa-user-check'}`} style={{ marginRight: 6 }}></i>
+                    {releaseState.classTeacherReleased ? 'Withhold from Parents' : 'Class Teacher: Approve for Parents'}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* LIVE ASSESSMENT WEIGHT ALLOCATION BANNER */}
           <div
             style={{
@@ -1042,11 +1182,12 @@ export default function MarksEntryPage() {
               gap: '12px'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: '1 1 240px', minWidth: 0 }}>
               <div
                 style={{
                   width: '38px',
                   height: '38px',
+                  flexShrink: 0,
                   borderRadius: '8px',
                   background: Math.abs(totalAllocatedWeight - 100) < 0.05 ? '#dcfce7' : totalAllocatedWeight < 100 ? '#fef3c7' : '#fee2e2',
                   display: 'flex',
@@ -1057,8 +1198,8 @@ export default function MarksEntryPage() {
               >
                 <i className={`fas ${Math.abs(totalAllocatedWeight - 100) < 0.05 ? 'fa-check-circle' : 'fa-balance-scale'}`}></i>
               </div>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   <span style={{ fontWeight: 800, color: '#1e293b', fontSize: '0.95rem' }}>
                     Assessment Weight Allocation:
                   </span>
@@ -1096,7 +1237,7 @@ export default function MarksEntryPage() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
               {Math.abs(totalAllocatedWeight - 100) >= 0.05 && (
                 <button
                   type="button"
@@ -1138,10 +1279,10 @@ export default function MarksEntryPage() {
 
           {/* TABLE */}
           <div className="table-responsive">
-            <PaginatedTable className="management-table">
+            <PaginatedTable className="management-table" style={{ minWidth: '680px' }}>
               <thead>
                 <tr>
-                  <th style={{ width: '20%', minWidth: '180px' }}>Student Identity</th>
+                  <th style={{ width: '18%', minWidth: '140px' }}>Student Identity</th>
 
                   {/* Dynamic Assessment Columns */}
                   {assessmentColumns.map(col => (
@@ -1425,14 +1566,14 @@ export default function MarksEntryPage() {
           {/* FOOTER ACTIONS */}
           <div
             style={{
-              padding: '32px 40px',
+              padding: '20px 24px',
               background: '#f8fafc',
               borderTop: '1px solid #f1f5f9',
               display: 'flex',
               flexWrap: 'wrap',
               justifyContent: 'space-between',
               alignItems: 'center',
-              gap: '20px'
+              gap: '16px'
             }}
           >
             <div>
@@ -1443,12 +1584,12 @@ export default function MarksEntryPage() {
                 Average: <strong style={{ color: '#4338ca' }}>{classAverage}%</strong> • Pass Rate: <strong style={{ color: '#059669' }}>{passRate}%</strong> • Total Graded: <strong>{students.length}</strong>
               </p>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
               <button
                 onClick={() => saveMarks(false)}
                 disabled={saving}
                 className="portal-btn-ghost"
-                style={{ padding: '14px 28px', fontWeight: 800, border: '1px solid #cbd5e1', background: '#fff' }}
+                style={{ padding: '10px 20px', fontWeight: 800, border: '1px solid #cbd5e1', background: '#fff' }}
               >
                 {saving ? <i className="fas fa-spinner fa-spin mr-2"></i> : <i className="fas fa-save mr-2"></i>}
                 Save Draft
@@ -1457,10 +1598,10 @@ export default function MarksEntryPage() {
                 onClick={() => saveMarks(true)}
                 disabled={saving}
                 className="portal-btn-primary"
-                style={{ background: '#059669', border: '1px solid #047857', fontWeight: 900, padding: '16px 48px', height: '56px' }}
+                style={{ background: '#059669', border: '1px solid #047857', fontWeight: 900, padding: '10px 24px' }}
               >
-                {saving ? <i className="fas fa-spinner fa-spin mr-3"></i> : <i className="fas fa-file-archive mr-3"></i>}
-                Finalize & Archive Batch Results
+                {saving ? <i className="fas fa-spinner fa-spin mr-2"></i> : <i className="fas fa-file-archive mr-2"></i>}
+                Finalize &amp; Archive Batch Results
               </button>
             </div>
           </div>
@@ -1480,7 +1621,7 @@ export default function MarksEntryPage() {
       {/* MODAL 1: ADD ASSESSMENT COLUMN MODAL */}
       {isAddColumnModalOpen && (
         <div className="modal-overlay" style={{ zIndex: 1100 }}>
-          <div className="modal-content animate-in zoom-in-95 duration-200" style={{ maxWidth: '480px', padding: '32px' }}>
+          <div className="modal-content animate-in zoom-in-95 duration-200" style={{ maxWidth: '480px', padding: '24px', overflowY: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: '#eef2ff', color: '#4f46e5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -1514,7 +1655,7 @@ export default function MarksEntryPage() {
               />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '14px', marginBottom: '16px' }}>
               <div>
                 <label className="portal-label">Assessment Type</label>
                 <select
@@ -1548,7 +1689,7 @@ export default function MarksEntryPage() {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '20px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '12px', marginBottom: '20px' }}>
               <div>
                 <label className="portal-label">Assessment Date</label>
                 <input
@@ -1623,7 +1764,7 @@ export default function MarksEntryPage() {
       {/* MODAL 2: GRADING SCALE MODERATION MODAL */}
       {isScaleModalOpen && (
         <div className="modal-overlay" style={{ zIndex: 1100 }}>
-          <div className="modal-content animate-in zoom-in-95 duration-200" style={{ maxWidth: '640px', padding: '32px' }}>
+          <div className="modal-content animate-in zoom-in-95 duration-200" style={{ maxWidth: '640px', padding: '24px', overflowY: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: '#fef3c7', color: '#b45309', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -1657,7 +1798,7 @@ export default function MarksEntryPage() {
                 Grade Thresholds
               </div>
               <div style={{ border: '1px solid #e2e8f0', borderRadius: '10px', overflow: 'hidden' }}>
-                <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                <PaginatedTable style={{ width: '100%', minWidth: '460px', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
                   <thead>
                     <tr style={{ background: '#f1f5f9', color: '#475569', borderBottom: '1px solid #e2e8f0' }}>
                       <th style={{ padding: '8px 12px', textAlign: 'left' }}>Grade</th>
@@ -1742,7 +1883,7 @@ export default function MarksEntryPage() {
             )}
 
             {/* Buttons */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
               {moderatedScale ? (
                 <button
                   type="button"
@@ -1782,14 +1923,14 @@ export default function MarksEntryPage() {
       {/* MODAL 3: CONFIGURE COLUMNS & WEIGHTS MODAL */}
       {isManageColumnsModalOpen && (
         <div className="modal-overlay" style={{ zIndex: 1100 }}>
-          <div className="modal-content animate-in zoom-in-95 duration-200" style={{ maxWidth: '900px', width: '95%', padding: '28px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: '#eef2ff', color: '#4338ca', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <i className="fas fa-sliders-h fa-lg"></i>
+          <div className="modal-content animate-in zoom-in-95 duration-200" style={{ maxWidth: '900px', width: '95%', padding: '20px', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', marginBottom: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                <div style={{ width: '40px', height: '40px', flexShrink: 0, borderRadius: '10px', background: '#eef2ff', color: '#4338ca', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <i className="fas fa-sliders-h"></i>
                 </div>
-                <div>
-                  <h3 style={{ margin: 0, fontWeight: 900, fontSize: '1.25rem', color: '#1e293b' }}>
+                <div style={{ minWidth: 0 }}>
+                  <h3 style={{ margin: 0, fontWeight: 900, fontSize: '1.15rem', color: '#1e293b' }}>
                     Configure Assessment Columns &amp; Weights
                   </h3>
                   <p style={{ margin: '2px 0 0 0', fontSize: '0.8rem', color: '#64748b' }}>
@@ -1799,7 +1940,7 @@ export default function MarksEntryPage() {
               </div>
               <button
                 onClick={() => setIsManageColumnsModalOpen(false)}
-                style={{ border: 'none', background: 'transparent', color: '#94a3b8', cursor: 'pointer', fontSize: '1.2rem' }}
+                style={{ border: 'none', background: 'transparent', color: '#94a3b8', cursor: 'pointer', fontSize: '1.2rem', flexShrink: 0 }}
               >
                 <i className="fas fa-times"></i>
               </button>
@@ -1820,7 +1961,7 @@ export default function MarksEntryPage() {
                 gap: '10px'
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <span style={{ fontWeight: 800, color: '#1e293b', fontSize: '0.9rem' }}>Allocated Weight:</span>
                 <span style={{ fontWeight: 900, fontSize: '1.1rem', color: Math.abs(totalAllocatedWeight - 100) < 0.05 ? '#16a34a' : totalAllocatedWeight < 100 ? '#d97706' : '#dc2626' }}>
                   {totalAllocatedWeight}% / 100%
@@ -1850,23 +1991,23 @@ export default function MarksEntryPage() {
 
             {/* Columns List Table */}
             <div style={{ maxHeight: '380px', overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: '10px', marginBottom: '20px' }}>
-              <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+              <PaginatedTable style={{ width: '100%', minWidth: '720px', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
                 <thead>
                   <tr style={{ background: '#f8fafc', color: '#475569', borderBottom: '1px solid #e2e8f0' }}>
-                    <th style={{ padding: '10px 12px', textAlign: 'left' }}>Assessment Name</th>
-                    <th style={{ padding: '10px 8px', textAlign: 'left', width: '110px' }}>Type</th>
-                    <th style={{ padding: '10px 8px', textAlign: 'left', width: '90px' }}>Category</th>
-                    <th style={{ padding: '10px 8px', textAlign: 'left', width: '120px' }}>Date</th>
-                    <th style={{ padding: '10px 8px', textAlign: 'center', width: '80px' }}>Max Score</th>
-                    <th style={{ padding: '10px 8px', textAlign: 'center', width: '80px' }}>Weight %</th>
-                    <th style={{ padding: '10px 8px', textAlign: 'center', width: '80px' }}>In Final</th>
-                    <th style={{ padding: '10px 8px', textAlign: 'center', width: '50px' }}>Del</th>
+                    <th style={{ padding: '10px 12px', textAlign: 'left', minWidth: '175px' }}>Assessment Name</th>
+                    <th style={{ padding: '10px 8px', textAlign: 'left', width: '115px', minWidth: '115px' }}>Type</th>
+                    <th style={{ padding: '10px 8px', textAlign: 'left', width: '90px', minWidth: '85px' }}>Category</th>
+                    <th style={{ padding: '10px 8px', textAlign: 'left', width: '135px', minWidth: '135px' }}>Date</th>
+                    <th style={{ padding: '10px 8px', textAlign: 'center', width: '80px', minWidth: '75px' }}>Max Score</th>
+                    <th style={{ padding: '10px 8px', textAlign: 'center', width: '80px', minWidth: '75px' }}>Weight %</th>
+                    <th style={{ padding: '10px 8px', textAlign: 'center', width: '75px', minWidth: '70px' }}>In Final</th>
+                    <th style={{ padding: '10px 8px', textAlign: 'center', width: '50px', minWidth: '48px' }}>Del</th>
                   </tr>
                 </thead>
                 <tbody>
                   {assessmentColumns.map((col, idx) => (
                     <tr key={col.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td style={{ padding: '8px 12px' }}>
+                      <td style={{ padding: '8px 10px', minWidth: '175px' }}>
                         <input
                           type="text"
                           value={col.name}
@@ -1875,10 +2016,10 @@ export default function MarksEntryPage() {
                             setAssessmentColumns(prev => prev.map((c, i) => i === idx ? { ...c, name: val } : c));
                           }}
                           className="portal-input"
-                          style={{ padding: '6px 8px', fontSize: '0.82rem', fontWeight: 700 }}
+                          style={{ padding: '6px 8px', fontSize: '0.82rem', fontWeight: 700, minWidth: '150px' }}
                         />
                       </td>
-                      <td style={{ padding: '8px 6px' }}>
+                      <td style={{ padding: '8px 6px', minWidth: '115px' }}>
                         <select
                           value={col.type}
                           onChange={e => {
@@ -1886,7 +2027,7 @@ export default function MarksEntryPage() {
                             setAssessmentColumns(prev => prev.map((c, i) => i === idx ? { ...c, type: val } : c));
                           }}
                           className="portal-input"
-                          style={{ padding: '6px 4px', fontSize: '0.78rem', fontWeight: 600 }}
+                          style={{ padding: '6px 4px', fontSize: '0.78rem', fontWeight: 600, minWidth: '100px' }}
                         >
                           <option value="CAT">CAT</option>
                           <option value="Assignment">Assignment</option>
@@ -1980,7 +2121,7 @@ export default function MarksEntryPage() {
             </div>
 
             {/* Modal Footer Actions */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
               <button
                 type="button"
                 onClick={() => {
@@ -2006,7 +2147,7 @@ export default function MarksEntryPage() {
                 <i className="fas fa-plus mr-1"></i> Add Another Column
               </button>
 
-              <div style={{ display: 'flex', gap: '10px' }}>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   onClick={() => setIsManageColumnsModalOpen(false)}
@@ -2031,7 +2172,7 @@ export default function MarksEntryPage() {
       {/* MODAL 4: SUBMIT FOR HOD APPROVAL MODAL */}
       {isHodApprovalModalOpen && (
         <div className="modal-overlay" style={{ zIndex: 1100 }}>
-          <div className="modal-content animate-in zoom-in-95 duration-200" style={{ maxWidth: '520px', padding: '28px' }}>
+          <div className="modal-content animate-in zoom-in-95 duration-200" style={{ maxWidth: '520px', padding: '24px', overflowY: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -2055,7 +2196,7 @@ export default function MarksEntryPage() {
             </div>
 
             <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '14px', marginBottom: '18px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '0.82rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px', fontSize: '0.82rem' }}>
                 <div><strong>Subject:</strong> {currentSubject?.name}</div>
                 <div><strong>Class:</strong> {classes.find(c => c.id === selectedClassId)?.name}</div>
                 <div><strong>Cycle:</strong> {term} {year}</div>
@@ -2077,7 +2218,7 @@ export default function MarksEntryPage() {
               />
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
               <button
                 type="button"
                 onClick={() => setIsHodApprovalModalOpen(false)}

@@ -94,9 +94,9 @@ export default function StudentDashboard() {
   const isFeeCleared = data.stats.feeBalance <= 0;
 
   return (
-    <div className="portal-container" style={{ maxWidth: 1400, margin: '0 auto', paddingBottom: 40 }}>
+    <div className="portal-container student-dashboard-page" style={{ maxWidth: 1400, margin: '0 auto', paddingBottom: 40 }}>
       {/* 1. HERO IDENTITY BANNER */}
-      <div style={{
+      <div className="student-dashboard-hero" style={{
         background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #1e3a8a 100%)',
         borderRadius: 16,
         padding: '24px 28px',
@@ -210,7 +210,7 @@ export default function StudentDashboard() {
       </div>
 
       {/* 2. STATS KPI GRID */}
-      <div style={{
+      <div className="student-dashboard-kpi-grid" style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
         gap: 16,
@@ -290,7 +290,7 @@ export default function StudentDashboard() {
       </div>
 
       {/* 3. SHORTCUTS STRIP */}
-      <div style={{
+      <div className="student-dashboard-shortcuts" style={{
         display: 'flex',
         gap: 12,
         overflowX: 'auto',
@@ -318,7 +318,7 @@ export default function StudentDashboard() {
       </div>
 
       {/* 4. MAIN CONTENT TWO-COLUMN GRID */}
-      <div style={{
+      <div className="student-dashboard-main-grid" style={{
         display: 'grid',
         gridTemplateColumns: 'minmax(0, 1.6fr) minmax(0, 1fr)',
         gap: 24,
@@ -639,6 +639,49 @@ export default function StudentDashboard() {
         isOpen={isMaintModalOpen}
         onClose={() => setIsMaintModalOpen(false)}
       />
+    
+      <style>{`
+        @media (max-width: 900px) {
+          .student-dashboard-main-grid {
+            grid-template-columns: 1fr !important;
+            gap: 16px !important;
+          }
+        }
+        @media (max-width: 640px) {
+          .student-dashboard-hero {
+            padding: 16px !important;
+            gap: 14px !important;
+          }
+          .student-dashboard-kpi-grid {
+            grid-template-columns: repeat(2, 1fr) !important;
+            gap: 10px !important;
+          }
+          .student-dashboard-kpi-grid .portal-card {
+            padding: 12px 14px !important;
+          }
+          .student-dashboard-kpi-grid h3 {
+            font-size: 1.35rem !important;
+          }
+          .student-dashboard-shortcuts {
+            gap: 8px !important;
+            padding-bottom: 6px !important;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+          }
+          .student-dashboard-shortcuts::-webkit-scrollbar {
+            display: none;
+          }
+          .student-dashboard-shortcuts a {
+            padding: 8px 12px !important;
+            font-size: 0.78rem !important;
+          }
+        }
+        @media (max-width: 440px) {
+          .student-dashboard-kpi-grid {
+            grid-template-columns: 1fr !important;
+          }
+        }
+      `}</style>
     </div>
   );
 }

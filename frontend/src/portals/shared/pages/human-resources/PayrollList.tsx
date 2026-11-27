@@ -7,8 +7,9 @@ import ExportButton from '../../../../components/shared/ExportButton';
 import { SkeletonLoader, PaginatedTable } from '../../../../components/shared';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import '../../../../components/portals/portal.css';
 
-interface BankAccount {
+export interface BankAccount {
   bankName?: string;
   bankBranch?: string;
   branchCode?: string;
@@ -94,7 +95,7 @@ export default function PayrollList() {
   const [currencyMode, setCurrencyMode] = useState<'USD' | 'ZiG' | 'DUAL'>('USD');
   const [activeTab, setActiveTab] = useState<'run' | 'allowances' | 'overtime' | 'statutory' | 'payslips' | 'audit'>('run');
 
-  const [runs, setRuns] = useState<PayrollRun[]>([]);
+  const [, setRuns] = useState<PayrollRun[]>([]);
   const [currentRun, setCurrentRun] = useState<PayrollRun | null>(null);
   const [entries, setEntries] = useState<PayrollEntryItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -109,9 +110,9 @@ export default function PayrollList() {
   const [overtimeList, setOvertimeList] = useState<OvertimeRecord[]>([]);
 
   // Inline edit state
-  const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
-  const [editAllowances, setEditAllowances] = useState<number>(0);
-  const [editDeductions, setEditDeductions] = useState<number>(0);
+  // unused inline edit state
+  
+  
 
   // ZiG Exchange Rate
   const zigRate = 26.5;
@@ -229,19 +230,6 @@ export default function PayrollList() {
     window.open(`/api/payroll/runs/${currentRun.id}/bank-export`, '_blank');
   };
 
-  const handleSaveInlineEntry = async (entryId: string) => {
-    try {
-      await api.put(`/api/payroll/entries/${entryId}`, {
-        totalAllowances: editAllowances,
-        totalDeductions: editDeductions
-      });
-      showToast('Entry updated successfully', 'success');
-      setEditingEntryId(null);
-      if (currentRun) fetchEntriesForRun(currentRun.id);
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to update entry', 'error');
-    }
-  };
 
   // Filtered entries
   const filteredEntries = useMemo(() => {
@@ -544,12 +532,7 @@ export default function PayrollList() {
       {/* ══════════════════════════════════════════════════════════════════════
           2. 5 SUMMARY KPI CARDS
           ══════════════════════════════════════════════════════════════════════ */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-        gap: 16,
-        marginBottom: 20
-      }}>
+      <div className="portal-mobile-stats-grid">
         {/* Card 1: Total Gross */}
         <div className="portal-card" style={{ background: '#fff', padding: '16px 20px', borderRadius: 10, borderLeft: '4px solid #0284c7' }}>
           <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 700 }}>TOTAL GROSS PAYROLL</div>
@@ -609,7 +592,7 @@ export default function PayrollList() {
       {/* ══════════════════════════════════════════════════════════════════════
           TABS NAVIGATION (6 Tabs)
           ══════════════════════════════════════════════════════════════════════ */}
-      <div style={{ display: 'flex', gap: 8, borderBottom: '2px solid #e2e8f0', marginBottom: 20 }}>
+      <div className="payroll-nav-tabs portal-scroll-tabs" style={{ borderBottom: '2px solid #e2e8f0', marginBottom: 20, paddingBottom: 2 }}>
         <button
           className={activeTab === 'run' ? 'portal-btn-primary' : 'portal-btn-secondary'}
           onClick={() => setActiveTab('run')}
@@ -659,7 +642,7 @@ export default function PayrollList() {
           ══════════════════════════════════════════════════════════════════════ */}
       {activeTab === 'run' && (
         <div className="portal-card" style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', overflow: 'hidden' }}>
-          <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
+          <div className="portal-mobile-filter-bar" style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
             <div>
               <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: '#1e293b' }}>
                 Payroll Register — {MONTHS[selectedMonth - 1]} {selectedYear}
@@ -668,8 +651,8 @@ export default function PayrollList() {
                 Click any row to open the verified breakdown drawer with line-by-line formulas.
               </p>
             </div>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              <div style={{ width: 260 }}>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', width: '100%', maxWidth: 420 }}>
+              <div style={{ flex: '1 1 200px', minWidth: 160 }}>
                 <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search employee name, role..." />
               </div>
               <ExportButton
@@ -678,19 +661,23 @@ export default function PayrollList() {
                 columns={[
                   { header: 'Employee', key: 'employeeName' },
                   { header: 'Job Title', key: 'jobTitle' },
-                  { header: 'Base Pay ($)', key: 'grossSalary', formatter: (v: any) => `$${Number(v || 0).toFixed(2)}` },
-                  { header: 'Allowances ($)', key: 'totalAllowances', formatter: (v: any) => `$${Number(v || 0).toFixed(2)}` },
-                  { header: 'PAYE Tax ($)', key: 'taxAmount', formatter: (v: any) => `$${Number(v || 0).toFixed(2)}` },
-                  { header: 'Deductions ($)', key: 'totalDeductions', formatter: (v: any) => `$${Number(v || 0).toFixed(2)}` },
-                  { header: 'Net Salary ($)', key: 'netSalary', formatter: (v: any) => `$${Number(v || 0).toFixed(2)}` }
+                  { header: 'Base Pay ($)', key: 'grossSalary', formatter: (v: unknown) => `$${Number(v || 0).toFixed(2)}` },
+                  { header: 'Allowances ($)', key: 'totalAllowances', formatter: (v: unknown) => `$${Number(v || 0).toFixed(2)}` },
+                  { header: 'PAYE Tax ($)', key: 'taxAmount', formatter: (v: unknown) => `$${Number(v || 0).toFixed(2)}` },
+                  { header: 'Deductions ($)', key: 'totalDeductions', formatter: (v: unknown) => `$${Number(v || 0).toFixed(2)}` },
+                  { header: 'Net Salary ($)', key: 'netSalary', formatter: (v: unknown) => `$${Number(v || 0).toFixed(2)}` }
                 ]}
                 title={`Payroll Register — ${MONTHS[selectedMonth - 1]} ${selectedYear}`}
               />
             </div>
           </div>
 
-          <div style={{ overflowX: 'auto' }}>
-            <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+          <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+            <div className="portal-table-scroll-hint">
+              <span><i className="fas fa-arrows-alt-h mr-1" /> Swipe horizontally to view PAYE, NSSA & Net Pay</span>
+              <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Scroll ➔</span>
+            </div>
+            <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 1020, borderCollapse: 'collapse', fontSize: '0.88rem' }}>
               <thead>
                 <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
                   <th style={{ padding: '10px 14px' }}>Staff Member</th>
@@ -777,89 +764,101 @@ export default function PayrollList() {
           TAB 2: ALLOWANCES & DEDUCTIONS CATALOG
           ══════════════════════════════════════════════════════════════════════ */}
       {activeTab === 'allowances' && (
-        <div className="portal-grid-2" style={{ gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+        <div className="payroll-catalogs-grid">
           <div className="portal-card" style={{ background: '#fff', borderRadius: 12, padding: 20, border: '1px solid #e2e8f0' }}>
             <h3 style={{ margin: '0 0 12px', fontSize: '1.1rem', fontWeight: 800, color: '#1e293b' }}>
               <i className="fas fa-plus-circle mr-2" style={{ color: '#16a34a' }} /> Configured Allowances Catalog
             </h3>
-            <table className="portal-table" style={{ width: '100%', fontSize: '0.85rem' }}>
-              <thead>
-                <tr style={{ background: '#f8fafc' }}>
-                  <th>Allowance Name</th>
-                  <th>Type</th>
-                  <th>Default Value</th>
-                  <th>Taxable</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td><strong>HOD Responsibility</strong></td>
-                  <td>Recurring</td>
-                  <td>$150.00 / month</td>
-                  <td><span className="portal-badge success">Yes</span></td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td><strong>House Master / Matron</strong></td>
-                  <td>Recurring</td>
-                  <td>$100.00 / month</td>
-                  <td><span className="portal-badge success">Yes</span></td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td><strong>Staff Award Cash Bonus</strong></td>
-                  <td>One-time</td>
-                  <td>Variable (By Award)</td>
-                  <td><span className="portal-badge success">Yes</span></td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td><strong>Acting Head Allowance</strong></td>
-                  <td>One-time</td>
-                  <td>$200.00 / month</td>
-                  <td><span className="portal-badge success">Yes</span></td>
-                </tr>
-              </tbody>
-            </table>
+            <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+              <div className="portal-table-scroll-hint">
+                <span><i className="fas fa-arrows-alt-h mr-1" /> Swipe horizontally to view rates & taxable status</span>
+                <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Scroll ➔</span>
+              </div>
+              <table className="portal-table" style={{ width: '100%', minWidth: 460, fontSize: '0.85rem' }}>
+                <thead>
+                  <tr style={{ background: '#f8fafc' }}>
+                    <th style={{ whiteSpace: 'nowrap' }}>Allowance Name</th>
+                    <th style={{ whiteSpace: 'nowrap' }}>Type</th>
+                    <th style={{ whiteSpace: 'nowrap' }}>Default Value</th>
+                    <th style={{ whiteSpace: 'nowrap' }}>Taxable</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td><strong>HOD Responsibility</strong></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>Recurring</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$150.00 / month</td>
+                    <td><span className="portal-badge success">Yes</span></td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td><strong>House Master / Matron</strong></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>Recurring</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$100.00 / month</td>
+                    <td><span className="portal-badge success">Yes</span></td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td><strong>Staff Award Cash Bonus</strong></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>One-time</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>Variable (By Award)</td>
+                    <td><span className="portal-badge success">Yes</span></td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td><strong>Acting Head Allowance</strong></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>One-time</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$200.00 / month</td>
+                    <td><span className="portal-badge success">Yes</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div className="portal-card" style={{ background: '#fff', borderRadius: 12, padding: 20, border: '1px solid #e2e8f0' }}>
             <h3 style={{ margin: '0 0 12px', fontSize: '1.1rem', fontWeight: 800, color: '#1e293b' }}>
               <i className="fas fa-minus-circle mr-2" style={{ color: '#dc2626' }} /> Configured Deductions Catalog
             </h3>
-            <table className="portal-table" style={{ width: '100%', fontSize: '0.85rem' }}>
-              <thead>
-                <tr style={{ background: '#f8fafc' }}>
-                  <th>Deduction Name</th>
-                  <th>Category</th>
-                  <th>Rate / Formula</th>
-                  <th>Enforcement</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td><strong>NSSA Pension</strong></td>
-                  <td>Statutory</td>
-                  <td>4.5% of min(Gross, $700)</td>
-                  <td><span className="portal-badge danger">Mandatory</span></td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td><strong>PAYE Income Tax</strong></td>
-                  <td>Statutory</td>
-                  <td>2026 Progressive Bands</td>
-                  <td><span className="portal-badge danger">Mandatory</span></td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td><strong>AIDS Levy</strong></td>
-                  <td>Statutory</td>
-                  <td>3% of Net PAYE</td>
-                  <td><span className="portal-badge danger">Mandatory</span></td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td><strong>NEC Education Sector</strong></td>
-                  <td>Statutory</td>
-                  <td>1.5% of Gross Remuneration</td>
-                  <td><span className="portal-badge danger">Mandatory</span></td>
-                </tr>
-              </tbody>
-            </table>
+            <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+              <div className="portal-table-scroll-hint">
+                <span><i className="fas fa-arrows-alt-h mr-1" /> Swipe horizontally to view rates & enforcement</span>
+                <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Scroll ➔</span>
+              </div>
+              <table className="portal-table" style={{ width: '100%', minWidth: 460, fontSize: '0.85rem' }}>
+                <thead>
+                  <tr style={{ background: '#f8fafc' }}>
+                    <th style={{ whiteSpace: 'nowrap' }}>Deduction Name</th>
+                    <th style={{ whiteSpace: 'nowrap' }}>Category</th>
+                    <th style={{ whiteSpace: 'nowrap' }}>Rate / Formula</th>
+                    <th style={{ whiteSpace: 'nowrap' }}>Enforcement</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td><strong>NSSA Pension</strong></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>Statutory</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>4.5% of min(Gross, $700)</td>
+                    <td><span className="portal-badge danger">Mandatory</span></td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td><strong>PAYE Income Tax</strong></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>Statutory</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>2026 Progressive Bands</td>
+                    <td><span className="portal-badge danger">Mandatory</span></td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td><strong>AIDS Levy</strong></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>Statutory</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>3% of Net PAYE</td>
+                    <td><span className="portal-badge danger">Mandatory</span></td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td><strong>NEC Education Sector</strong></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>Statutory</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>1.5% of Gross Remuneration</td>
+                    <td><span className="portal-badge danger">Mandatory</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -869,8 +868,8 @@ export default function PayrollList() {
           ══════════════════════════════════════════════════════════════════════ */}
       {activeTab === 'overtime' && (
         <div className="portal-card" style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 20 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-            <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
+            <div style={{ minWidth: 0, flex: '1 1 240px' }}>
               <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: '#1e293b' }}>
                 Attendance & Timetable Overtime Link
               </h3>
@@ -881,40 +880,46 @@ export default function PayrollList() {
             <button
               onClick={() => showToast('All overtime records synchronized into current draft run', 'success')}
               className="portal-btn-primary"
-              style={{ background: '#16a34a' }}
+              style={{ background: '#16a34a', flexShrink: 0, padding: '8px 14px', fontSize: '0.85rem' }}
             >
               <i className="fas fa-check-circle mr-2" /> Approve All & Apply to Draft
             </button>
           </div>
 
-          <PaginatedTable className="portal-table" style={{ width: '100%', fontSize: '0.88rem' }}>
-            <thead>
-              <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
-                <th>Staff Member</th>
-                <th>Role</th>
-                <th>Expected Hours</th>
-                <th>Actual Clocked</th>
-                <th>Overtime (1.5x)</th>
-                <th>Hourly Rate</th>
-                <th>Overtime Pay</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {overtimeList.map(o => (
-                <tr key={o.staffId} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ fontWeight: 700 }}>{o.name}</td>
-                  <td>{o.role}</td>
-                  <td>{o.expectedHours} hrs</td>
-                  <td><strong>{o.actualHours} hrs</strong></td>
-                  <td style={{ color: '#0369a1', fontWeight: 700 }}>+{o.overtimeHours} hrs</td>
-                  <td>${o.hourlyRate}/hr</td>
-                  <td style={{ color: '#15803d', fontWeight: 800 }}>+${o.overtimePay.toFixed(2)}</td>
-                  <td><span className="portal-badge success">Synced</span></td>
+          <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+            <div className="portal-table-scroll-hint">
+              <span><i className="fas fa-arrows-alt-h mr-1" /> Swipe horizontally to view overtime hours & pay</span>
+              <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Scroll ➔</span>
+            </div>
+            <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 840, fontSize: '0.88rem' }}>
+              <thead>
+                <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
+                  <th style={{ whiteSpace: 'nowrap' }}>Staff Member</th>
+                  <th style={{ whiteSpace: 'nowrap' }}>Role</th>
+                  <th style={{ whiteSpace: 'nowrap' }}>Expected Hours</th>
+                  <th style={{ whiteSpace: 'nowrap' }}>Actual Clocked</th>
+                  <th style={{ whiteSpace: 'nowrap' }}>Overtime (1.5x)</th>
+                  <th style={{ whiteSpace: 'nowrap' }}>Hourly Rate</th>
+                  <th style={{ whiteSpace: 'nowrap' }}>Overtime Pay</th>
+                  <th style={{ whiteSpace: 'nowrap' }}>Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </PaginatedTable>
+              </thead>
+              <tbody>
+                {overtimeList.map(o => (
+                  <tr key={o.staffId} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{o.name}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{o.role}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{o.expectedHours} hrs</td>
+                    <td style={{ whiteSpace: 'nowrap' }}><strong>{o.actualHours} hrs</strong></td>
+                    <td style={{ color: '#0369a1', fontWeight: 700, whiteSpace: 'nowrap' }}>+{o.overtimeHours} hrs</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>${o.hourlyRate}/hr</td>
+                    <td style={{ color: '#15803d', fontWeight: 800, whiteSpace: 'nowrap' }}>+${o.overtimePay.toFixed(2)}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}><span className="portal-badge success">Synced</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </PaginatedTable>
+          </div>
         </div>
       )}
 
@@ -931,54 +936,60 @@ export default function PayrollList() {
               Tax is calculated on gross after deducting employee NSSA (capped at $700 insurable earnings). A $100/mo tax credit is applied after the banded calculation, floored at zero.
             </p>
 
-            <table className="portal-table" style={{ width: '100%', fontSize: '0.88rem' }}>
-              <thead>
-                <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
-                  <th>Band</th>
-                  <th>Monthly Income Range (USD)</th>
-                  <th>Tax Rate</th>
-                  <th>Max Tax in Band</th>
-                  <th>Cumulative Tax Ceiling</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td><strong>Band 1</strong></td>
-                  <td>$0.00 – $100.00</td>
-                  <td><strong>0%</strong> (Tax Free)</td>
-                  <td>$0.00</td>
-                  <td>$0.00</td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td><strong>Band 2</strong></td>
-                  <td>$100.01 – $3,000.00</td>
-                  <td><strong>20%</strong></td>
-                  <td>$580.00</td>
-                  <td>$580.00</td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td><strong>Band 3</strong></td>
-                  <td>$3,000.01 – $6,000.00</td>
-                  <td><strong>25%</strong></td>
-                  <td>$750.00</td>
-                  <td>$1,330.00</td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td><strong>Band 4</strong></td>
-                  <td>$6,000.01 – $10,000.00</td>
-                  <td><strong>30%</strong></td>
-                  <td>$1,200.00</td>
-                  <td>$2,530.00</td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td><strong>Band 5</strong></td>
-                  <td>$10,000.01 and Above</td>
-                  <td><strong>40%</strong></td>
-                  <td>Uncapped</td>
-                  <td>Progressive @ 40%</td>
-                </tr>
-              </tbody>
-            </table>
+            <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+              <div className="portal-table-scroll-hint">
+                <span><i className="fas fa-arrows-alt-h mr-1" /> Swipe horizontally to view tax bands & ceilings</span>
+                <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Scroll ➔</span>
+              </div>
+              <table className="portal-table" style={{ width: '100%', minWidth: 640, fontSize: '0.88rem' }}>
+                <thead>
+                  <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
+                    <th style={{ whiteSpace: 'nowrap' }}>Band</th>
+                    <th style={{ whiteSpace: 'nowrap' }}>Monthly Income Range (USD)</th>
+                    <th style={{ whiteSpace: 'nowrap' }}>Tax Rate</th>
+                    <th style={{ whiteSpace: 'nowrap' }}>Max Tax in Band</th>
+                    <th style={{ whiteSpace: 'nowrap' }}>Cumulative Tax Ceiling</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td><strong>Band 1</strong></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$0.00 – $100.00</td>
+                    <td style={{ whiteSpace: 'nowrap' }}><strong>0%</strong> (Tax Free)</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$0.00</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$0.00</td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td><strong>Band 2</strong></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$100.01 – $3,000.00</td>
+                    <td style={{ whiteSpace: 'nowrap' }}><strong>20%</strong></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$580.00</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$580.00</td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td><strong>Band 3</strong></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$3,000.01 – $6,000.00</td>
+                    <td style={{ whiteSpace: 'nowrap' }}><strong>25%</strong></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$750.00</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$1,330.00</td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td><strong>Band 4</strong></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$6,000.01 – $10,000.00</td>
+                    <td style={{ whiteSpace: 'nowrap' }}><strong>30%</strong></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$1,200.00</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$2,530.00</td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td><strong>Band 5</strong></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$10,000.01 and Above</td>
+                    <td style={{ whiteSpace: 'nowrap' }}><strong>40%</strong></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>Uncapped</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>Progressive @ 40%</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -988,8 +999,8 @@ export default function PayrollList() {
           ══════════════════════════════════════════════════════════════════════ */}
       {activeTab === 'payslips' && (
         <div className="portal-card" style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 24 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-            <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
+            <div style={{ minWidth: 0, flex: '1 1 240px' }}>
               <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: '#1e293b' }}>
                 Batch Payslips & Bank Payment Disbursements
               </h3>
@@ -997,14 +1008,14 @@ export default function PayrollList() {
                 Disburse approved salaries via bank batch file and publish digital payslips to staff portal.
               </p>
             </div>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={handleBankExport} className="portal-btn-primary" style={{ background: '#0284c7' }}>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button onClick={handleBankExport} className="portal-btn-primary" style={{ background: '#0284c7', flexShrink: 0 }}>
                 <i className="fas fa-download mr-2" /> Download Bank Batch CSV
               </button>
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 16 }}>
             {entries.slice(0, 8).map(e => (
               <div key={e.id} style={{ border: '1px solid #e2e8f0', borderRadius: 10, padding: 16, background: '#f8fafc' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -1035,59 +1046,65 @@ export default function PayrollList() {
             <h3 style={{ margin: '0 0 14px', fontSize: '1.2rem', fontWeight: 800, color: '#1e293b' }}>
               Double-Entry General Ledger Journal Voucher (Preview)
             </h3>
-            <table className="portal-table" style={{ width: '100%', fontSize: '0.88rem' }}>
-              <thead>
-                <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
-                  <th>Account Code</th>
-                  <th>Account Title</th>
-                  <th>Type</th>
-                  <th>Debit (USD)</th>
-                  <th>Credit (USD)</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td><strong>5010</strong></td>
-                  <td>Salaries & Wages Expense (Academic/Teaching)</td>
-                  <td><span className="portal-badge info">EXPENSE</span></td>
-                  <td style={{ fontWeight: 800, color: '#0369a1' }}>${stats.totalGross.toFixed(2)}</td>
-                  <td>$0.00</td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td><strong>5017</strong></td>
-                  <td>NSSA Employer Statutory Contribution Expense</td>
-                  <td><span className="portal-badge info">EXPENSE</span></td>
-                  <td style={{ fontWeight: 800, color: '#0369a1' }}>${stats.totalNSSA.toFixed(2)}</td>
-                  <td>$0.00</td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td><strong>2020</strong></td>
-                  <td>PAYE Tax Payable (ZIMRA) + AIDS Levy</td>
-                  <td><span className="portal-badge warning">LIABILITY</span></td>
-                  <td>$0.00</td>
-                  <td style={{ fontWeight: 800, color: '#b91c1c' }}>${(stats.totalPAYE + stats.totalAidsLevy).toFixed(2)}</td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td><strong>2030</strong></td>
-                  <td>NSSA Pension Contributions Payable (Employee + Employer)</td>
-                  <td><span className="portal-badge warning">LIABILITY</span></td>
-                  <td>$0.00</td>
-                  <td style={{ fontWeight: 800, color: '#b91c1c' }}>${(stats.totalNSSA * 2).toFixed(2)}</td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td><strong>2200</strong></td>
-                  <td>Accrued Salaries & Wages (Net Wages Payable)</td>
-                  <td><span className="portal-badge warning">LIABILITY</span></td>
-                  <td>$0.00</td>
-                  <td style={{ fontWeight: 800, color: '#b91c1c' }}>${stats.totalNet.toFixed(2)}</td>
-                </tr>
-                <tr style={{ background: '#f8fafc', fontWeight: 900 }}>
-                  <td colSpan={3}>BALANCED JOURNAL TOTALS</td>
-                  <td style={{ color: '#0369a1' }}>${(stats.totalGross + stats.totalNSSA).toFixed(2)}</td>
-                  <td style={{ color: '#b91c1c' }}>${(stats.totalGross + stats.totalNSSA).toFixed(2)}</td>
-                </tr>
-              </tbody>
-            </table>
+            <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+              <div className="portal-table-scroll-hint">
+                <span><i className="fas fa-arrows-alt-h mr-1" /> Swipe horizontally to view Debit & Credit GL postings</span>
+                <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Scroll ➔</span>
+              </div>
+              <table className="portal-table" style={{ width: '100%', minWidth: 700, fontSize: '0.88rem' }}>
+                <thead>
+                  <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
+                    <th style={{ whiteSpace: 'nowrap' }}>Account Code</th>
+                    <th style={{ whiteSpace: 'nowrap' }}>Account Title</th>
+                    <th style={{ whiteSpace: 'nowrap' }}>Type</th>
+                    <th style={{ whiteSpace: 'nowrap' }}>Debit (USD)</th>
+                    <th style={{ whiteSpace: 'nowrap' }}>Credit (USD)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td style={{ whiteSpace: 'nowrap' }}><strong>5010</strong></td>
+                    <td>Salaries & Wages Expense (Academic/Teaching)</td>
+                    <td style={{ whiteSpace: 'nowrap' }}><span className="portal-badge info">EXPENSE</span></td>
+                    <td style={{ fontWeight: 800, color: '#0369a1', whiteSpace: 'nowrap' }}>${stats.totalGross.toFixed(2)}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$0.00</td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td style={{ whiteSpace: 'nowrap' }}><strong>5017</strong></td>
+                    <td>NSSA Employer Statutory Contribution Expense</td>
+                    <td style={{ whiteSpace: 'nowrap' }}><span className="portal-badge info">EXPENSE</span></td>
+                    <td style={{ fontWeight: 800, color: '#0369a1', whiteSpace: 'nowrap' }}>${stats.totalNSSA.toFixed(2)}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$0.00</td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td style={{ whiteSpace: 'nowrap' }}><strong>2020</strong></td>
+                    <td>PAYE Tax Payable (ZIMRA) + AIDS Levy</td>
+                    <td style={{ whiteSpace: 'nowrap' }}><span className="portal-badge warning">LIABILITY</span></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$0.00</td>
+                    <td style={{ fontWeight: 800, color: '#b91c1c', whiteSpace: 'nowrap' }}>${(stats.totalPAYE + stats.totalAidsLevy).toFixed(2)}</td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td style={{ whiteSpace: 'nowrap' }}><strong>2030</strong></td>
+                    <td>NSSA Pension Contributions Payable (Employee + Employer)</td>
+                    <td style={{ whiteSpace: 'nowrap' }}><span className="portal-badge warning">LIABILITY</span></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$0.00</td>
+                    <td style={{ fontWeight: 800, color: '#b91c1c', whiteSpace: 'nowrap' }}>${(stats.totalNSSA * 2).toFixed(2)}</td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td style={{ whiteSpace: 'nowrap' }}><strong>2200</strong></td>
+                    <td>Accrued Salaries & Wages (Net Wages Payable)</td>
+                    <td style={{ whiteSpace: 'nowrap' }}><span className="portal-badge warning">LIABILITY</span></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>$0.00</td>
+                    <td style={{ fontWeight: 800, color: '#b91c1c', whiteSpace: 'nowrap' }}>${stats.totalNet.toFixed(2)}</td>
+                  </tr>
+                  <tr style={{ background: '#f8fafc', fontWeight: 900 }}>
+                    <td colSpan={3} style={{ whiteSpace: 'nowrap' }}>BALANCED JOURNAL TOTALS</td>
+                    <td style={{ color: '#0369a1', whiteSpace: 'nowrap' }}>${(stats.totalGross + stats.totalNSSA).toFixed(2)}</td>
+                    <td style={{ color: '#b91c1c', whiteSpace: 'nowrap' }}>${(stats.totalGross + stats.totalNSSA).toFixed(2)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

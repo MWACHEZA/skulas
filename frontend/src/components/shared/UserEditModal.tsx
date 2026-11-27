@@ -758,33 +758,186 @@ const UserEditModal: React.FC<UserEditModalProps> = ({
   };
 
   return (
-    <div className="portal-modal-overlay">
-      <div className="portal-modal user-edit-modal" style={{ position: 'relative', width: '95%', maxWidth: '800px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        <div className="modal-header" style={{ position: 'relative' }}>
-          <div className="header-titles">
-            <h2>Edit User Profile</h2>
-            <span>{user.staffId || user.studentId || user.id}</span>
+    <div className="portal-modal-overlay" style={{ zIndex: 9999, background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)' }}>
+      <style>{`
+        .user-edit-v2 {
+          border-radius: 18px !important;
+          border: 1px solid #e2e8f0 !important;
+          box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.35) !important;
+          background: #ffffff !important;
+        }
+        .user-edit-v2 .v2-tabs {
+          display: flex;
+          overflow-x: auto;
+          gap: 6px;
+          padding: 12px 24px;
+          background: #f1f5f9;
+          border-bottom: 1px solid #e2e8f0;
+          flex-shrink: 0;
+        }
+        .user-edit-v2 .v2-tab-btn {
+          white-space: nowrap;
+          flex-shrink: 0;
+          padding: 8px 14px;
+          border-radius: 10px;
+          border: none;
+          background: transparent;
+          color: #475569;
+          font-size: 0.84rem;
+          font-weight: 600;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          transition: all 0.15s ease;
+        }
+        .user-edit-v2 .v2-tab-btn.active {
+          background: #0f172a;
+          color: #ffffff;
+          font-weight: 700;
+          box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+        }
+        .user-edit-v2 .v2-tab-btn.active i {
+          color: #60a5fa;
+        }
+        .user-edit-v2 .v2-body {
+          background: #f8fafc;
+          padding: 20px 24px !important;
+        }
+        .user-edit-v2 .modal-form-grid {
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          border-radius: 14px;
+          padding: 20px;
+        }
+        .user-edit-v2 .form-group label {
+          display: block;
+          font-size: 0.72rem;
+          font-weight: 700;
+          color: #475569;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+          margin-bottom: 6px;
+        }
+        .user-edit-v2 .form-control {
+          width: 100%;
+          border-radius: 10px !important;
+          border: 1px solid #cbd5e1 !important;
+          padding: 9px 12px !important;
+          font-size: 0.88rem !important;
+          background: #ffffff !important;
+          color: #0f172a !important;
+        }
+        .user-edit-v2 .form-control:focus {
+          outline: none;
+          border-color: #2563eb !important;
+          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
+        }
+      `}</style>
+      <div className="portal-modal user-edit-modal user-edit-v2" style={{ position: 'relative', width: '95%', maxWidth: '840px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div style={{
+          background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+          padding: '20px 24px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexShrink: 0
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div style={{
+              width: 44,
+              height: 44,
+              borderRadius: 12,
+              background: 'rgba(59, 130, 246, 0.2)',
+              border: '1px solid rgba(96, 165, 250, 0.35)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#60a5fa',
+              fontSize: '1.1rem'
+            }}>
+              <i className="fas fa-user-edit"></i>
+            </div>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <h2 style={{ margin: 0, fontSize: '1.18rem', fontWeight: 700, color: '#ffffff' }}>
+                  Edit User Profile
+                </h2>
+                <span style={{
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  padding: '3px 10px',
+                  borderRadius: 999,
+                  background: 'rgba(255,255,255,0.12)',
+                  color: '#e2e8f0'
+                }}>
+                  {user.role?.replace('_', ' ')}
+                </span>
+              </div>
+              <span style={{ fontSize: '0.8rem', color: '#94a3b8', display: 'block', marginTop: 2 }}>
+                {user.name || 'User'} &bull; {user.staffId || user.studentId || user.id}
+              </span>
+            </div>
           </div>
-          <button className="close-modal" onClick={onClose}>&times;</button>
+          <button
+            type="button"
+            onClick={onClose}
+            style={{
+              background: 'rgba(255, 255, 255, 0.08)',
+              border: '1px solid rgba(255, 255, 255, 0.12)',
+              color: '#e2e8f0',
+              width: 34,
+              height: 34,
+              borderRadius: '50%',
+              fontSize: '1.15rem',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+          >
+            &times;
+          </button>
         </div>
-        
-        <div className="modal-tabs">
-          <button className={`tab-btn ${activeTab === 'basic' ? 'active' : ''}`} onClick={() => setActiveTab('basic')}>Basic Info</button>
-          <button className={`tab-btn ${activeTab === 'personal' ? 'active' : ''}`} onClick={() => setActiveTab('personal')}>Personal Details</button>
-          <button className={`tab-btn ${activeTab === 'roles' ? 'active' : ''}`} onClick={() => setActiveTab('roles')}>Roles & Access</button>
-          {isStaff && <button className={`tab-btn ${activeTab === 'hr' ? 'active' : ''}`} onClick={() => setActiveTab('hr')}>HR & Payroll</button>}
-          <button className={`tab-btn ${activeTab === 'extra' ? 'active' : ''}`} onClick={() => setActiveTab('extra')}>{user.role === 'STUDENT' ? 'Academic Details' : 'Professional'}</button>
+
+        <div className="v2-tabs">
+          <button type="button" className={`v2-tab-btn ${activeTab === 'basic' ? 'active' : ''}`} onClick={() => setActiveTab('basic')}>
+            <i className="fas fa-id-card"></i> Basic Info
+          </button>
+          <button type="button" className={`v2-tab-btn ${activeTab === 'personal' ? 'active' : ''}`} onClick={() => setActiveTab('personal')}>
+            <i className="fas fa-user"></i> Personal Details
+          </button>
+          <button type="button" className={`v2-tab-btn ${activeTab === 'roles' ? 'active' : ''}`} onClick={() => setActiveTab('roles')}>
+            <i className="fas fa-shield-alt"></i> Roles &amp; Access
+          </button>
+          {isStaff && (
+            <button type="button" className={`v2-tab-btn ${activeTab === 'hr' ? 'active' : ''}`} onClick={() => setActiveTab('hr')}>
+              <i className="fas fa-briefcase"></i> HR &amp; Payroll
+            </button>
+          )}
+          <button type="button" className={`v2-tab-btn ${activeTab === 'extra' ? 'active' : ''}`} onClick={() => setActiveTab('extra')}>
+            <i className={`fas ${user.role === 'STUDENT' ? 'fa-graduation-cap' : 'fa-award'}`}></i> {user.role === 'STUDENT' ? 'Academic Details' : 'Professional'}
+          </button>
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
-          <div className="modal-body" style={{ flex: 1, overflowY: 'auto', padding: '20px 25px' }}>
+          <div className="modal-body v2-body" style={{ flex: 1, overflowY: 'auto' }}>
             {renderTabContent()}
           </div>
-          
-          <div className="modal-footer">
-            <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
-            <button type="submit" className="btn btn-primary" disabled={loading}>
-              {loading ? <i className="fas fa-spinner fa-spin"></i> : 'Save Changes'}
+
+          <div style={{
+            padding: '14px 24px',
+            background: '#ffffff',
+            borderTop: '1px solid #e2e8f0',
+            display: 'flex',
+            justifyContent: 'flex-end',
+            gap: 10,
+            flexShrink: 0
+          }}>
+            <button type="button" className="portal-btn-secondary" style={{ borderRadius: 10, padding: '9px 18px', fontWeight: 600 }} onClick={onClose}>Cancel</button>
+            <button type="submit" className="portal-btn-primary" style={{ borderRadius: 10, padding: '9px 20px', fontWeight: 700 }} disabled={loading}>
+              {loading ? <i className="fas fa-spinner fa-spin"></i> : <><i className="fas fa-save" style={{ marginRight: 6 }}></i>Save Changes</>}
             </button>
           </div>
         </form>

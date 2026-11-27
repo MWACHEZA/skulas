@@ -371,8 +371,8 @@ export default function AdminAssetMaintenance() {
           gap: '14px'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: '280px' }}>
-          <div style={{ position: 'relative', flex: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: '1 1 min(100%, 240px)', minWidth: 0, flexWrap: 'wrap' }}>
+          <div style={{ position: 'relative', flex: '1 1 min(100%, 200px)', minWidth: 0 }}>
             <i className="fas fa-search" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }}></i>
             <input
               type="text"
@@ -398,7 +398,7 @@ export default function AdminAssetMaintenance() {
         </div>
 
         {/* Status Filter Buttons */}
-        <div style={{ display: 'flex', gap: '6px' }}>
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
           {(['ALL', 'Scheduled', 'Overdue', 'Completed'] as const).map(st => (
             <button
               key={st}

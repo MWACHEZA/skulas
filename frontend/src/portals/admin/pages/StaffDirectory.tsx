@@ -304,7 +304,7 @@ export default function StaffDirectory() {
   }, [selectedUser]);
 
   return (
-    <div className="portal-container" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '4px 0', maxWidth: '1400px', margin: '0 auto' }}>
       {/* Header */}
       <div className="portal-page-header" style={{ marginBottom: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
         <div>
@@ -322,7 +322,6 @@ export default function StaffDirectory() {
             data={filteredUsers}
             columns={exportColumns}
             filename={`Staff_Directory_${activeTab}_${new Date().toISOString().split('T')[0]}`}
-            className="portal-btn-secondary"
           />
           <button 
             className="portal-btn-secondary"
@@ -388,11 +387,12 @@ export default function StaffDirectory() {
       <div
         style={{
           display: 'flex',
-          gap: 6,
+          flexWrap: 'wrap',
+          gap: 4,
           borderBottom: '2px solid #e2e8f0',
           marginBottom: 20,
           background: '#fff',
-          padding: '8px 12px 0 12px',
+          padding: '8px 10px 0 10px',
           borderRadius: '12px 12px 0 0',
           alignItems: 'center',
           boxShadow: '0 1px 2px rgba(0,0,0,0.02)',
@@ -412,16 +412,16 @@ export default function StaffDirectory() {
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 8,
-                padding: '10px 16px',
+                gap: 6,
+                padding: '9px 11px',
                 border: 'none',
-                background: 'none',
+                background: isActive ? '#f0f9ff' : 'none',
+                borderRadius: '8px 8px 0 0',
                 cursor: 'pointer',
                 fontWeight: isActive ? 700 : 500,
                 color: isActive ? '#0284c7' : '#64748b',
                 borderBottom: isActive ? '3px solid #0284c7' : '3px solid transparent',
-                marginBottom: '-2px',
-                fontSize: '0.92rem',
+                fontSize: '0.84rem',
                 whiteSpace: 'nowrap',
                 transition: 'all 0.15s ease'
               }}
@@ -585,12 +585,12 @@ export default function StaffDirectory() {
             />
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, width: '100%' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 180px' }}>
               <label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#475569', whiteSpace: 'nowrap' }}>Department:</label>
               <select
                 className="portal-input"
-                style={{ minWidth: 160, padding: '7px 12px', fontSize: '0.85rem', borderRadius: 8, border: '1px solid #cbd5e1', background: '#fff' }}
+                style={{ width: '100%', minWidth: 120, padding: '7px 12px', fontSize: '0.85rem', borderRadius: 8, border: '1px solid #cbd5e1', background: '#fff' }}
                 value={departmentFilter}
                 onChange={(e) => {
                   setDepartmentFilter(e.target.value);
@@ -604,11 +604,11 @@ export default function StaffDirectory() {
               </select>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 150px' }}>
               <label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#475569', whiteSpace: 'nowrap' }}>Status:</label>
               <select
                 className="portal-input"
-                style={{ minWidth: 130, padding: '7px 12px', fontSize: '0.85rem', borderRadius: 8, border: '1px solid #cbd5e1', background: '#fff' }}
+                style={{ width: '100%', minWidth: 110, padding: '7px 12px', fontSize: '0.85rem', borderRadius: 8, border: '1px solid #cbd5e1', background: '#fff' }}
                 value={statusFilter}
                 onChange={(e) => {
                   setStatusFilter(e.target.value);
@@ -673,7 +673,7 @@ export default function StaffDirectory() {
                     <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '0.78rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Department</th>
                     <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '0.78rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Specialty / Allocations</th>
                     <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '0.78rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Status</th>
-                    <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '0.78rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', position: 'sticky', right: 0, background: '#f8fafc', zIndex: 3, boxShadow: '-3px 0 6px rgba(0,0,0,0.04)' }}>Actions</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '0.78rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', background: '#f8fafc' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -713,8 +713,8 @@ export default function StaffDirectory() {
                           </div>
                         </td>
 
-                        <td style={{ padding: '14px 16px' }}>
-                          <span style={{ fontFamily: 'monospace', fontSize: '0.8rem', padding: '3px 8px', background: '#f1f5f9', borderRadius: 4, color: '#334155', border: '1px solid #e2e8f0', fontWeight: 600 }}>
+                        <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
+                          <span style={{ fontFamily: 'monospace', fontSize: '0.8rem', padding: '3px 8px', background: '#f1f5f9', borderRadius: 4, color: '#334155', border: '1px solid #e2e8f0', fontWeight: 600, whiteSpace: 'nowrap', display: 'inline-block' }}>
                             {member.staffId || '—'}
                           </span>
                         </td>
@@ -778,7 +778,7 @@ export default function StaffDirectory() {
                           )}
                         </td>
 
-                        <td style={{ padding: '14px 16px', textAlign: 'right', position: 'sticky', right: 0, background: '#fff', zIndex: 2, boxShadow: '-3px 0 6px rgba(0,0,0,0.04)' }}>
+                        <td style={{ padding: '14px 16px', textAlign: 'right', background: '#fff', whiteSpace: 'nowrap' }}>
                           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                             <button
                               onClick={() => openDetail(member)}

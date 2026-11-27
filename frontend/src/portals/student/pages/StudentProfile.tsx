@@ -96,7 +96,7 @@ export default function StudentProfile() {
   const metadata = studentUser.metadata || {};
 
   return (
-    <div className="portal-container" style={{ maxWidth: 1200, margin: '0 auto', paddingBottom: 40 }}>
+    <div className="portal-container student-profile-page" style={{ maxWidth: 1200, margin: '0 auto', paddingBottom: 40 }}>
       {/* Hidden File Input */}
       <input
         type="file"
@@ -107,7 +107,7 @@ export default function StudentProfile() {
       />
 
       {/* Profile Identity Card */}
-      <div style={{
+      <div className="student-profile-hero" style={{
         background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
         borderRadius: 16,
         padding: '24px 28px',
@@ -198,7 +198,7 @@ export default function StudentProfile() {
           </div>
         </div>
 
-        <button
+        <button className="student-profile-hero-btn"
           onClick={() => setActiveTab('card')}
           style={{
             background: 'linear-gradient(135deg, #0284c7, #0369a1)',
@@ -220,7 +220,7 @@ export default function StudentProfile() {
       </div>
 
       {/* Tabs Row */}
-      <div style={{
+      <div className="student-profile-tabs" style={{
         display: 'flex',
         gap: 8,
         borderBottom: '1px solid #e2e8f0',
@@ -264,7 +264,7 @@ export default function StudentProfile() {
 
       {/* TAB 1: ACADEMIC & PERSONAL */}
       {activeTab === 'details' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 20 }}>
           <div className="portal-card" style={{ padding: 22 }}>
             <h3 style={{ margin: '0 0 16px', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
               <i className="fas fa-id-badge mr-2" style={{ color: '#2563eb' }}></i>Personal Record
@@ -331,7 +331,7 @@ export default function StudentProfile() {
 
       {/* TAB 3: BOARDING & HOUSE */}
       {activeTab === 'boarding' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 20 }}>
           <div className="portal-card" style={{ padding: 22 }}>
             <h3 style={{ margin: '0 0 16px', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
               <i className="fas fa-hotel mr-2" style={{ color: '#7c3aed' }}></i>Boarding Allocation
@@ -535,15 +535,67 @@ export default function StudentProfile() {
           </form>
         </div>
       )}
+    
+      <style>{`
+        @media (max-width: 640px) {
+          .student-profile-hero {
+            padding: 16px !important;
+            gap: 14px !important;
+          }
+          .student-profile-hero-btn {
+            width: 100% !important;
+            justify-content: center !important;
+          }
+          .student-profile-tabs {
+            gap: 6px !important;
+            padding-bottom: 8px !important;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+          }
+          .student-profile-tabs::-webkit-scrollbar {
+            display: none;
+          }
+          .student-profile-tabs button {
+            padding: 7px 12px !important;
+            font-size: 0.8rem !important;
+          }
+        }
+      `}</style>
+    
+      <style>{`
+        @media (max-width: 640px) {
+          .student-profile-hero {
+            padding: 16px !important;
+            gap: 14px !important;
+          }
+          .student-profile-hero-btn {
+            width: 100% !important;
+            justify-content: center !important;
+          }
+          .student-profile-tabs {
+            gap: 6px !important;
+            padding-bottom: 8px !important;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+          }
+          .student-profile-tabs::-webkit-scrollbar {
+            display: none;
+          }
+          .student-profile-tabs button {
+            padding: 7px 12px !important;
+            font-size: 0.8rem !important;
+          }
+        }
+      `}</style>
     </div>
   );
 }
 
 function DetailRow({ label, value }: { label: string; value?: any }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid #f1f5f9', gap: 12, flexWrap: 'wrap' }}>
       <span style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 600 }}>{label}:</span>
-      <span style={{ fontSize: '0.88rem', fontWeight: 700, color: '#1e293b' }}>{value || '—'}</span>
+      <span style={{ fontSize: '0.88rem', fontWeight: 700, color: '#1e293b', textAlign: 'right', wordBreak: 'break-word' }}>{value || '—'}</span>
     </div>
   );
 }

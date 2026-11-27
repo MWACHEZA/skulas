@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Timetable from './Timetable';
 import Holiday from './Holiday';
+import AcademicCalendarPage from './AcademicCalendarPage';
 import api from '../../../lib/api';
 import { SkeletonLoader } from '../../../components/shared';
 import { useToast } from '../../../context/ToastContext';
@@ -46,38 +47,63 @@ const DEFAULT_BELL_TIMES: BellPeriod[] = [
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 const TEACHING_PERIODS = [1, 2, 3, 4, 5, 6, 7, 8];
 
+interface ClassItem {
+  id: string;
+  name: string;
+  level?: string;
+}
+
+interface TeacherItem {
+  id: string;
+  name?: string;
+  user?: { name?: string };
+}
+
+interface RawTimetableSlot {
+  id: string;
+  dayOfWeek: number;
+  startTime: string;
+  subjectId?: string;
+  room?: string;
+  subject?: { name?: string };
+  class?: {
+    name?: string;
+    teacher?: { user?: { name?: string } };
+    subjectTeachers?: Array<{
+      subjectId?: string;
+      teacher?: { user?: { name?: string } };
+    }>;
+  };
+}
+
 function MasterTimetableGrid() {
   const { showToast } = useToast();
   const [filterMode, setFilterMode] = useState<'CLASS' | 'TEACHER' | 'ROOM'>('CLASS');
   const [selectedEntity, setSelectedEntity] = useState<string>('');
   const [showBellTimesModal, setShowBellTimesModal] = useState(false);
-  const [bellTimes, setBellTimes] = useState<BellPeriod[]>(DEFAULT_BELL_TIMES);
+  const [bellTimes] = useState<BellPeriod[]>(DEFAULT_BELL_TIMES);
 
   // Live Database State
   const [loading, setLoading] = useState(true);
-  const [classesList, setClassesList] = useState<any[]>([]);
-  const [teachersList, setTeachersList] = useState<any[]>([]);
-  const [subjectsList, setSubjectsList] = useState<any[]>([]);
-  const [rawSlots, setRawSlots] = useState<any[]>([]);
+  const [classesList, setClassesList] = useState<ClassItem[]>([]);
+  const [teachersList, setTeachersList] = useState<TeacherItem[]>([]);
+  const [rawSlots, setRawSlots] = useState<RawTimetableSlot[]>([]);
 
   const fetchMasterData = useCallback(async () => {
     try {
       setLoading(true);
-      const [clsRes, teaRes, subRes, masterRes] = await Promise.all([
+      const [clsRes, teaRes, masterRes] = await Promise.all([
         api.get('/api/classes').catch(() => ({ data: [] })),
         api.get('/api/teachers').catch(() => ({ data: { teachers: [] } })),
-        api.get('/api/subjects').catch(() => ({ data: [] })),
         api.get('/api/timetable/master').catch(() => ({ data: [] }))
       ]);
 
       const cList = Array.isArray(clsRes.data) ? clsRes.data : [];
       const tList = teaRes.data?.teachers || (Array.isArray(teaRes.data) ? teaRes.data : []);
-      const sList = Array.isArray(subRes.data) ? subRes.data : [];
       const mList = Array.isArray(masterRes.data) ? masterRes.data : [];
 
       setClassesList(cList);
       setTeachersList(tList);
-      setSubjectsList(sList);
       setRawSlots(mList);
 
       if (cList.length > 0 && !selectedEntity) {
@@ -112,7 +138,7 @@ function MasterTimetableGrid() {
       }
 
       // Resolve teacher
-      const assignedTeacher = s.class?.subjectTeachers?.find((st: any) => st.subjectId === s.subjectId)?.teacher?.user?.name
+      const assignedTeacher = s.class?.subjectTeachers?.find(st => st.subjectId === s.subjectId)?.teacher?.user?.name
         || s.class?.teacher?.user?.name
         || 'Assigned Tutor';
 
@@ -157,7 +183,7 @@ function MasterTimetableGrid() {
 
   // Extract distinct rooms from raw slots
   const roomsList = useMemo(() => {
-    const set = new Set(rawSlots.map(s => s.room).filter(Boolean));
+    const set = new Set(rawSlots.map(s => s.room).filter((r): r is string => Boolean(r)));
     return Array.from(set);
   }, [rawSlots]);
 
@@ -277,7 +303,7 @@ function MasterTimetableGrid() {
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           {clashCount > 0 ? (
             <span style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', padding: '6px 12px', borderRadius: 8, fontSize: '0.85rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
               <i className="fas fa-exclamation-triangle"></i> {clashCount} Clash Detected
@@ -306,8 +332,8 @@ function MasterTimetableGrid() {
             <SkeletonLoader type="table" rows={6} columns={9} />
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table className="portal-table" style={{ width: '100%', margin: 0, fontSize: '0.85rem', textAlign: 'center' }}>
+          <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <table className="portal-table" style={{ width: '100%', minWidth: 960, margin: 0, fontSize: '0.85rem', textAlign: 'center' }}>
               <thead style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', color: '#334155' }}>
                 <tr>
                   <th style={{ padding: '12px 14px', textAlign: 'left', width: '130px' }}>Day \ Period</th>
@@ -383,8 +409,8 @@ function MasterTimetableGrid() {
               </div>
               <button onClick={() => setShowBellTimesModal(false)} className="close-modal">&times;</button>
             </div>
-            <div style={{ marginTop: 16 }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+            <div style={{ marginTop: 16, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+              <table style={{ width: '100%', minWidth: 480, borderCollapse: 'collapse', fontSize: '0.85rem' }}>
                 <thead>
                   <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', color: '#475569' }}>
                     <th style={{ padding: '8px 12px', textAlign: 'left' }}>Slot</th>
@@ -440,50 +466,103 @@ export default function AcademicsTimetable() {
   };
 
   return (
-    <>
-      <div className="portal-page-header" style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0 }}>Academic Timetable &amp; Institutional Calendar</h1>
-        <p style={{ margin: 0, color: '#64748b' }}>
-          Schedule master period slots across forms and classes, detect double-booking clashes, and maintain institutional term dates, holidays, and events.
-        </p>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {/* Executive Hero Header */}
+      <div style={{
+        background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+        borderRadius: 16,
+        padding: '26px 30px',
+        color: '#ffffff',
+        boxShadow: '0 10px 25px -5px rgba(15, 23, 42, 0.2)',
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 16
+      }}>
+        <div>
+          <div style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            background: 'rgba(59, 130, 246, 0.18)',
+            border: '1px solid rgba(96, 165, 250, 0.3)',
+            color: '#93c5fd',
+            padding: '4px 12px',
+            borderRadius: 999,
+            fontSize: '0.72rem',
+            fontWeight: 700,
+            letterSpacing: '0.06em',
+            textTransform: 'uppercase',
+            marginBottom: 10
+          }}>
+            <i className="fas fa-calendar-alt"></i>
+            Scheduling &amp; Institutional Calendar
+          </div>
+          <h1 style={{ fontSize: '1.55rem', fontWeight: 800, margin: 0, color: '#ffffff', letterSpacing: '-0.02em' }}>
+            Academic Timetable &amp; Institutional Calendar
+          </h1>
+          <p style={{ margin: '6px 0 0', color: '#94a3b8', fontSize: '0.9rem', maxWidth: 680 }}>
+            Schedule master period slots across classes, detect double-booking clashes, and maintain institutional term dates, holidays, and events.
+          </p>
+        </div>
       </div>
 
-      {/* Tabs */}
-      <div style={{ display: 'flex', gap: 8, borderBottom: '2px solid #e2e8f0', marginBottom: 24, flexWrap: 'wrap' }}>
+      {/* Segmented Pill Tabs */}
+      <div style={{
+        display: 'inline-flex',
+        gap: 6,
+        background: '#f1f5f9',
+        padding: 6,
+        borderRadius: 14,
+        border: '1px solid #e2e8f0',
+        flexWrap: 'wrap',
+        alignSelf: 'flex-start'
+      }}>
         {[
           { id: 'schedule', label: 'Weekly Timetable Schedule', icon: 'fas fa-calendar-alt' },
           { id: 'master-grid', label: 'Master Cross-Grid & Clash Matrix', icon: 'fas fa-th' },
           { id: 'calendar', label: 'Academic Calendar & Holidays', icon: 'fas fa-calendar-day' }
-        ].map(t => (
-          <button
-            key={t.id}
-            onClick={() => handleTabChange(t.id as TimetableTab)}
-            style={{
-              padding: '12px 20px',
-              border: 'none',
-              background: 'none',
-              borderBottom: activeTab === t.id ? '3px solid #0284c7' : '3px solid transparent',
-              color: activeTab === t.id ? '#0284c7' : '#64748b',
-              fontWeight: activeTab === t.id ? 800 : 600,
-              fontSize: '0.95rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8
-            }}
-          >
-            <i className={t.icon}></i>
-            {t.label}
-          </button>
-        ))}
+        ].map(t => {
+          const isActive = activeTab === t.id;
+          return (
+            <button
+              key={t.id}
+              onClick={() => handleTabChange(t.id as TimetableTab)}
+              style={{
+                padding: '10px 18px',
+                border: 'none',
+                borderRadius: 10,
+                background: isActive ? '#0f172a' : 'transparent',
+                color: isActive ? '#ffffff' : '#475569',
+                fontWeight: isActive ? 700 : 600,
+                fontSize: '0.88rem',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                boxShadow: isActive ? '0 2px 6px rgba(15, 23, 42, 0.15)' : 'none',
+                transition: 'all 0.15s ease'
+              }}
+            >
+              <i className={t.icon} style={{ color: isActive ? '#60a5fa' : '#64748b' }}></i>
+              {t.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Content */}
       <div>
         {activeTab === 'schedule' && <Timetable />}
         {activeTab === 'master-grid' && <MasterTimetableGrid />}
-        {activeTab === 'calendar' && <Holiday />}
+        {activeTab === 'calendar' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+            <AcademicCalendarPage />
+            <Holiday />
+          </div>
+        )}
       </div>
-    </>
+    </div>
   );
 }

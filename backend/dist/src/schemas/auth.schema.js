@@ -7,9 +7,10 @@ const zod_1 = require("zod");
  */
 exports.LoginSchema = zod_1.z.object({
     body: zod_1.z.object({
-        email: zod_1.z.string().email('Invalid email format').trim().toLowerCase(),
+        email: zod_1.z.string().trim().toLowerCase().email('Invalid email format'),
         password: zod_1.z.string().min(1, 'Password is required'),
         schoolCode: zod_1.z.string().optional(),
+        turnstileToken: zod_1.z.string().optional(),
     }),
 });
 /**
@@ -17,7 +18,8 @@ exports.LoginSchema = zod_1.z.object({
  */
 exports.RegisterUserSchema = zod_1.z.object({
     body: zod_1.z.object({
-        email: zod_1.z.string().email('Invalid email format').trim().toLowerCase(),
+        turnstileToken: zod_1.z.string().optional(),
+        email: zod_1.z.string().trim().toLowerCase().email('Invalid email format'),
         password: zod_1.z.string().min(8, 'Password must be at least 8 characters long'),
         name: zod_1.z.string().min(2, 'Name is too short'),
         role: zod_1.z.enum(['STUDENT', 'TEACHER', 'PARENT', 'SCHOOL_ADMIN', 'SUPER_ADMIN', 'BURSAR', 'LIBRARIAN', 'ANCILLARY', 'SUPPLIER', 'ALUMNI', 'CLINIC']),
@@ -101,6 +103,12 @@ exports.RegisterUserSchema = zod_1.z.object({
         // Extra fields passed from various forms
         firstName: zod_1.z.string().optional(),
         lastName: zod_1.z.string().optional(),
+        // Legal Compliance & Policy Consents
+        termsAccepted: zod_1.z.union([zod_1.z.boolean(), zod_1.z.string()]).optional(),
+        parentalConsent: zod_1.z.union([zod_1.z.boolean(), zod_1.z.string()]).optional(),
+        parentGuardianName: zod_1.z.string().optional(),
+        parentGuardianEmail: zod_1.z.string().optional(),
+        parentGuardianPhone: zod_1.z.string().optional(),
     }),
 });
 /**

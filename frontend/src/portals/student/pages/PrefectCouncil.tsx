@@ -286,10 +286,85 @@ export default function PrefectCouncil() {
   };
 
   return (
-    <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '24px 20px', minHeight: '100vh', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div style={{ maxWidth: '1280px', margin: '0 auto', padding: 'clamp(12px, 3.5vw, 24px)', minHeight: '100vh', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <style>{`
+        .prefect-kpi-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+          gap: 16px;
+        }
+        .prefect-tabs-row {
+          display: flex;
+          gap: 8px;
+          border-bottom: 1px solid #e2e8f0;
+          padding-bottom: 4px;
+          overflow-x: auto;
+          scrollbar-width: none;
+          -webkit-overflow-scrolling: touch;
+          flex-wrap: nowrap !important;
+        }
+        .prefect-tabs-row::-webkit-scrollbar {
+          display: none;
+        }
+        .prefect-tabs-row button {
+          flex-shrink: 0;
+          white-space: nowrap;
+        }
+        .prefect-day-pills {
+          display: flex;
+          gap: 8px;
+          align-items: center;
+          overflow-x: auto;
+          scrollbar-width: none;
+          -webkit-overflow-scrolling: touch;
+          flex-wrap: nowrap !important;
+        }
+        .prefect-day-pills::-webkit-scrollbar {
+          display: none;
+        }
+        .prefect-day-pills button {
+          flex-shrink: 0;
+          white-space: nowrap;
+        }
+        .prefect-category-pills {
+          display: flex;
+          gap: 8px;
+          align-items: center;
+          overflow-x: auto;
+          scrollbar-width: none;
+          -webkit-overflow-scrolling: touch;
+          flex-wrap: nowrap !important;
+        }
+        .prefect-category-pills::-webkit-scrollbar {
+          display: none;
+        }
+        .prefect-category-pills button {
+          flex-shrink: 0;
+          white-space: nowrap;
+        }
+        @media (max-width: 640px) {
+          .prefect-banner {
+            padding: 18px 16px !important;
+          }
+          .prefect-banner-title {
+            font-size: 1.45rem !important;
+          }
+          .prefect-kpi-grid {
+            grid-template-columns: repeat(2, 1fr) !important;
+            gap: 10px !important;
+          }
+          .prefect-kpi-card {
+            padding: 12px 14px !important;
+          }
+          .prefect-kpi-val {
+            font-size: 1.4rem !important;
+          }
+        }
+      `}</style>
       
       {/* ── EXECUTIVE BANNER ── */}
       <div
+        className="prefect-banner"
         style={{
           background: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #0f172a 100%)',
           borderRadius: '20px',
@@ -306,7 +381,7 @@ export default function PrefectCouncil() {
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'rgba(245, 158, 11, 0.2)', border: '1px solid rgba(245, 158, 11, 0.4)', padding: '4px 12px', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: 800, color: '#fbbf24', letterSpacing: '0.05em', marginBottom: '12px' }}>
               <i className="fas fa-award" /> STUDENT LEADERSHIP COMMAND CENTER
             </div>
-            <h1 style={{ margin: '0 0 8px', fontSize: '2.1rem', fontWeight: 900, color: '#ffffff', letterSpacing: '-0.02em' }}>
+            <h1 className="prefect-banner-title" style={{ margin: '0 0 8px', fontSize: '2.1rem', fontWeight: 900, color: '#ffffff', letterSpacing: '-0.02em' }}>
               {pageTitle}
             </h1>
             <p style={{ margin: 0, fontSize: '0.95rem', color: '#cbd5e1', lineHeight: 1.6 }}>
@@ -387,9 +462,9 @@ export default function PrefectCouncil() {
       </div>
 
       {/* ── 4 KPI LEADERSHIP CARDS ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
+      <div className="prefect-kpi-grid">
         {/* KPI 1 */}
-        <div style={{ background: '#ffffff', borderRadius: '16px', padding: '20px 22px', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.03)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <div className="prefect-kpi-card" style={{ background: '#ffffff', borderRadius: '16px', padding: '20px 22px', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.03)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748b' }}>Weekly Duty Slots</span>
             <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem' }}>
@@ -397,7 +472,7 @@ export default function PrefectCouncil() {
             </div>
           </div>
           <div style={{ margin: '14px 0 6px' }}>
-            <div style={{ fontSize: '1.9rem', fontWeight: 900, color: '#0f172a', lineHeight: 1 }}>
+            <div className="prefect-kpi-val" style={{ fontSize: '1.9rem', fontWeight: 900, color: '#0f172a', lineHeight: 1 }}>
               {duties.length}
             </div>
             <div style={{ fontSize: '0.8rem', color: '#16a34a', fontWeight: 600, marginTop: '4px' }}>
@@ -410,7 +485,7 @@ export default function PrefectCouncil() {
         </div>
 
         {/* KPI 2 */}
-        <div style={{ background: '#ffffff', borderRadius: '16px', padding: '20px 22px', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.03)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <div className="prefect-kpi-card" style={{ background: '#ffffff', borderRadius: '16px', padding: '20px 22px', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.03)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748b' }}>Council Meetings</span>
             <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#faf5ff', color: '#9333ea', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem' }}>
@@ -418,7 +493,7 @@ export default function PrefectCouncil() {
             </div>
           </div>
           <div style={{ margin: '14px 0 6px' }}>
-            <div style={{ fontSize: '1.9rem', fontWeight: 900, color: '#0f172a', lineHeight: 1 }}>
+            <div className="prefect-kpi-val" style={{ fontSize: '1.9rem', fontWeight: 900, color: '#0f172a', lineHeight: 1 }}>
               {meetings.length}
             </div>
             <div style={{ fontSize: '0.8rem', color: '#9333ea', fontWeight: 600, marginTop: '4px' }}>
@@ -431,7 +506,7 @@ export default function PrefectCouncil() {
         </div>
 
         {/* KPI 3 */}
-        <div style={{ background: '#ffffff', borderRadius: '16px', padding: '20px 22px', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.03)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <div className="prefect-kpi-card" style={{ background: '#ffffff', borderRadius: '16px', padding: '20px 22px', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.03)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748b' }}>Conduct Incidents</span>
             <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#fffbeb', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem' }}>
@@ -439,7 +514,7 @@ export default function PrefectCouncil() {
             </div>
           </div>
           <div style={{ margin: '14px 0 6px' }}>
-            <div style={{ fontSize: '1.9rem', fontWeight: 900, color: '#0f172a', lineHeight: 1 }}>
+            <div className="prefect-kpi-val" style={{ fontSize: '1.9rem', fontWeight: 900, color: '#0f172a', lineHeight: 1 }}>
               {reports.length}
             </div>
             <div style={{ fontSize: '0.8rem', color: '#d97706', fontWeight: 600, marginTop: '4px' }}>
@@ -452,7 +527,7 @@ export default function PrefectCouncil() {
         </div>
 
         {/* KPI 4 */}
-        <div style={{ background: '#ffffff', borderRadius: '16px', padding: '20px 22px', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.03)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <div className="prefect-kpi-card" style={{ background: '#ffffff', borderRadius: '16px', padding: '20px 22px', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.03)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748b' }}>Leadership Scope</span>
             <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#ecfdf5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem' }}>
@@ -460,7 +535,7 @@ export default function PrefectCouncil() {
             </div>
           </div>
           <div style={{ margin: '14px 0 6px' }}>
-            <div style={{ fontSize: '1.9rem', fontWeight: 900, color: '#0f172a', lineHeight: 1 }}>
+            <div className="prefect-kpi-val" style={{ fontSize: '1.9rem', fontWeight: 900, color: '#0f172a', lineHeight: 1 }}>
               {new Set(duties.map(d => d.zone)).size || 5}
             </div>
             <div style={{ fontSize: '0.8rem', color: '#059669', fontWeight: 600, marginTop: '4px' }}>
@@ -474,7 +549,7 @@ export default function PrefectCouncil() {
       </div>
 
       {/* ── TABS ROW ── */}
-      <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid #e2e8f0', paddingBottom: '4px', flexWrap: 'wrap' }}>
+      <div className="prefect-tabs-row">
         {[
           { id: 'roster', label: rosterLabel, icon: 'fa-clipboard-list', count: duties.length },
           { id: 'meetings', label: 'Council Proceedings & Minutes', icon: 'fa-book', count: meetings.length },
@@ -524,8 +599,8 @@ export default function PrefectCouncil() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {/* Day Pills & Search Bar */}
           <div style={{ background: '#ffffff', borderRadius: '16px', padding: '16px 20px', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#64748b', marginRight: '4px' }}>Day:</span>
+            <div className="prefect-day-pills">
+              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#64748b', marginRight: '4px', flexShrink: 0 }}>Day:</span>
               {['ALL', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Weekend'].map(d => (
                 <button
                   key={d}
@@ -589,7 +664,8 @@ export default function PrefectCouncil() {
                 )}
               </div>
             ) : (
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+              <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+              <table style={{ width: '100%', minWidth: '580px', borderCollapse: 'collapse', textAlign: 'left' }}>
                 <thead>
                   <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontSize: '0.825rem', fontWeight: 700 }}>
                     <th style={{ padding: '14px 20px' }}>Prefect / Student Leader</th>
@@ -645,6 +721,7 @@ export default function PrefectCouncil() {
                   })}
                 </tbody>
               </table>
+              </div>
             )}
 
             {/* Pagination footer */}
@@ -678,7 +755,7 @@ export default function PrefectCouncil() {
               )}
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: '16px' }}>
               {meetings.map(m => (
                 <div
                   key={m.id}
@@ -749,8 +826,8 @@ export default function PrefectCouncil() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {/* Category Filter Pills */}
           <div style={{ background: '#ffffff', borderRadius: '16px', padding: '16px 20px', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#64748b', marginRight: '4px' }}>Category:</span>
+            <div className="prefect-category-pills">
+              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#64748b', marginRight: '4px', flexShrink: 0 }}>Category:</span>
               {['ALL', 'Uniform Violation', 'Tardiness / Truancy', 'Littering', 'Disorderly Conduct', 'Respect of Property'].map(cat => (
                 <button
                   key={cat}
@@ -808,7 +885,7 @@ export default function PrefectCouncil() {
               </p>
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: '16px' }}>
               {filteredReports.map(report => (
                 <div
                   key={report.id}

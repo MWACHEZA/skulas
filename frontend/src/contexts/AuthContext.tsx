@@ -3,6 +3,9 @@ import React, { createContext, useContext, useState, useEffect, useCallback, typ
 export interface LinkedEntity {
   id: string; // studentId or schoolCode
   name: string; // studentName or schoolName
+  code?: string;
+  gradeLevel?: string;
+  className?: string;
   schoolCode: string;
   schoolName: string;
   schoolLogo?: string;
@@ -74,6 +77,8 @@ interface AuthUser {
   schoolBranding?: SchoolBranding;
   schoolPlan?: string;   // e.g. 'Starter' | 'Professional' | 'Enterprise'
   schoolType?: string;   // e.g. 'Primary', 'Secondary', 'Nursing School'
+  schoolBoardingMode?: 'day' | 'boarding' | 'day_and_boarding' | string | null;
+  schoolModules?: Record<string, boolean>;
   linkedEntities?: LinkedEntity[];
   createdAt?: string;
   updatedAt?: string;

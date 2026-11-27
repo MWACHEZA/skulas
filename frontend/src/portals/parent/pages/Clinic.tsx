@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../context/ToastContext';
-import api from '../../../lib/api';
+import api, { BASE_URL } from '../../../lib/api';
 import { SkeletonLoader } from '../../../components/shared';
 import TabbedPage, { type TabItem } from '../../../components/portals/shared/TabbedPage';
 
@@ -23,6 +23,17 @@ interface ClinicVisitItem {
 
 interface HealthProfileData {
   allergies: string[];
+  dietaryNotes?: string;
+  doctorNotes?: Array<{
+    id: string;
+    title: string;
+    allergies: string;
+    dietaryNotes: string;
+    doctorOrClinic: string;
+    fileUrl: string | null;
+    fileName: string | null;
+    uploadedAt: string;
+  }>;
   chronicConditions: string[];
   bloodGroup: string;
   measurements: {
@@ -95,7 +106,15 @@ export default function ParentClinic() {
   const [changeFieldLabel, setChangeFieldLabel] = useState('Allergies');
   const [changeNewValue, setChangeNewValue] = useState('');
   const [changeNote, setChangeNote] = useState('');
+  const [changeDoctorFile, setChangeDoctorFile] = useState<File | null>(null);
+  const [changeDoctorName, setChangeDoctorName] = useState('');
   const [submittingChange, setSubmittingChange] = useState(false);
+
+  const resolveMediaUrl = (url?: string | null) => {
+    if (!url) return '';
+    if (url.startsWith('http://') || url.startsWith('https://')) return url;
+    return `${BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
+  };
 
   // Fetch summary data
   const fetchData = useCallback(async () => {
@@ -112,37 +131,25 @@ export default function ParentClinic() {
       }
     } catch (err) {
       console.error('Failed to load parent clinic summary:', err);
-      // Fallback sensible defaults if server error occurs
-      setVisits([
-        {
-          id: 'v-def-1',
-          date: '22 Mar 2026',
-          time: '10:15 AM',
-          seenBy: 'Sister Sibanda (Campus Nurse)',
-          reason: 'Mild fever & headache',
-          treatment: 'Oral paracetamol administered, rested in sick bay with hydration',
-          status: 'Returned to class at 11:30 AM',
-          note: 'Temperature returned to normal, student felt refreshed.',
-          isEmergency: false
-        }
-      ]);
+      setVisits([]);
       setProfile({
-        allergies: ['Penicillin (Mild)', 'Peanuts (Awareness)'],
-        chronicConditions: ['Mild seasonal asthma — Inhaler in school bag'],
-        bloodGroup: 'O Positive (O+)',
+        allergies: [],
+        doctorNotes: [],
+        chronicConditions: [],
+        bloodGroup: 'Not Recorded',
         measurements: {
-          height: '158 cm',
-          weight: '52 kg',
-          bmi: '20.8 (Healthy Weight)',
-          lastRecorded: '15 Jan 2026'
+          height: '—',
+          weight: '—',
+          bmi: '—',
+          lastRecorded: '—'
         },
         immunisationStatus: {
           status: 'Complete',
           missing: []
         },
         emergencyContact: {
-          name: 'Mrs. S. Moyo',
-          number: '+263 77 123 4567',
+          name: 'Primary Guardian',
+          number: 'Not Recorded',
           relation: 'Primary Guardian'
         },
         pendingChangeRequests: []
@@ -213,6 +220,8 @@ export default function ParentClinic() {
     setChangeFieldLabel(label);
     setChangeNewValue(currentVal);
     setChangeNote('');
+    setChangeDoctorFile(null);
+    setChangeDoctorName('');
     setChangeModalOpen(true);
   };
 
@@ -226,32 +235,32 @@ export default function ParentClinic() {
 
     setSubmittingChange(true);
     try {
+      let uploadedFileUrl: string | null = null;
+      let uploadedFileName: string | null = null;
+
+      if (changeDoctorFile) {
+        const formData = new FormData();
+        formData.append('file', changeDoctorFile);
+        const upRes = await api.post('/api/clinic/parent/upload-doctor-note', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
+        uploadedFileUrl = upRes.data?.fileUrl || null;
+        uploadedFileName = upRes.data?.fileName || changeDoctorFile.name;
+      }
+
       await api.post('/api/clinic/parent/request-change', {
         studentId: activeEntity?.id,
         field: changeField,
         requestedValue: changeNewValue.trim(),
-        note: changeNote.trim() || undefined
+        note: changeNote.trim() || undefined,
+        doctorOrClinic: changeDoctorName.trim() || undefined,
+        fileUrl: uploadedFileUrl,
+        fileName: uploadedFileName
       });
 
-      showToast('Request sent, the school will update this once reviewed.', 'success');
+      showToast('Medical record updated and shared with the school clinic & dining team.', 'success');
       setChangeModalOpen(false);
-
-      // Optimistically add to pending requests list
-      if (profile) {
-        setProfile({
-          ...profile,
-          pendingChangeRequests: [
-            {
-              id: `req-${Date.now()}`,
-              title: `${changeFieldLabel}: ${changeNewValue.trim()}`,
-              details: changeNote ? `Note: ${changeNote.trim()}` : 'Submitted via Parent Portal',
-              submittedAt: 'Today',
-              status: 'Pending Review'
-            },
-            ...profile.pendingChangeRequests
-          ]
-        });
-      }
+      await fetchData();
     } catch (err: any) {
       console.error('Failed to submit change request:', err);
       showToast(err.response?.data?.error || 'Failed to submit request.', 'error');
@@ -610,6 +619,28 @@ export default function ParentClinic() {
                 <span style={{ fontSize: '0.85rem', color: '#64748b' }}>None recorded</span>
               )}
             </div>
+            {profile?.doctorNotes && profile.doctorNotes.length > 0 && (
+              <div style={{ marginBottom: 12, paddingTop: 8, borderTop: '1px dashed #e2e8f0' }}>
+                <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#1d4ed8', textTransform: 'uppercase', marginBottom: 4 }}>
+                  Doctor&apos;s Notes on File ({profile.doctorNotes.length})
+                </div>
+                {profile.doctorNotes.slice(0, 2).map((dn) => (
+                  <div key={dn.id} style={{ fontSize: '0.76rem', color: '#334155', marginBottom: 4, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                    <span>{dn.doctorOrClinic} ({dn.uploadedAt})</span>
+                    {dn.fileUrl && (
+                      <a
+                        href={resolveMediaUrl(dn.fileUrl)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ color: '#2563eb', fontWeight: 700, textDecoration: 'underline' }}
+                      >
+                        View Note
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
           <div>
             <button
@@ -889,13 +920,13 @@ export default function ParentClinic() {
 
               <div style={{ marginBottom: 20 }}>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: 6 }}>
-                  Optional Note / Context for the School Nurse
+                  Optional Note / Dietary Instructions for School Nurse & Kitchen
                 </label>
                 <textarea
                   rows={2}
                   value={changeNote}
                   onChange={(e) => setChangeNote(e.target.value)}
-                  placeholder="e.g. Recently confirmed by pediatrician..."
+                  placeholder="e.g. Strictly avoid peanut oil and dairy products..."
                   style={{
                     width: '100%',
                     padding: '8px 12px',
@@ -906,6 +937,41 @@ export default function ParentClinic() {
                   }}
                 />
               </div>
+
+              {changeField === 'allergies' && (
+                <>
+                  <div style={{ marginBottom: 14 }}>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: 6 }}>
+                      Doctor / Medical Practice Name (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={changeDoctorName}
+                      onChange={(e) => setChangeDoctorName(e.target.value)}
+                      placeholder="e.g. Dr. K. Ndlovu — Mater Dei Hospital"
+                      style={{
+                        width: '100%',
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        border: '1px solid #cbd5e1',
+                        fontSize: '0.85rem',
+                        boxSizing: 'border-box'
+                      }}
+                    />
+                  </div>
+                  <div style={{ marginBottom: 20, padding: '12px', background: '#f8fafc', borderRadius: 8, border: '1px dashed #94a3b8' }}>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#1e293b', marginBottom: 4 }}>
+                      <i className="fas fa-file-medical mr-1 text-primary"></i> Upload Doctor&apos;s Note Affirming Allergies
+                    </label>
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                      onChange={(e) => setChangeDoctorFile(e.target.files?.[0] || null)}
+                      style={{ fontSize: '0.8rem', width: '100%' }}
+                    />
+                  </div>
+                </>
+              )}
 
               <div style={{ display: 'flex', gap: 10 }}>
                 <button
@@ -982,7 +1048,7 @@ export default function ParentClinic() {
           </div>
         </div>
 
-        {/* Assigned Counselor Box with Message Action */}
+        {/* Assigned Counselor Box */}
         <div style={{
           background: '#f8fafc',
           border: '1px solid #e2e8f0',
@@ -997,25 +1063,6 @@ export default function ParentClinic() {
             <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#0f172a' }}>{wellbeing?.counselor.name || 'Mrs. Chigumba'}</div>
             <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>{wellbeing?.counselor.role || 'Pastoral Lead'}</div>
           </div>
-          <button
-            type="button"
-            onClick={() => navigate('/parent/messages')}
-            style={{
-              background: 'var(--school-primary, #3b82f6)',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: 6,
-              padding: '6px 12px',
-              fontSize: '0.78rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 4
-            }}
-          >
-            <i className="fas fa-envelope"></i> Message
-          </button>
         </div>
       </div>
 

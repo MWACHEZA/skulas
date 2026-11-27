@@ -13,6 +13,15 @@ function getSchoolId(req: AuthRequest): string {
   return schoolId;
 }
 
+function extractSignedFormUrl(notes?: string | null): { cleanNotes: string | null; signedFormUrl: string | null } {
+  if (!notes) return { cleanNotes: null, signedFormUrl: null };
+  const match = notes.match(/\[SignedForm:\s*([^\]]+)\]/);
+  if (!match) return { cleanNotes: notes, signedFormUrl: null };
+  const signedFormUrl = match[1].trim();
+  const cleanNotes = notes.replace(/\[SignedForm:\s*[^\]]+\]\s*/g, '').trim() || null;
+  return { cleanNotes, signedFormUrl };
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Get Approvals for Parent (Categorized & Module-Aware)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -26,14 +35,38 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
     if (studentId && typeof studentId === 'string') {
       targetStudentIds = [studentId];
     } else if (req.user?.id) {
-      // Find students linked to this parent user
-      const studentLinks = await prisma.parentStudent.findMany({
+      const linkedSet = new Set<string>();
+
+      // 1. Direct Student.parentId === req.user.id
+      const directStudents = await prisma.student.findMany({
+        where: { schoolId, parentId: req.user.id },
+        select: { id: true }
+      });
+      directStudents.forEach(s => linkedSet.add(s.id));
+
+      // 2. Parent record by userId -> ParentStudent join table
+      const parentRecord = await prisma.parent.findUnique({
+        where: { userId: req.user.id },
+        select: { id: true }
+      });
+      if (parentRecord) {
+        const parentLinks = await prisma.parentStudent.findMany({
+          where: { parentId: parentRecord.id },
+          select: { studentId: true }
+        });
+        parentLinks.forEach(l => linkedSet.add(l.studentId));
+      }
+
+      // 3. Fallback if ParentStudent stored req.user.id directly
+      const directLinks = await prisma.parentStudent.findMany({
         where: { parentId: req.user.id },
         select: { studentId: true }
       });
-      targetStudentIds = studentLinks.map(l => l.studentId);
+      directLinks.forEach(l => linkedSet.add(l.studentId));
 
-      // Also fallback if user is linked by phone
+      targetStudentIds = Array.from(linkedSet);
+
+      // 4. Fallback if user is linked by phone
       const userPhone = (req.user as any)?.phone;
       if (targetStudentIds.length === 0 && userPhone) {
         const matchingStudents = await prisma.student.findMany({
@@ -107,10 +140,20 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
       orderBy: { createdAt: 'desc' }
     });
 
+    const formattedExcursions = tripConsents.map((c: any) => {
+      const { cleanNotes, signedFormUrl } = extractSignedFormUrl(c.notes);
+      return {
+        ...c,
+        notes: cleanNotes,
+        signedFormUrl,
+        blankFormUrl: c.trip?.riskAssessmentFile || null
+      };
+    });
+
     res.json({
       success: true,
       approvals: {
-        excursions: tripConsents,
+        excursions: formattedExcursions,
         exeats,
         medical: medicalConsents
       }
@@ -127,7 +170,7 @@ router.post('/trips/:consentId/respond', requireAuth, async (req: AuthRequest, r
   try {
     const schoolId = getSchoolId(req);
     const consentId = req.params.consentId as string;
-    const { action, signatureName, agreedRiskAssessment, agreedToPay, notes } = req.body;
+    const { action, signatureName, agreedRiskAssessment, agreedToPay, notes, signedFormUrl } = req.body;
 
     if (!['approve', 'decline'].includes(action)) {
       return res.status(400).json({ success: false, error: 'Action must be "approve" or "decline"' });
@@ -149,25 +192,34 @@ router.post('/trips/:consentId/respond', requireAuth, async (req: AuthRequest, r
     const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip || '127.0.0.1';
 
     if (action === 'approve') {
-      if (!signatureName || signatureName.trim().length === 0) {
-        return res.status(400).json({ success: false, error: 'Typed legal signature name is required for excursion consent approval.' });
+      const hasSignature = typeof signatureName === 'string' && signatureName.trim().length > 0;
+      const hasUploadedForm = typeof signedFormUrl === 'string' && signedFormUrl.trim().length > 0;
+
+      if (!hasSignature && !hasUploadedForm) {
+        return res.status(400).json({ success: false, error: 'Please provide a typed legal signature or upload the signed consent form.' });
       }
-      if (!agreedRiskAssessment) {
+      if (!agreedRiskAssessment && !hasUploadedForm) {
         return res.status(400).json({ success: false, error: 'You must acknowledge the risk assessment and safety protocols.' });
       }
+
+      const finalSignature = hasSignature ? signatureName.trim() : ((req.user as any)?.name || 'Signed Consent Form Uploaded');
+      const combinedNotes = [
+        hasUploadedForm ? `[SignedForm: ${signedFormUrl.trim()}]` : '',
+        notes ? String(notes).trim() : ''
+      ].filter(Boolean).join(' ') || null;
 
       // Update consent record
       const updatedConsent = await prisma.tripConsent.update({
         where: { id: consent.id },
         data: {
           status: 'approved',
-          signatureName: signatureName.trim(),
+          signatureName: finalSignature,
           signatureIp: clientIp,
           consentedAt: new Date(),
-          consentedBy: req.user?.id || signatureName.trim(),
+          consentedBy: req.user?.id || finalSignature,
           agreedRiskAssessment: true,
           agreedToPay: consent.trip.cost > 0 ? (agreedToPay !== false) : false,
-          notes: notes || null
+          notes: combinedNotes
         }
       });
 
@@ -184,7 +236,8 @@ router.post('/trips/:consentId/respond', requireAuth, async (req: AuthRequest, r
               tripTitle: consent.trip.title,
               studentId: consent.studentId,
               cost: consent.trip.cost,
-              signatureName: signatureName.trim(),
+              signatureName: finalSignature,
+              signedFormUrl: hasUploadedForm ? signedFormUrl.trim() : null,
               ipAddress: clientIp
             },
             ipAddress: clientIp,

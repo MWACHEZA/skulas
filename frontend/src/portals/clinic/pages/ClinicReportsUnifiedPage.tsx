@@ -109,11 +109,24 @@ export default function ClinicReportsUnifiedPage() {
   }, [patientQuery]);
 
   const handleOpenPatientFile = async (student: PatientSearchResult) => {
+    // Instantly open dossier with available student data
+    setSelectedStudentFile({
+      student,
+      visits: []
+    });
+    setTimeout(() => {
+      document.getElementById('patient-dossier-view')?.scrollIntoView({ behavior: 'smooth' });
+    }, 50);
+
     try {
       setLoadingFile(true);
-      // Fetch full audited patient clinical file
       const res = await api.get(`/clinic/admin/patient-file/${student.id}`);
-      setSelectedStudentFile(res.data);
+      if (res.data) {
+        setSelectedStudentFile({
+          student: { ...student, ...(res.data.student || {}) },
+          visits: res.data.visits || []
+        });
+      }
     } catch (err) {
       console.error('Failed to load patient clinical file:', err);
     } finally {
@@ -140,10 +153,10 @@ export default function ClinicReportsUnifiedPage() {
   }, [activeTab]);
 
   return (
-    <div className="portal-container" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '16px 12px', maxWidth: '1400px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       {/* Header */}
       <div className="portal-page-header" style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 10 }}>
+        <h1 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <i className="fas fa-chart-line" style={{ color: 'var(--portal-primary, #4f46e5)' }} />
           Clinical Reports, Dossiers & Morbidity Analytics
         </h1>
@@ -153,7 +166,7 @@ export default function ClinicReportsUnifiedPage() {
       </div>
 
       {/* Tabs */}
-      <div className="portal-tabs" style={{ display: 'flex', gap: 8, borderBottom: '1px solid #e2e8f0', marginBottom: 20 }}>
+      <div className="portal-tabs portal-scroll-tabs" style={{ borderBottom: '1px solid #e2e8f0', marginBottom: 20, paddingBottom: 4 }}>
         <button
           onClick={() => handleTabChange('patients')}
           style={{
@@ -166,7 +179,9 @@ export default function ClinicReportsUnifiedPage() {
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
-            gap: 8
+            gap: 8,
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-id-card-alt" />
@@ -185,7 +200,9 @@ export default function ClinicReportsUnifiedPage() {
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
-            gap: 8
+            gap: 8,
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-chart-pie" />
@@ -204,7 +221,9 @@ export default function ClinicReportsUnifiedPage() {
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
-            gap: 8
+            gap: 8,
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-file-invoice-dollar" />
@@ -214,9 +233,9 @@ export default function ClinicReportsUnifiedPage() {
 
       {/* TAB 1: Patients & Medical Files */}
       {activeTab === 'patients' && (
-        <div style={{ display: 'grid', gridTemplateColumns: selectedStudentFile ? '1fr 2fr' : '1fr', gap: 20 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: selectedStudentFile ? 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))' : '1fr', gap: 20 }}>
           {/* Search column */}
-          <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 24 }}>
+          <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: '20px 16px' }}>
             <h2 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#1e293b', marginBottom: 8 }}>Search Student Dossier</h2>
             <p style={{ color: '#64748b', fontSize: '0.85rem', marginBottom: 16 }}>
               All views of individual medical dossiers are recorded in the clinic security audit log.
@@ -264,7 +283,7 @@ export default function ClinicReportsUnifiedPage() {
 
           {/* Dossier details column */}
           {selectedStudentFile && (
-            <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 24 }}>
+            <div id="patient-dossier-view" style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: '20px 16px' }}>
               {loadingFile ? (
                 <div style={{ padding: '20px' }}>
                   <SkeletonLoader type="profile" />
@@ -278,13 +297,22 @@ export default function ClinicReportsUnifiedPage() {
                         Admission No: {selectedStudentFile.student?.studentId} | Class: {selectedStudentFile.student?.class?.name} | Blood Group: {selectedStudentFile.student?.healthProfile?.bloodGroup || 'Not specified'}
                       </p>
                     </div>
-                    <span style={{ fontSize: '0.75rem', background: '#dcfce7', color: '#166534', padding: '4px 8px', borderRadius: 4, fontWeight: 600 }}>
-                      Consent on File
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontSize: '0.75rem', background: '#dcfce7', color: '#166534', padding: '4px 8px', borderRadius: 4, fontWeight: 600 }}>
+                        Consent on File
+                      </span>
+                      <button
+                        onClick={() => setSelectedStudentFile(null)}
+                        style={{ border: 'none', background: '#f1f5f9', color: '#64748b', borderRadius: '50%', width: 28, height: 28, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                        title="Close dossier"
+                      >
+                        <i className="fas fa-times" />
+                      </button>
+                    </div>
                   </div>
 
                   {/* Medical Alerts */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 20 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 12, marginBottom: 20 }}>
                     <div style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: 12, borderRadius: 8 }}>
                       <div style={{ fontWeight: 700, color: '#991b1b', fontSize: '0.85rem', marginBottom: 4 }}>
                         <i className="fas fa-allergies" /> Known Allergies
@@ -338,8 +366,8 @@ export default function ClinicReportsUnifiedPage() {
 
       {/* TAB 2: Morbidity Analytics */}
       {activeTab === 'analytics' && (
-        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 24 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: '20px 16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
             <div>
               <h2 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#1e293b' }}>Campus Epidemiological Overview</h2>
               <p style={{ color: '#64748b', fontSize: '0.85rem', marginTop: 4 }}>
@@ -365,7 +393,7 @@ export default function ClinicReportsUnifiedPage() {
             <p>No analytics data available.</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 10 }}>
                 <ExportButton
                   title="Clinic Morbidity & Health Analytics"
                   subtitle="Summary of institutional clinic diagnoses, visits, and patient morbidity"
@@ -378,7 +406,7 @@ export default function ClinicReportsUnifiedPage() {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 20 }}>
                 {/* Top Diagnoses */}
                 <div style={{ border: '1px solid #e2e8f0', borderRadius: 10, padding: 16 }}>
                   <h3 style={{ fontSize: '1rem', fontWeight: 600, color: '#1e293b', marginBottom: 12 }}>
@@ -401,7 +429,7 @@ export default function ClinicReportsUnifiedPage() {
                 <h3 style={{ fontSize: '1rem', fontWeight: 600, color: '#1e293b', marginBottom: 12 }}>
                   Patient Intake Sources
                 </h3>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 12 }}>
                   <div style={{ padding: 14, background: '#f8fafc', borderRadius: 8, textAlign: 'center' }}>
                     <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#0f172a' }}>
                       {analyticsData.visitsBySource?.walkIn || 0}
@@ -436,7 +464,7 @@ export default function ClinicReportsUnifiedPage() {
 
       {/* TAB 3: Clinic Billing */}
       {activeTab === 'billing' && (
-        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 24 }}>
+        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: '20px 16px' }}>
           <h2 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#1e293b', marginBottom: 8 }}>Dispensary & Medical Ledger Billing</h2>
           <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 20 }}>
             Postings to school accounts for billable medications, dressings, and special inpatient medical supplies.

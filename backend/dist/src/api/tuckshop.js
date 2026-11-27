@@ -19,6 +19,7 @@ function paymentAccountCode(paymentMethod) {
     switch ((paymentMethod || '').toUpperCase()) {
         case 'WALLET': return '2110'; // Student Pocket Money / Digital Wallets (liability reduced on spend)
         case 'CARD':
+        case 'SWIPE':
         case 'POS': return '1010'; // Bank Account — Main Operations
         case 'MOBILE':
         case 'ECOCASH': return '1022'; // Mobile Money Float (EcoCash / OneMoney)
@@ -26,6 +27,13 @@ function paymentAccountCode(paymentMethod) {
         case 'CASH':
         default: return '1023'; // Tuckshop Cash Till
     }
+}
+// ─────────────────────────────────────────────────────────────────────────────
+// Barcode Helper — Generates clean, standard Code128 format TCK-XXXXXX
+// ─────────────────────────────────────────────────────────────────────────────
+function generateTuckshopBarcode() {
+    const rand = Math.floor(100000 + Math.random() * 900000);
+    return `TCK-${rand}`;
 }
 // ─────────────────────────────────────────────────────────────────────────────
 // GET /api/tuckshop/items  — list all tuckshop inventory items
@@ -56,7 +64,71 @@ router.get('/items', async (req, res) => {
     }
 });
 // ─────────────────────────────────────────────────────────────────────────────
-// POST /api/tuckshop/items  — create a new tuckshop item
+// GET /api/tuckshop/items/lookup/:code  — fast scan lookup by barcode or SKU
+// ─────────────────────────────────────────────────────────────────────────────
+router.get('/items/lookup/:code', async (req, res) => {
+    try {
+        const schoolId = req.user?.schoolId || req.headers['x-school-id'];
+        if (!schoolId)
+            return res.status(400).json({ error: 'Missing schoolId' });
+        const code = req.params.code.trim();
+        const item = await prisma_1.default.tuckshopItem.findFirst({
+            where: {
+                schoolId,
+                OR: [
+                    { barcode: { equals: code, mode: 'insensitive' } },
+                    { sku: { equals: code, mode: 'insensitive' } }
+                ]
+            }
+        });
+        if (!item) {
+            return res.status(404).json({ error: 'Item not found for this barcode' });
+        }
+        res.json(item);
+    }
+    catch (error) {
+        console.error('Barcode lookup error:', error);
+        res.status(500).json({ error: 'Failed to lookup item' });
+    }
+});
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/tuckshop/items/generate-barcodes — generate missing barcodes for stock
+// ─────────────────────────────────────────────────────────────────────────────
+router.post('/items/generate-barcodes', async (req, res) => {
+    try {
+        const schoolId = req.user?.schoolId || req.headers['x-school-id'];
+        if (!schoolId)
+            return res.status(400).json({ error: 'Missing schoolId' });
+        const itemsWithoutBarcode = await prisma_1.default.tuckshopItem.findMany({
+            where: {
+                schoolId,
+                OR: [
+                    { barcode: null },
+                    { barcode: '' }
+                ]
+            }
+        });
+        let count = 0;
+        for (const item of itemsWithoutBarcode) {
+            const barcode = generateTuckshopBarcode();
+            await prisma_1.default.tuckshopItem.update({
+                where: { id: item.id },
+                data: {
+                    barcode,
+                    sku: item.sku || barcode
+                }
+            });
+            count++;
+        }
+        res.json({ message: `Generated barcodes for ${count} items`, count });
+    }
+    catch (error) {
+        console.error('Generate barcodes error:', error);
+        res.status(500).json({ error: 'Failed to generate barcodes' });
+    }
+});
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/tuckshop/items  — create a new tuckshop item (auto-generates barcode)
 // ─────────────────────────────────────────────────────────────────────────────
 router.post('/items', async (req, res) => {
     try {
@@ -72,13 +144,17 @@ router.post('/items', async (req, res) => {
         }
         if (!schoolId)
             return res.status(400).json({ error: 'Missing schoolId' });
-        const { name, category, price, stock } = req.body;
+        const { name, category, price, stock, barcode, sku } = req.body;
+        const finalBarcode = (barcode && String(barcode).trim()) || generateTuckshopBarcode();
+        const finalSku = (sku && String(sku).trim()) || finalBarcode;
         const item = await prisma_1.default.tuckshopItem.create({
             data: {
                 name,
                 category,
                 price: parseFloat(price),
                 stock: parseInt(stock) || 0,
+                barcode: finalBarcode,
+                sku: finalSku,
                 schoolId
             }
         });
@@ -95,7 +171,7 @@ router.post('/items', async (req, res) => {
 router.put('/items/:id', async (req, res) => {
     try {
         const { id } = req.params;
-        const { name, category, price, stock, addStock, updatedAt } = req.body;
+        const { name, category, price, stock, addStock, barcode, sku, updatedAt } = req.body;
         const updateData = {};
         if (name)
             updateData.name = name;
@@ -103,6 +179,10 @@ router.put('/items/:id', async (req, res) => {
             updateData.category = category;
         if (price !== undefined)
             updateData.price = parseFloat(price);
+        if (barcode !== undefined)
+            updateData.barcode = barcode ? String(barcode).trim() : null;
+        if (sku !== undefined)
+            updateData.sku = sku ? String(sku).trim() : null;
         if (addStock !== undefined) {
             updateData.stock = { increment: parseInt(addStock) };
         }
@@ -131,6 +211,22 @@ router.put('/items/:id', async (req, res) => {
     catch (error) {
         console.error('Update tuckshop item error:', error);
         res.status(500).json({ error: 'Failed to update item' });
+    }
+});
+// ─────────────────────────────────────────────────────────────────────────────
+// DELETE /api/tuckshop/items/:id  — remove a tuckshop item from inventory
+// ─────────────────────────────────────────────────────────────────────────────
+router.delete('/items/:id', async (req, res) => {
+    try {
+        const id = String(req.params.id);
+        const schoolId = req.user?.schoolId || req.headers['x-school-id'];
+        await prisma_1.default.tuckshopSale.deleteMany({ where: { itemId: id, ...(schoolId ? { schoolId } : {}) } });
+        await prisma_1.default.tuckshopItem.deleteMany({ where: { id, ...(schoolId ? { schoolId } : {}) } });
+        res.json({ success: true, message: 'Item deleted from inventory' });
+    }
+    catch (error) {
+        console.error('Delete tuckshop item error:', error);
+        res.status(500).json({ error: 'Failed to delete item' });
     }
 });
 // ─────────────────────────────────────────────────────────────────────────────
@@ -343,7 +439,7 @@ router.get('/sales', async (req, res) => {
                 itemNames: s.item?.name || 'Tuckshop Item',
                 totalAmount: s.totalAmount,
                 quantity: s.quantity,
-                paymentMethod: 'CASH',
+                paymentMethod: 'POS Card / Cash',
                 soldAt: s.soldAt,
                 studentName: student?.user?.name || student?.name || 'Counter Sale',
                 student: student || null

@@ -6,6 +6,7 @@ import { SkeletonLoader, PaginatedTable } from '../../../components/shared';
 
 interface Fee {
   id?: string;
+  invoiceNumber?: string;
   term: string;
   year: number;
   amount: number;
@@ -13,6 +14,7 @@ interface Fee {
   status: string;
   dueDate?: string;
   description?: string;
+  items?: Array<{ id?: string; name: string; amount: number }>;
 }
 
 export default function StudentFees() {
@@ -85,7 +87,34 @@ export default function StudentFees() {
   }
 
   return (
-    <div className="portal-container" style={{ maxWidth: 1250, margin: '0 auto', paddingBottom: 40 }}>
+    <div className="portal-container" style={{ maxWidth: 1250, margin: '0 auto', padding: 'clamp(12px, 3.5vw, 24px)', paddingBottom: 40 }}>
+      <style>{`
+        .student-fees-kpi-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+          gap: 16px;
+          margin-bottom: 24px;
+        }
+        @media (max-width: 640px) {
+          .student-fees-kpi-grid {
+            grid-template-columns: repeat(2, 1fr) !important;
+            gap: 10px !important;
+          }
+          .student-fee-stat-card {
+            padding: 12px 14px !important;
+          }
+          .student-fee-stat-val {
+            font-size: 1.25rem !important;
+          }
+          .student-fees-header-actions {
+            flex-wrap: wrap !important;
+            width: 100% !important;
+          }
+          .student-fees-header-actions button {
+            flex: 1 1 auto !important;
+          }
+        }
+      `}</style>
       {/* Header */}
       <div className="portal-page-header" style={{ marginBottom: 20 }}>
         <div>
@@ -96,7 +125,7 @@ export default function StudentFees() {
             Review institutional invoices, tuition breakdowns, and make digital payments.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div className="student-fees-header-actions" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button
             onClick={() => window.print()}
             className="portal-btn-ghost"
@@ -182,31 +211,26 @@ export default function StudentFees() {
       </div>
 
       {/* 4 KPI Metric Cards */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-        gap: 16,
-        marginBottom: 24
-      }}>
-        <div className="portal-card" style={{ padding: '16px 20px', borderLeft: '4px solid #0284c7' }}>
+      <div className="student-fees-kpi-grid">
+        <div className="portal-card student-fee-stat-card" style={{ padding: '16px 20px', borderLeft: '4px solid #0284c7' }}>
           <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Total Invoiced</span>
-          <h3 style={{ margin: '6px 0 0', fontSize: '1.5rem', fontWeight: 800, color: '#0f172a' }}>
+          <h3 className="student-fee-stat-val" style={{ margin: '6px 0 0', fontSize: '1.5rem', fontWeight: 800, color: '#0f172a' }}>
             {formatCurrency(totalBilled)}
           </h3>
           <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Current Academic Session</span>
         </div>
 
-        <div className="portal-card" style={{ padding: '16px 20px', borderLeft: '4px solid #16a34a' }}>
+        <div className="portal-card student-fee-stat-card" style={{ padding: '16px 20px', borderLeft: '4px solid #16a34a' }}>
           <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Total Paid</span>
-          <h3 style={{ margin: '6px 0 0', fontSize: '1.5rem', fontWeight: 800, color: '#16a34a' }}>
+          <h3 className="student-fee-stat-val" style={{ margin: '6px 0 0', fontSize: '1.5rem', fontWeight: 800, color: '#16a34a' }}>
             {formatCurrency(totalPaid)}
           </h3>
           <span style={{ fontSize: '0.75rem', color: '#16a34a', fontWeight: 700 }}>{clearancePct}% Settled</span>
         </div>
 
-        <div className="portal-card" style={{ padding: '16px 20px', borderLeft: `4px solid ${isCleared ? '#16a34a' : '#ef4444'}` }}>
+        <div className="portal-card student-fee-stat-card" style={{ padding: '16px 20px', borderLeft: `4px solid ${isCleared ? '#16a34a' : '#ef4444'}` }}>
           <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Current Balance</span>
-          <h3 style={{ margin: '6px 0 0', fontSize: '1.5rem', fontWeight: 800, color: isCleared ? '#16a34a' : '#ef4444' }}>
+          <h3 className="student-fee-stat-val" style={{ margin: '6px 0 0', fontSize: '1.5rem', fontWeight: 800, color: isCleared ? '#16a34a' : '#ef4444' }}>
             {formatCurrency(outstanding)}
           </h3>
           <span style={{ fontSize: '0.75rem', color: isCleared ? '#16a34a' : '#b91c1c', fontWeight: 700 }}>
@@ -214,9 +238,9 @@ export default function StudentFees() {
           </span>
         </div>
 
-        <div className="portal-card" style={{ padding: '16px 20px', borderLeft: '4px solid #7c3aed' }}>
+        <div className="portal-card student-fee-stat-card" style={{ padding: '16px 20px', borderLeft: '4px solid #7c3aed' }}>
           <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Billing Terms</span>
-          <h3 style={{ margin: '6px 0 0', fontSize: '1.5rem', fontWeight: 800, color: '#7c3aed' }}>
+          <h3 className="student-fee-stat-val" style={{ margin: '6px 0 0', fontSize: '1.5rem', fontWeight: 800, color: '#7c3aed' }}>
             {fees.length}
           </h3>
           <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Active Ledger Invoices</span>
@@ -240,8 +264,8 @@ export default function StudentFees() {
             <p style={{ margin: 0, fontSize: '0.88rem' }}>No fee records currently invoiced to this student.</p>
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <PaginatedTable className="portal-table" style={{ width: '100%' }}>
+          <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 580 }}>
               <thead>
                 <tr>
                   <th>Term / Cycle</th>
@@ -259,10 +283,39 @@ export default function StudentFees() {
                   return (
                     <tr key={i}>
                       <td style={{ fontWeight: 800, color: '#0f172a' }}>
-                        Term {f.term} ({f.year || new Date().getFullYear()})
+                        <div>{String(f.term).toLowerCase().startsWith('term') ? f.term : `Term ${f.term}`} ({f.year || new Date().getFullYear()})</div>
+                        {f.invoiceNumber && (
+                          <div style={{ fontSize: '0.75rem', fontFamily: 'monospace', color: '#2563eb', marginTop: 2 }}>{f.invoiceNumber}</div>
+                        )}
                       </td>
                       <td style={{ color: '#475569', fontSize: '0.85rem' }}>
-                        {f.description || 'Standard Tuition, Boarding & Operational Levies'}
+                        <div style={{ fontWeight: 600, color: '#1e293b' }}>
+                          {(f.description || 'Standard Tuition, Boarding & Operational Levies').replace(/^\[INV-[^\]]+\]\s*/i, '').replace(/\s*\([^)]*\)\s*$/, '')}
+                        </div>
+                        {f.items && f.items.length > 0 && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
+                            {f.items.map((it, idx) => (
+                              <span
+                                key={it.id || idx}
+                                style={{
+                                  fontSize: '0.73rem',
+                                  fontWeight: 600,
+                                  background: '#f8fafc',
+                                  color: '#334155',
+                                  border: '1px solid #e2e8f0',
+                                  padding: '2px 7px',
+                                  borderRadius: 6,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 4
+                                }}
+                              >
+                                <span>{it.name}:</span>
+                                <strong style={{ color: '#0f172a' }}>{formatCurrency(it.amount)}</strong>
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </td>
                       <td style={{ fontWeight: 700 }}>{formatCurrency(f.amount)}</td>
                       <td style={{ fontWeight: 700, color: '#16a34a' }}>{formatCurrency(f.paid)}</td>

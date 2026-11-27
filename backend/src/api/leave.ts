@@ -187,7 +187,20 @@ router.get('/department', requireAuth, async (req: AuthRequest, res: Response) =
       },
       orderBy: { createdAt: 'desc' }
     });
-    res.json(leaves);
+    const userIds = [...new Set(leaves.map(l => l.userId))];
+    const users = userIds.length > 0
+      ? await prisma.user.findMany({
+          where: { id: { in: userIds } },
+          select: { id: true, name: true, email: true, role: true, staffId: true }
+        })
+      : [];
+    const userMap = new Map(users.map(u => [u.id, u]));
+    const enriched = leaves.map(leave => ({
+      ...leave,
+      user: userMap.get(leave.userId) || null,
+      staff: userMap.get(leave.userId) || null
+    }));
+    res.json(enriched);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch department leaves' });
   }

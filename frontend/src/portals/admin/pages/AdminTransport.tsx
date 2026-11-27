@@ -339,15 +339,15 @@ function AdminTransportContent() {
   ], []);
 
   return (
-    <div className="portal-container" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '16px 0', maxWidth: '1400px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       {/* Header */}
-      <div className="portal-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
-        <div>
-          <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '1.6rem', fontWeight: 700, color: '#1e293b' }}>
+      <div className="portal-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+        <div style={{ flex: '1 1 min(100%, 240px)', minWidth: 0 }}>
+          <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '1.6rem', fontWeight: 700, color: '#1e293b', margin: 0 }}>
             <i className="fas fa-bus" style={{ color: '#d97706' }}></i>
             School Transportation & Fleet
           </h1>
-          <p style={{ color: '#64748b', fontSize: '0.95rem', marginTop: '4px' }}>
+          <p style={{ color: '#64748b', fontSize: '0.95rem', marginTop: '4px', marginBottom: 0 }}>
             Manage bus fleet, transit routes, GPS live tracking, and term bus transport fares.
           </p>
         </div>
@@ -357,7 +357,7 @@ function AdminTransportContent() {
               type="button"
               className="btn btn-primary"
               onClick={() => setShowVehicleModal(true)}
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', background: '#d97706', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', background: '#d97706', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600, whiteSpace: 'nowrap' }}
             >
               <i className="fas fa-plus"></i> Add Vehicle
             </button>
@@ -367,7 +367,7 @@ function AdminTransportContent() {
               type="button"
               className="btn btn-primary"
               onClick={() => setShowRouteModal(true)}
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', background: '#d97706', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', background: '#d97706', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600, whiteSpace: 'nowrap' }}
             >
               <i className="fas fa-plus"></i> Create Route
             </button>
@@ -377,7 +377,7 @@ function AdminTransportContent() {
               type="button"
               className="btn btn-primary"
               onClick={() => setShowAssignmentModal(true)}
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', background: '#d97706', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', background: '#d97706', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600, whiteSpace: 'nowrap' }}
             >
               <i className="fas fa-plus"></i> Assign Route & Fee
             </button>
@@ -395,7 +395,10 @@ function AdminTransportContent() {
           marginBottom: '20px',
           background: '#fff',
           padding: '8px 12px 0 12px',
-          borderRadius: '8px 8px 0 0'
+          borderRadius: '8px 8px 0 0',
+          overflowX: 'auto',
+          WebkitOverflowScrolling: 'touch',
+          flexWrap: 'nowrap'
         }}
       >
         <button
@@ -413,7 +416,9 @@ function AdminTransportContent() {
             fontSize: '0.95rem',
             display: 'flex',
             alignItems: 'center',
-            gap: '8px'
+            gap: '8px',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-bus-alt"></i>
@@ -435,7 +440,9 @@ function AdminTransportContent() {
             fontSize: '0.95rem',
             display: 'flex',
             alignItems: 'center',
-            gap: '8px'
+            gap: '8px',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-route"></i>
@@ -458,7 +465,9 @@ function AdminTransportContent() {
               fontSize: '0.95rem',
               display: 'flex',
               alignItems: 'center',
-              gap: '8px'
+              gap: '8px',
+              whiteSpace: 'nowrap',
+              flexShrink: 0
             }}
           >
             <i className="fas fa-map-marked-alt"></i>
@@ -481,7 +490,9 @@ function AdminTransportContent() {
             fontSize: '0.95rem',
             display: 'flex',
             alignItems: 'center',
-            gap: '8px'
+            gap: '8px',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-file-invoice-dollar"></i>
@@ -501,7 +512,7 @@ function AdminTransportContent() {
             gap: '12px',
           }}
         >
-          <div style={{ flex: 1, minWidth: '280px', maxWidth: '480px' }}>
+          <div style={{ flex: '1 1 min(100%, 240px)', minWidth: 0, maxWidth: '100%' }}>
             <SearchInput
               placeholder={
                 activeTab === 'buses'
@@ -557,7 +568,7 @@ function AdminTransportContent() {
         </div>
       ) : activeTab === 'buses' ? (
         /* Vehicles Table */
-        <div style={{ background: '#fff', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
+        <div style={{ background: '#fff', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
           {filteredVehicles.length === 0 ? (
             <div style={{ padding: 48, textAlign: 'center', color: '#64748b' }}>
               <i className="fas fa-bus fa-3x" style={{ color: '#cbd5e1', marginBottom: 12 }}></i>
@@ -566,7 +577,7 @@ function AdminTransportContent() {
             </div>
           ) : (
             <>
-            <table className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table className="portal-table" style={{ width: '100%', minWidth: '680px', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
                   <th style={{ padding: '12px 16px', fontWeight: 600, color: '#475569', fontSize: '0.85rem' }}>Vehicle</th>
@@ -624,7 +635,7 @@ function AdminTransportContent() {
         </div>
       ) : activeTab === 'routes' ? (
         /* Routes Table */
-        <div style={{ background: '#fff', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
+        <div style={{ background: '#fff', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
           {filteredRoutes.length === 0 ? (
             <div style={{ padding: 48, textAlign: 'center', color: '#64748b' }}>
               <i className="fas fa-route fa-3x" style={{ color: '#cbd5e1', marginBottom: 12 }}></i>
@@ -633,7 +644,7 @@ function AdminTransportContent() {
             </div>
           ) : (
             <>
-            <table className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table className="portal-table" style={{ width: '100%', minWidth: '640px', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
                   <th style={{ padding: '12px 16px', fontWeight: 600, color: '#475569', fontSize: '0.85rem' }}>Route Title</th>
@@ -680,12 +691,12 @@ function AdminTransportContent() {
       ) : activeTab === 'map' ? (
         /* Live GPS Map */
         <div style={{ background: '#fff', borderRadius: '8px', padding: '24px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
             <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#1e293b', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <i className="fas fa-satellite-dish" style={{ color: '#059669' }}></i>
               Active Fleet Telematics & Live GPS
             </h3>
-            <span style={{ background: '#dcfce7', color: '#15803d', padding: '4px 10px', borderRadius: '20px', fontSize: '0.8rem', fontWeight: 600 }}>
+            <span style={{ background: '#dcfce7', color: '#15803d', padding: '4px 10px', borderRadius: '20px', fontSize: '0.8rem', fontWeight: 600, whiteSpace: 'nowrap' }}>
               Live Telemetry Active
             </span>
           </div>
@@ -713,7 +724,7 @@ function AdminTransportContent() {
             </p>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px', marginTop: '20px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))', gap: '16px', marginTop: '20px' }}>
             {vehicles.map((v, idx) => (
               <div key={v.id} style={{ border: '1px solid #e2e8f0', borderRadius: '8px', padding: '16px', background: '#f8fafc' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
@@ -734,7 +745,7 @@ function AdminTransportContent() {
         </div>
       ) : (
         /* Fees & Allocations Table */
-        <div style={{ background: '#fff', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
+        <div style={{ background: '#fff', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
           {filteredAssignments.length === 0 ? (
             <div style={{ padding: 48, textAlign: 'center', color: '#64748b' }}>
               <i className="fas fa-file-invoice-dollar fa-3x" style={{ color: '#cbd5e1', marginBottom: 12 }}></i>
@@ -743,7 +754,7 @@ function AdminTransportContent() {
             </div>
           ) : (
             <>
-            <table className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table className="portal-table" style={{ width: '100%', minWidth: '560px', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
                   <th style={{ padding: '12px 16px', fontWeight: 600, color: '#475569', fontSize: '0.85rem' }}>Allocation Name</th>
@@ -793,7 +804,7 @@ function AdminTransportContent() {
               <button type="button" onClick={() => setShowVehicleModal(false)} style={{ border: 'none', background: 'none', cursor: 'pointer', fontSize: '1.2rem', color: '#94a3b8' }}>✕</button>
             </div>
             <form onSubmit={handleSubmitVehicle}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '12px', marginBottom: '12px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>Vehicle / Bus No. *</label>
                   <input
@@ -818,7 +829,7 @@ function AdminTransportContent() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '12px', marginBottom: '12px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>Registration / Plate</label>
                   <input
@@ -842,7 +853,7 @@ function AdminTransportContent() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '12px', marginBottom: '12px' }}>
                 <div style={{ position: 'relative' }}>
                   <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
                     Driver Name (Search Staff / Type)
@@ -953,7 +964,7 @@ function AdminTransportContent() {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '12px', marginBottom: '12px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>Start Point</label>
                   <input
@@ -1043,7 +1054,7 @@ function AdminTransportContent() {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '12px', marginBottom: '12px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>Select Route *</label>
                   <select

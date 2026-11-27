@@ -9,14 +9,26 @@ import Layout from './components/layout/Layout';
 // Public pages
 import Home from './pages/Home';
 import Departments from './pages/Departments';
-import Apply from './pages/Apply';
-import CheckStatus from './pages/CheckStatus';
 import Gallery from './pages/Gallery';
 import News from './pages/News';
 import Sports from './pages/Sports';
 import Clubs from './pages/Clubs';
 import Contact from './pages/Contact';
 import AcadexLanding from './pages/AcadexLanding';
+import RequestTrialPage from './pages/RequestTrialPage';
+import AcceptInvitePage from './pages/AcceptInvitePage';
+import TrialRequestsPage from './portals/acadex/pages/TrialRequestsPage';
+import SuperAdminSchoolsPage from './portals/acadex/pages/SuperAdminSchoolsPage';
+import SuperAdminBillingPage from './portals/acadex/pages/SuperAdminBillingPage';
+import SchoolBillingUpgradePage from './portals/admin/pages/SchoolBillingUpgradePage';
+import SchoolInvitesPage from './portals/admin/pages/SchoolInvitesPage';
+import PublicGalleryManager from './portals/admin/pages/PublicGalleryManager';
+import PayrollModePage from './portals/admin/pages/PayrollModePage';
+import AdmissionsManagerPage from './portals/admin/pages/AdmissionsManagerPage';
+import PublicAdmissionsApplyPage from './pages/PublicAdmissionsApplyPage';
+import SuperAdminDashboardPage from './portals/acadex/pages/SuperAdminDashboardPage';
+import SuperAdminUsersPage from './portals/acadex/pages/SuperAdminUsersPage';
+import SuperAdminAuditLogsPage from './portals/acadex/pages/SuperAdminAuditLogsPage';
 import AcadexFeatures from './pages/AcadexFeatures';
 import AcadexPricing from './pages/AcadexPricing';
 import AcadexContact from './pages/AcadexContact';
@@ -85,6 +97,7 @@ import BursarFeesUnified from './portals/bursar/pages/BursarFeesUnified';
 import BursarTuckshopUnified from './portals/bursar/pages/BursarTuckshopUnified';
 import FastPOSTerminal from './portals/shared/pages/FastPOSTerminal';
 import GateScannerApp from './portals/gate/GateScannerApp';
+import DriverApp from './portals/driver/DriverApp';
 import AdminGateDashboard from './portals/admin/pages/AdminGateDashboard';
 import AdminQrCards from './portals/admin/pages/AdminQrCards';
 
@@ -127,6 +140,7 @@ import AdminSetupWizard from './portals/admin/pages/AdminSetupWizard';
 
 import PayrollList from './portals/shared/pages/human-resources/PayrollList';
 import AdminStudents from './portals/admin/pages/Students';
+import AlumniManagement from './portals/admin/pages/AlumniManagement';
 import StaffDirectory from './portals/admin/pages/StaffDirectory';
 import AdminStudentDetail from './portals/admin/pages/StudentDetail';
 import AdminAcademicsSetup from './portals/admin/pages/AcademicsSetup';
@@ -138,13 +152,13 @@ import AdminClinic from './portals/admin/pages/AdminClinic';
 import AdminDiscipline from './portals/admin/pages/AdminDiscipline';
 import AdminTrips from './portals/admin/pages/AdminTrips';
 import AdminTransport from './portals/admin/pages/AdminTransport';
+import TransportFleetCore from './portals/admin/pages/TransportFleetCore';
 import AdminUniformsInventory from './portals/admin/pages/AdminUniformsInventory';
 import AdminCommunication from './portals/admin/pages/AdminCommunication';
 import AdminSystem from './portals/admin/pages/AdminSystem';
 import AdminSystemConfig from './portals/admin/pages/AdminSystemConfig';
 import AdminBoarding from './portals/admin/pages/AdminBoarding';
 import AdminDining from './portals/admin/pages/AdminDining';
-import AdminApplications from './portals/admin/pages/Applications';
 import AdminProcurement from './portals/admin/pages/Procurement';
 import AdminSuppliers from './portals/admin/pages/SupplierManagement';
 import ClockInLogsPage from './portals/shared/pages/ClockInLogsPage';
@@ -200,6 +214,7 @@ import AlumniEvents from './portals/alumni/pages/Events';
 import AlumniNetwork from './portals/alumni/pages/NetworkDirectory';
 import AlumniUpdates from './portals/alumni/pages/Updates';
 import AlumniFees from './portals/alumni/pages/Fees';
+import AlumniPrivacy from './portals/alumni/pages/PrivacySettings';
 
 //  Ancillary pages 
 import AncillaryDashboard from './portals/ancillary/pages/Dashboard';
@@ -221,6 +236,7 @@ import ParentDashboard from './portals/parent/pages/Dashboard';
 import ParentFees from './portals/parent/pages/Fees';
 import ParentAcademics from './portals/parent/pages/Academics';
 import ParentTransport from './portals/parent/pages/Transport';
+import ParentTransportTracker from './portals/parent/pages/ParentTransportTracker';
 import ParentNotices from './portals/parent/pages/Notices';
 import ParentWallet from './portals/parent/pages/Wallet';
 import ParentCalendar from './portals/parent/pages/Calendar';
@@ -253,8 +269,6 @@ import SupplierPolicies from './portals/supplier/pages/Policies';
 import SupplierContracts from './portals/supplier/pages/AwardedContracts';
 
 //  Acadex (Platform) pages 
-import AcadexDashboard from './portals/acadex/pages/Dashboard';
-import AcadexSchools from './portals/acadex/pages/SchoolRegistry';
 import AcadexProvisioning from './portals/acadex/pages/Onboarding';
 import AcadexPlans from './portals/acadex/pages/Subscriptions';
 import AcadexSchoolDetails from './portals/acadex/pages/SchoolDetails';
@@ -264,7 +278,6 @@ import PlatformSettings from './portals/acadex/pages/PlatformSettings';
 
 
 //  Shared pages 
-import MessagesPage from './portals/shared/pages/MessagesPage';
 import ProfilePage from './portals/shared/pages/ProfilePage';
 import SettingsPage from './portals/shared/pages/SettingsPage';
 import PersonalPreferences from './portals/shared/pages/PersonalPreferences';
@@ -288,18 +301,13 @@ import QuestionPapersPage from './portals/shared/pages/QuestionPapersPage';
 import QuestionPaperBuilder from './portals/shared/pages/QuestionPaperBuilder';
 import AdmissionLetterPage from './portals/shared/pages/AdmissionLetterPage';
 
-import StudentRegister from './pages/register/StudentRegister';
-import TeacherRegister from './pages/register/TeacherRegister';
-import AdminRegister from './pages/register/AdminRegister';
-import ParentRegister from './pages/register/ParentRegister';
 import ApplicantRegister from './pages/register/ApplicantRegister';
 import AlumniRegister from './pages/register/AlumniRegister';
 import TrackApplication from './pages/register/TrackApplication';
-import { SupplierRegister, StaffRegister } from './pages/register/StaffRegister';
-import SchoolRegister from './pages/register/SchoolRegister';
+import { SupplierRegister } from './pages/register/StaffRegister';
 
 // Clinic Staff Registration
-const ClinicRegister = () => <StaffRegister role="CLINIC" label="Clinic Staff" icon="fa-user-md" />;
+
 
 // Smart redirect for legacy admin student profile links preserving query id
 const AdminStudentProfileRedirect = () => {
@@ -468,6 +476,10 @@ export default function App() {
             <Route path="/features" element={<AcadexFeatures />} />
             <Route path="/pricing" element={<AcadexPricing />} />
             <Route path="/contact" element={<AcadexContact />} />
+            <Route path="/request-trial" element={<RequestTrialPage />} />
+            <Route path="/accept-invite" element={<AcceptInvitePage />} />
+            <Route path="/billing/upgrade" element={<SchoolBillingUpgradePage />} />
+            <Route path="/trial-requests" element={<Navigate to="/acadex/trial-requests" replace />} />
 
             {/* Standalone Fast Touchscreen POS */}
             <Route path="/pos" element={<FastPOSTerminal />} />
@@ -476,6 +488,8 @@ export default function App() {
             {/* Standalone Fast Gate Security Scanner PWA */}
             <Route path="/gate" element={<GateScannerApp />} />
             <Route path="/guard" element={<GateScannerApp />} />
+            <Route path="/driver" element={<DriverApp />} />
+            <Route path="/driver/app" element={<DriverApp />} />
 
             {/*
               Short school URL: localhost/AX-SEMINARY  → /school/AX-SEMINARY
@@ -495,32 +509,32 @@ export default function App() {
               <Route path="clubs" element={<Clubs />} />
               <Route path="contact" element={<Contact />} />
               <Route path="about" element={<About />} />
-              <Route path="apply" element={<Apply />} />
-              <Route path="check-status" element={<CheckStatus />} />
+              <Route path="apply" element={<PublicAdmissionsApplyPage />} />
+              <Route path="apply-online" element={<Navigate to="../apply" replace />} />
+              <Route path="check-status" element={<PublicAdmissionsApplyPage />} />
               <Route path="careers" element={<Careers />} />
               <Route path="noticeboard" element={<Noticeboard />} />
             </Route>
 
-            {/* Registration & Application (Solo Layout) */}
-            <Route path="/register/school" element={<SchoolRegister />} />
+            {/* Public self-registration disabled for invite-only roles; only Request Trial & Admissions Apply remain public */}
+            <Route path="/register/school" element={<Navigate to="/request-trial" replace />} />
             <Route path="apply" element={<ApplicantRegister />} />
             <Route path="check-status" element={<TrackApplication />} />
-            <Route path="/register/student" element={<StudentRegister />} />
-            <Route path="/register/teacher" element={<TeacherRegister />} />
-            <Route path="/register/admin" element={<AdminRegister />} />
-            <Route path="/register/parent" element={<ParentRegister />} />
+            <Route path="/register/student" element={<Navigate to="/student/login" replace />} />
+            <Route path="/register/teacher" element={<Navigate to="/teacher/login" replace />} />
+            <Route path="/register/admin" element={<Navigate to="/admin/login" replace />} />
+            <Route path="/register/parent" element={<Navigate to="/parent/login" replace />} />
             <Route path="/register/supplier" element={<SupplierRegister />} />
-            <Route path="/register/clinic" element={<ClinicRegister />} />
-            <Route path="/register/bursar" element={<StaffRegister role="BURSAR" label="Bursar" icon="fa-money-bill-wave" />} />
-            <Route path="/register/librarian" element={<StaffRegister role="LIBRARIAN" label="Librarian" icon="fa-book" />} />
-            <Route path="/register/ancillary" element={<StaffRegister role="ANCILLARY" label="Ancillary Staff" icon="fa-tools" />} />
+            <Route path="/register/clinic" element={<Navigate to="/clinic/login" replace />} />
+            <Route path="/register/bursar" element={<Navigate to="/bursar/login" replace />} />
+            <Route path="/register/librarian" element={<Navigate to="/librarian/login" replace />} />
+            <Route path="/register/ancillary" element={<Navigate to="/ancillary/login" replace />} />
             <Route path="/register/alumni" element={<AlumniRegister />} />
 
             {/*  STUDENT PORTAL   */}
             <Route path="/student/login" element={
               <PortalLoginPage portalName="Student Portal" portalIcon="fas fa-graduation-cap"
-                roleBadge="Student" allowedRole="STUDENT" dashboardPath="/student/dashboard"
-                registrationPath="/register/student" />
+                roleBadge="Student" allowedRole="STUDENT" dashboardPath="/student/dashboard" />
             } />
             <Route path="/student" element={
               <ProtectedRoute allowedRole="STUDENT" loginPath="/student/login">
@@ -551,7 +565,6 @@ export default function App() {
               <Route path="uniforms" element={<StudentUniforms />} />
               <Route path="research" element={<ResearchDashboard />} />
               <Route path="portfolio" element={<AcademicPortfolio />} />
-              <Route path="messages" element={<MessagesPage />} />
               <Route path="settings" element={<PersonalPreferences />} />
               <Route path="profile" element={<StudentOwnProfile />} />
               <Route path="my-profile" element={<StudentOwnProfile />} />
@@ -578,7 +591,7 @@ export default function App() {
             <Route path="/teacher/login" element={
               <PortalLoginPage portalName="Teacher Portal" portalIcon="fas fa-chalkboard-teacher"
                 roleBadge="Teacher" allowedRole="TEACHER" dashboardPath="/teacher/dashboard"
-                registrationPath="/register/teacher" />
+                />
             } />
             <Route path="/teacher" element={
               <ProtectedRoute allowedRole="TEACHER" loginPath="/teacher/login">
@@ -629,7 +642,6 @@ export default function App() {
               <Route path="schedules" element={<AncillarySchedules />} />
               <Route path="submissions" element={<TeacherSubmissions />} />
 
-              <Route path="messages" element={<MessagesPage />} />
               <Route path="reports" element={<TeacherReports />} />
               <Route path="question-papers" element={<QuestionPapersPage />} />
               <Route path="question-papers/new" element={<QuestionPaperBuilder />} />
@@ -639,7 +651,12 @@ export default function App() {
               <Route path="procurement" element={<TeacherProcurement />} />
               <Route path="supervision" element={<SupervisorDashboard />} />
               <Route path="assets" element={<TeacherAssets />} />
-              <Route path="uniforms" element={<UniformsPage />} />
+              <Route path="trips" element={<AdminTrips />} />
+              <Route path="trips/create" element={<AdminTrips defaultTab="create" />} />
+              <Route path="trips/:id" element={<AdminTrips defaultTab="details" />} />
+              <Route path="uniforms" element={<AdminUniformsInventory />} />
+              <Route path="invites" element={<SchoolInvitesPage />} />
+              <Route path="gallery" element={<PublicGalleryManager />} />
               <Route path="settings" element={<PersonalPreferences />} />
               <Route path="profile" element={<ProfilePage />} />
 
@@ -677,7 +694,7 @@ export default function App() {
             <Route path="/admin/login" element={
               <PortalLoginPage portalName="Admin Portal" portalIcon="fas fa-user-shield"
                 roleBadge="Admin" allowedRole="SCHOOL_ADMIN" dashboardPath="/admin/dashboard"
-                registrationPath="/register/admin" />
+                />
             } />
             <Route path="/admin" element={
               <ProtectedRoute allowedRole="SCHOOL_ADMIN" loginPath="/admin/login">
@@ -696,7 +713,8 @@ export default function App() {
               <Route path="staff" element={<StaffDirectory />} />
               <Route path="teachers" element={<Navigate to="/admin/staff?role=TEACHER" replace />} />
               <Route path="hr/staff" element={<Navigate to="/admin/staff" replace />} />
-              <Route path="admissions" element={<AdminApplications />} />
+              <Route path="admissions" element={<AdmissionsManagerPage />} />
+              <Route path="alumni" element={<AlumniManagement />} />
 
               {/* 2. Finance Module */}
               <Route path="finance" element={<AdminFinance />} />
@@ -729,6 +747,14 @@ export default function App() {
               {/* 6. Operations Module */}
               <Route path="transport" element={<AdminTransport />} />
               <Route path="uniforms" element={<AdminUniformsInventory />} />
+              <Route path="invites" element={<SchoolInvitesPage />} />
+              <Route path="gallery" element={<PublicGalleryManager />} />
+              <Route path="payroll-mode" element={<PayrollModePage />} />
+              {/* Consolidated Part 2 Backward-Compatible Redirects */}
+              <Route path="academic-calendar" element={<Navigate to="/admin/academics/setup?tab=academic-year" replace />} />
+              <Route path="enrolments" element={<Navigate to="/admin/academics/setup?tab=enrolments" replace />} />
+              <Route path="student-lifecycle" element={<Navigate to="/admin/academics/setup?tab=lifecycle" replace />} />
+              <Route path="admissions-hub" element={<Navigate to="/admin/admissions" replace />} />
 
               {/* 7. Communication Module */}
               <Route path="communication" element={<AdminCommunication />} />
@@ -878,7 +904,7 @@ export default function App() {
             <Route path="/bursar/login" element={
               <PortalLoginPage portalName="Bursar Portal" portalIcon="fas fa-money-check-alt"
                 roleBadge="Bursar" allowedRole="BURSAR" dashboardPath="/bursar/dashboard"
-                registrationPath="/register/bursar" />
+                />
             } />
             <Route path="/bursar" element={
               <ProtectedRoute allowedRoles={['BURSAR', 'SCHOOL_ADMIN', 'SUPER_ADMIN', 'FINANCE']} loginPath="/bursar/login">
@@ -969,7 +995,6 @@ export default function App() {
               <Route path="students" element={<AdminStudents />} />
               <Route path="leave" element={<TeacherLeave />} />
               <Route path="awards" element={<MyAwards />} />
-              <Route path="messages" element={<MessagesPage />} />
               {/* LIBRARY FINANCIAL MODULE ACCESS FOR BURSAR */}
               <Route path="library">
                 <Route index element={<LibraryReports />} />
@@ -983,7 +1008,7 @@ export default function App() {
             <Route path="/librarian/login" element={
               <PortalLoginPage portalName="Librarian Portal" portalIcon="fas fa-book"
                 roleBadge="Librarian" allowedRole="LIBRARIAN" dashboardPath="/librarian/dashboard"
-                registrationPath="/register/librarian" />
+                />
             } />
             <Route path="/librarian" element={
               <ProtectedRoute allowedRoles={['LIBRARIAN', 'SCHOOL_ADMIN', 'SUPER_ADMIN', 'ANCILLARY']} loginPath="/librarian/login">
@@ -1002,7 +1027,6 @@ export default function App() {
               <Route path="requests" element={<LibraryRequests />} />
               <Route path="assets" element={<AdminAssetManagement />} />
               <Route path="procurement" element={<AncillaryProcurement />} />
-              <Route path="messages" element={<MessagesPage />} />
               <Route path="settings" element={<PersonalPreferences />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="leave" element={<TeacherLeave />} />
@@ -1033,6 +1057,7 @@ export default function App() {
               <Route path="events" element={<AlumniEvents />} />
               <Route path="fees" element={<AlumniFees />} />
               <Route path="updates" element={<AlumniUpdates />} />
+              <Route path="privacy" element={<AlumniPrivacy />} />
               <Route path="settings" element={<PersonalPreferences />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="support" element={<ITSupportPage />} />
@@ -1042,7 +1067,7 @@ export default function App() {
             <Route path="/ancillary/login" element={
               <PortalLoginPage portalName="Ancillary Portal" portalIcon="fas fa-hands-helping"
                 roleBadge="Staff" allowedRole="ANCILLARY" dashboardPath="/ancillary/dashboard"
-                registrationPath="/register/ancillary" />
+                />
             } />
             <Route path="/ancillary" element={
               <ProtectedRoute allowedRole="ANCILLARY" loginPath="/ancillary/login">
@@ -1075,10 +1100,11 @@ export default function App() {
               <Route path="tuckshop" element={<BursarTuckshopUnified />} />
               <Route path="tuckshop/*" element={<BursarTuckshopUnified />} />
               <Route path="pos" element={<FastPOSTerminal />} />
-              <Route path="transport" element={<AdminTransport />} />
-              <Route path="transportation/routes" element={<AdminTransport />} />
-              <Route path="transportation/vehicles" element={<AdminTransport />} />
-              <Route path="transportation/assignments" element={<AdminTransport />} />
+              <Route path="transport" element={<TransportFleetCore />} />
+              <Route path="transport/legacy" element={<AdminTransport />} />
+              <Route path="transportation/routes" element={<TransportFleetCore />} />
+              <Route path="transportation/vehicles" element={<TransportFleetCore />} />
+              <Route path="transportation/assignments" element={<TransportFleetCore />} />
               <Route path="house" element={<HouseDashboard />} />
               <Route path="farm" element={<FarmManagement />} />
               <Route path="dining-hall" element={<DHRepresentative />} />
@@ -1088,7 +1114,6 @@ export default function App() {
               <Route path="hr" element={<AncillaryHRServices />} />
               <Route path="awards" element={<MyAwards />} />
               <Route path="give-award" element={<GiveStudentAward />} />
-              <Route path="messages" element={<MessagesPage />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="payslips" element={<MyPaymentSlip />} />
               {/* LIBRARY MODULE ACCESS FOR ANCILLARY */}
@@ -1110,8 +1135,7 @@ export default function App() {
             {/*  PARENT PORTAL */}
             <Route path="/parent/login" element={
               <PortalLoginPage portalName="Parent Portal" portalIcon="fas fa-home"
-                roleBadge="Parent" allowedRole="PARENT" dashboardPath="/parent/dashboard"
-                registrationPath="/register/parent" />
+                roleBadge="Parent" allowedRole="PARENT" dashboardPath="/parent/dashboard" />
             } />
             <Route path="/parent" element={
               <ProtectedRoute allowedRole="PARENT" loginPath="/parent/login">
@@ -1129,8 +1153,8 @@ export default function App() {
               <Route path="payment-plans" element={<Navigate to="/parent/fees?tab=payment-plan" replace />} />
               <Route path="wallet" element={<ParentWallet />} />
               <Route path="uniforms" element={<ParentUniforms />} />
-              <Route path="transport" element={<ParentTransport />} />
-              <Route path="messages" element={<MessagesPage />} />
+              <Route path="transport" element={<ParentTransportTracker />} />
+              <Route path="transport/legacy" element={<ParentTransport />} />
               <Route path="notices" element={<ParentNotices />} />
               <Route path="approvals" element={<ParentApprovals />} />
               <Route path="clinic" element={<ParentClinic />} />
@@ -1170,17 +1194,15 @@ export default function App() {
               <Route path="compliance" element={<SupplierCompliance />} />
               <Route path="policies" element={<SupplierPolicies />} />
               <Route path="profile" element={<ProfilePage />} />
-              <Route path="messages" element={<MessagesPage />} />
               <Route path="support" element={<ITSupportPage />} />
             </Route>
 
 
             {/*  CLINIC PORTAL */}
-            <Route path="/register/clinic" element={<ClinicRegister />} />
+            <Route path="/register/clinic" element={<Navigate to="/clinic/login" replace />} />
             <Route path="/clinic/login" element={
               <PortalLoginPage portalName="Clinic Portal" portalIcon="fas fa-user-md"
-                roleBadge="Medical Staff" allowedRole="CLINIC" dashboardPath="/clinic/dashboard"
-                registrationPath="/register/clinic" />
+                roleBadge="Medical Staff" allowedRole="CLINIC" dashboardPath="/clinic/dashboard" />
             } />
             <Route path="/clinic" element={
               <ProtectedRoute allowedRole="CLINIC" loginPath="/clinic/login">
@@ -1213,7 +1235,6 @@ export default function App() {
               <Route path="hospitalizations/:id" element={<Navigate to="/clinic/hospitalization" replace />} />
 
               {/* Shared operational / utility routes */}
-              <Route path="messages" element={<MessagesPage />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="support" element={<ITSupportPage />} />
               <Route path="assets" element={<AdminAssetManagement />} />
@@ -1234,7 +1255,6 @@ export default function App() {
               <Route path="documents" element={<ApplicantDocuments />} />
               <Route path="interview" element={<ApplicantInterview />} />
               <Route path="fees" element={<ApplicantFees />} />
-              <Route path="messages" element={<MessagesPage />} />
               <Route path="faq" element={<ApplicantFAQPage />} />
               <Route path="settings" element={<PersonalPreferences />} />
               <Route path="support" element={<ITSupportPage />} />
@@ -1251,12 +1271,17 @@ export default function App() {
                 roleBadge="Platform Admin" allowedRole="SUPER_ADMIN" dashboardPath="/acadex/dashboard" />
             } />
             <Route path="/acadex" element={<AcadexLayout />}>
-              <Route index element={<AcadexDashboard />} />
-              <Route path="dashboard" element={<AcadexDashboard />} />
-              <Route path="schools" element={<AcadexSchools />} />
+              <Route index element={<SuperAdminDashboardPage />} />
+              <Route path="dashboard" element={<SuperAdminDashboardPage />} />
+              <Route path="users" element={<SuperAdminUsersPage />} />
+              <Route path="audit-logs" element={<SuperAdminAuditLogsPage />} />
+              <Route path="schools" element={<SuperAdminSchoolsPage />} />
               <Route path="schools/:schoolId" element={<AcadexSchoolDetails />} />
+              <Route path="trial-requests" element={<TrialRequestsPage />} />
+              <Route path="trial-requests/:id" element={<TrialRequestsPage />} />
               <Route path="provision" element={<AcadexProvisioning />} />
               <Route path="plans" element={<AcadexPlans />} />
+              <Route path="billing" element={<SuperAdminBillingPage />} />
               <Route path="revenue" element={<GlobalRevenue />} />
               <Route path="logs" element={<PlatformLogs />} />
               <Route path="settings" element={<PlatformSettings />} />

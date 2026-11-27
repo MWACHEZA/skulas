@@ -257,23 +257,23 @@ export default function AdminAttendance() {
   const presenceRate = totalStudents > 0 ? ((presentCount / totalStudents) * 100).toFixed(1) : '100.0';
 
   return (
-    <div style={{ padding: '24px 32px' }}>
+    <div style={{ padding: '16px 0' }}>
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-            <i className="fas fa-user-check" style={{ marginRight: 12, color: '#2563eb' }}></i>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24, flexWrap: 'wrap', gap: 16 }}>
+        <div style={{ flex: '1 1 280px', minWidth: 0 }}>
+          <h1 style={{ fontSize: 'clamp(1.25rem, 4vw, 1.75rem)', fontWeight: 800, margin: 0, color: '#0f172a', lineHeight: 1.25 }}>
+            <i className="fas fa-user-check" style={{ marginRight: 10, color: '#2563eb' }}></i>
             Student Attendance Management
           </h1>
-          <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.95rem' }}>
+          <p style={{ margin: '6px 0 0', color: '#64748b', fontSize: '0.88rem', lineHeight: 1.5 }}>
             Unified attendance desk with automatic parent SMS notifications, welfare chronic-absence tracking, and period roll call.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 12 }}>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
           <a
             href="/admin/attendance/staff"
             className="portal-btn-ghost"
-            style={{ padding: '8px 18px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8 }}
+            style={{ padding: '8px 16px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}
           >
             <i className="fas fa-id-badge" style={{ color: '#6366f1' }}></i>
             Staff Attendance & Biometrics
@@ -308,11 +308,10 @@ export default function AdminAttendance() {
       )}
 
       {/* Canonical Navigation Tabs */}
-      <div style={{ display: 'flex', gap: 8, borderBottom: '2px solid #e2e8f0', marginBottom: 24, overflowX: 'auto', paddingBottom: 4 }}>
+      <div style={{ display: 'flex', gap: 8, borderBottom: '2px solid #e2e8f0', marginBottom: 24, overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: 8, flexWrap: 'nowrap' }}>
         <button
           onClick={() => handleTabChange('daily-roll-call')}
-          className={currentTab === 'daily-roll-call' ? 'portal-btn-primary' : 'portal-btn-ghost'}
-          style={{ padding: '10px 20px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}
+          className={currentTab === 'daily-roll-call' ? 'portal-btn-primary' : 'portal-btn-ghost'} style={{ padding: '9px 14px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', fontSize: '0.88rem', flexShrink: 0 }}
         >
           <i className="fas fa-clipboard-check"></i>
           Daily Roll Call
@@ -320,8 +319,7 @@ export default function AdminAttendance() {
 
         <button
           onClick={() => handleTabChange('period')}
-          className={currentTab === 'period' ? 'portal-btn-primary' : 'portal-btn-ghost'}
-          style={{ padding: '10px 20px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}
+          className={currentTab === 'period' ? 'portal-btn-primary' : 'portal-btn-ghost'} style={{ padding: '9px 14px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', fontSize: '0.88rem', flexShrink: 0 }}
         >
           <i className="fas fa-clock"></i>
           Period Attendance
@@ -331,8 +329,7 @@ export default function AdminAttendance() {
         {isBoardingEnabled && (
           <button
             onClick={() => handleTabChange('boarding')}
-            className={currentTab === 'boarding' ? 'portal-btn-primary' : 'portal-btn-ghost'}
-            style={{ padding: '10px 20px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}
+            className={currentTab === 'boarding' ? 'portal-btn-primary' : 'portal-btn-ghost'} style={{ padding: '9px 14px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', fontSize: '0.88rem', flexShrink: 0 }}
           >
             <i className="fas fa-bed"></i>
             Boarding Roll Call
@@ -341,8 +338,7 @@ export default function AdminAttendance() {
 
         <button
           onClick={() => handleTabChange('absentee-report')}
-          className={currentTab === 'absentee-report' ? 'portal-btn-primary' : 'portal-btn-ghost'}
-          style={{ padding: '10px 20px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}
+          className={currentTab === 'absentee-report' ? 'portal-btn-primary' : 'portal-btn-ghost'} style={{ padding: '9px 14px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', fontSize: '0.88rem', flexShrink: 0 }}
         >
           <i className="fas fa-chart-line"></i>
           Absentee Report
@@ -350,8 +346,7 @@ export default function AdminAttendance() {
 
         <button
           onClick={() => handleTabChange('sms-log')}
-          className={currentTab === 'sms-log' ? 'portal-btn-primary' : 'portal-btn-ghost'}
-          style={{ padding: '10px 20px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}
+          className={currentTab === 'sms-log' ? 'portal-btn-primary' : 'portal-btn-ghost'} style={{ padding: '9px 14px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', fontSize: '0.88rem', flexShrink: 0 }}
         >
           <i className="fas fa-sms"></i>
           SMS Notification Log
@@ -359,8 +354,7 @@ export default function AdminAttendance() {
 
         <button
           onClick={() => handleTabChange('qr-scanner')}
-          className={currentTab === 'qr-scanner' ? 'portal-btn-primary' : 'portal-btn-ghost'}
-          style={{ padding: '10px 20px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}
+          className={currentTab === 'qr-scanner' ? 'portal-btn-primary' : 'portal-btn-ghost'} style={{ padding: '9px 14px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', fontSize: '0.88rem', flexShrink: 0 }}
         >
           <i className="fas fa-qrcode"></i>
           QR Code Attendance & Gate
@@ -432,7 +426,7 @@ export default function AdminAttendance() {
               )}
             </div>
 
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               <button
                 type="button"
                 onClick={handleMarkAllPresent}
@@ -464,7 +458,7 @@ export default function AdminAttendance() {
           </div>
 
           {/* Quick Metrics Bar for this Session */}
-          <div style={{ display: 'flex', gap: 20, padding: '12px 18px', backgroundColor: '#f8fafc', borderRadius: 10, marginBottom: 20, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '8px 18px', padding: '12px 16px', backgroundColor: '#f8fafc', borderRadius: 10, marginBottom: 20, alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '0.85rem', color: '#475569' }}>
               Roster: <strong>{totalStudents}</strong>
             </span>
@@ -494,7 +488,7 @@ export default function AdminAttendance() {
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '2px solid #cbd5e1' }}>
                     <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 800, color: '#334155' }}>Student Details</th>
@@ -607,7 +601,7 @@ export default function AdminAttendance() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 12 }}>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <button
                 type="button"
                 onClick={handleMarkAllPresent}
@@ -639,7 +633,7 @@ export default function AdminAttendance() {
               <div>No boarders allocated to this hostel.</div>
             </div>
           ) : (
-            <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '2px solid #cbd5e1' }}>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 800 }}>Boarder Name</th>
@@ -657,7 +651,7 @@ export default function AdminAttendance() {
                         <div style={{ fontSize: '0.8rem', color: '#64748b' }}>ID: {item.student?.studentId || item.studentId}</div>
                       </td>
                       <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                        <div style={{ display: 'inline-flex', gap: 6, justifyContent: 'center' }}>
+                        <div style={{ display: 'inline-flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
                           {[
                             { id: 'present', label: 'Present', color: '#10b981' },
                             { id: 'absent', label: 'Absent', color: '#ef4444' },
@@ -796,7 +790,7 @@ export default function AdminAttendance() {
 
               {/* Absentee Records Table */}
               <div className="portal-card" style={{ padding: 24 }}>
-                <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse' }}>
                   <thead>
                     <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '2px solid #cbd5e1' }}>
                       <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 800 }}>Student</th>
@@ -857,7 +851,7 @@ export default function AdminAttendance() {
          ────────────────────────────────────────────────────────────────────────── */}
       {currentTab === 'sms-log' && (
         <div className="portal-card" style={{ padding: 24 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 10 }}>
             <h3 style={{ margin: 0, fontWeight: 800, color: '#0f172a' }}>
               <i className="fas fa-sms" style={{ marginRight: 8, color: '#2563eb' }}></i>
               Automated Absence SMS History
@@ -882,7 +876,7 @@ export default function AdminAttendance() {
               <div>No attendance absence SMS messages dispatched yet.</div>
             </div>
           ) : (
-            <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '2px solid #cbd5e1' }}>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 800 }}>Date & Time</th>

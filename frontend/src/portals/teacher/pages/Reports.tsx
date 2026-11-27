@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { PaginatedTable } from '../../../components/shared/Pagination';
 import ReportGeneratorWizard, { ACADEMIC_REPORT_CATEGORIES } from '../../../components/portals/shared/ReportGeneratorWizard';
+import ClassReleaseDesk from '../../../components/portals/shared/ClassReleaseDesk';
 import { useTerminology } from '../../../hooks/useTerminology';
 import api from '../../../lib/api';
 import { useToast } from '../../../context/ToastContext';
@@ -24,11 +25,11 @@ interface GradingScaleBand {
 }
 
 export default function TeacherReports() {
-  const { t, isMedical } = useTerminology();
+  const { t, isMedical, isTertiary } = useTerminology();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] = useState<'generation' | 'analytics'>('generation');
+  const [activeTab, setActiveTab] = useState<'generation' | 'release' | 'analytics'>('generation');
   const [selectedReportType, setSelectedReportType] = useState('TERMLY_REPORTS');
   const [selectedClassId, setSelectedClassId] = useState('');
   const [classes, setClasses] = useState<ClassSummary[]>([]);
@@ -421,6 +422,25 @@ export default function TeacherReports() {
               Report Generator
             </button>
             <button
+              onClick={() => setActiveTab('release')}
+              style={{
+                padding: '8px 18px',
+                borderRadius: '8px',
+                border: 'none',
+                background: activeTab === 'release' ? '#ffffff' : 'transparent',
+                color: activeTab === 'release' ? '#0f172a' : '#cbd5e1',
+                fontWeight: 700,
+                fontSize: '0.88rem',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8
+              }}
+            >
+              <i className="fas fa-paper-plane" />
+              {isTertiary ? 'Release Transcripts' : 'Release to Parents'}
+            </button>
+            <button
               onClick={() => setActiveTab('analytics')}
               style={{
                 padding: '8px 18px',
@@ -617,6 +637,8 @@ export default function TeacherReports() {
             initialClassId={selectedClassId}
           />
         </>
+      ) : activeTab === 'release' ? (
+        <ClassReleaseDesk fixedClassId={selectedClassId || undefined} />
       ) : (
         /* Real Performance Analytics Tab */
         <div>

@@ -17,6 +17,8 @@ const auth_schema_1 = require("../schemas/auth.schema");
 const rate_limit_1 = require("../middleware/rate-limit");
 const security_logger_1 = require("../lib/security-logger");
 const coa_seeder_1 = require("../../prisma/seeders/coa.seeder");
+const client_ip_1 = require("../lib/client-ip");
+const login_security_service_1 = require("../services/login-security.service");
 const router = (0, express_1.Router)();
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET || JWT_SECRET === 'your_jwt_secret_here') {
@@ -27,6 +29,7 @@ if (!JWT_SECRET || JWT_SECRET === 'your_jwt_secret_here') {
 // Password Security Policy
 const PASSWORD_EXPIRY_DAYS = 90;
 const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+const DUMMY_PASSWORD_HASH = bcryptjs_1.default.hashSync(crypto_1.default.randomBytes(32).toString('hex'), 10);
 /**
  * @route   POST /api/auth/impersonate/:userId
  * @desc    [SUPER_ADMIN] Generate a token for any user (impersonation)
@@ -76,10 +79,19 @@ router.post('/impersonate/:userId', auth_1.requireAuth, (0, auth_1.requireRole)(
  * @route   POST /api/auth/register
  * @desc    Registers a new school and its primary administrator with branding and details
  */
-router.post('/register', async (req, res) => {
+router.post('/register', rate_limit_1.authLimiter, async (req, res) => {
+    const clientIp = (0, client_ip_1.getClientIp)(req);
+    const turnstileOk = await (0, login_security_service_1.verifyTurnstileToken)(req.body?.turnstileToken, clientIp);
+    if (!turnstileOk) {
+        return res.status(400).json({ error: 'Please complete the security verification challenge.', requiresTurnstile: true });
+    }
     const { name, email, password, adminName, planName, type, address, country, phone, website, branding, // { primaryColor, accentColor, logo }
     studentCount } = req.body;
     const normalizedEmail = email?.trim().toLowerCase();
+    const termsAccepted = req.body?.termsAccepted === true || req.body?.termsAccepted === 'true';
+    if (!termsAccepted) {
+        return res.status(400).json({ error: 'You must accept the Terms of Service and Privacy Policy to register.' });
+    }
     try {
         const plan = await prisma_1.default.plan.findUnique({ where: { name: planName || 'Starter' } });
         if (!plan)
@@ -108,6 +120,8 @@ router.post('/register', async (req, res) => {
                         password: hashedPassword,
                         name: adminName || `${name} Admin`,
                         role: 'SCHOOL_ADMIN',
+                        termsAcceptedAt: new Date(),
+                        privacyPolicyAcceptedAt: new Date(),
                     },
                 },
                 schoolSetting: {
@@ -134,11 +148,50 @@ router.post('/register', async (req, res) => {
  * @desc    Public registration for students, parents, teachers, etc.
  */
 router.post('/register-user', rate_limit_1.authLimiter, (0, validation_1.validate)(auth_schema_1.RegisterUserSchema), async (req, res) => {
+    const clientIp = (0, client_ip_1.getClientIp)(req);
+    const turnstileOk = await (0, login_security_service_1.verifyTurnstileToken)(req.body?.turnstileToken, clientIp);
+    if (!turnstileOk) {
+        return res.status(400).json({ error: 'Please complete the security verification challenge.', requiresTurnstile: true });
+    }
     const { email, password, name, role, phone, schoolCode, avatar, 
     // Role specific
     staffId, studentId, dob, gender, address, departmentId, religion, metadata // For role-specific custom fields
      } = req.body;
     const normalizedEmail = email?.trim().toLowerCase();
+    const termsAccepted = req.body?.termsAccepted === true || req.body?.termsAccepted === 'true';
+    if (!termsAccepted) {
+        return res.status(400).json({ error: 'You must accept the Terms of Service and Privacy Policy to register.' });
+    }
+    const finalRole = role.toUpperCase();
+    let calculatedAge = null;
+    if (dob) {
+        const birthDate = new Date(dob);
+        if (!isNaN(birthDate.getTime())) {
+            const today = new Date();
+            calculatedAge = today.getFullYear() - birthDate.getFullYear();
+            const m = today.getMonth() - birthDate.getMonth();
+            if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate()))
+                calculatedAge--;
+        }
+    }
+    else if (req.body.age) {
+        const parsed = parseInt(String(req.body.age), 10);
+        if (!isNaN(parsed))
+            calculatedAge = parsed;
+    }
+    if (finalRole === 'STUDENT' && calculatedAge !== null && calculatedAge < 13) {
+        return res.status(400).json({
+            error: 'Students under 13 years of age must be enrolled directly by a parent/guardian or school administrator in compliance with child data protection policies.'
+        });
+    }
+    const isMinor = finalRole === 'STUDENT' && calculatedAge !== null && calculatedAge < 18;
+    const parentalConsent = req.body?.parentalConsent === true || req.body?.parentalConsent === 'true';
+    const parentGuardianName = req.body?.parentGuardianName || req.body?.fatherName || req.body?.motherName || req.body?.guardianName || metadata?.father?.name || metadata?.mother?.name || metadata?.guardian?.name || req.body?.emergencyName || null;
+    if (isMinor && !parentalConsent) {
+        return res.status(400).json({
+            error: 'Parental or legal guardian consent is required for students under 18 years of age.'
+        });
+    }
     try {
         let school = null;
         if (schoolCode) {
@@ -151,7 +204,6 @@ router.post('/register-user', rate_limit_1.authLimiter, (0, validation_1.validat
             return res.status(400).json({ error: 'School code is required for this role' });
         }
         const hashedPassword = await bcryptjs_1.default.hash(password, 10);
-        const finalRole = role.toUpperCase();
         const resolvedSchoolId = school ? school.id : null;
         // Handle avatar saving if provided as base64
         const avatarFilename = avatar ? (0, file_utils_1.saveBase64Image)(avatar, 'avatar', 'images', school?.code) : null;
@@ -201,6 +253,8 @@ router.post('/register-user', rate_limit_1.authLimiter, (0, validation_1.validat
                     phone,
                     avatar: avatarFilename,
                     religion,
+                    termsAcceptedAt: new Date(),
+                    privacyPolicyAcceptedAt: new Date(),
                     staffId: (finalRole !== 'STUDENT' && finalRole !== 'PARENT' && finalRole !== 'SUPPLIER') ? (staffId || generatedId) : (finalRole === 'SUPPLIER' ? (staffId || generatedId) : null),
                     schoolId: resolvedSchoolId,
                     metadata: {
@@ -296,7 +350,10 @@ router.post('/register-user', rate_limit_1.authLimiter, (0, validation_1.validat
                         section: req.body.section,
                         dormitory: req.body.dormitory,
                         birthCertificateUrl,
-                        age: req.body.age ? parseInt(req.body.age) : null,
+                        age: req.body.age ? parseInt(req.body.age) : calculatedAge,
+                        parentalConsent: isMinor ? Boolean(parentalConsent) : true,
+                        parentalConsentBy: isMinor ? (parentGuardianName || 'Parent/Guardian') : 'Self (Adult)',
+                        parentalConsentAt: new Date(),
                         clubId: req.body.clubId,
                         prevSchool: req.body.prevSchoolName || req.body.prevSchool,
                         reasonForTransfer: req.body.reasonForTransfer || req.body.purposeForLeaving,
@@ -390,17 +447,139 @@ router.post('/register-user', rate_limit_1.authLimiter, (0, validation_1.validat
  * @desc    Authenticates a user and returns a token
  */
 router.post('/login', rate_limit_1.authLimiter, (0, validation_1.validate)(auth_schema_1.LoginSchema), async (req, res) => {
-    const { email, password, schoolCode } = req.body;
+    const { email, password, schoolCode, turnstileToken } = req.body;
     if (!email || !password) {
-        console.log('Login attempt failed: Missing email or password');
         return res.status(400).json({ error: 'Email and password are required' });
     }
     const normalizedEmail = email.trim().toLowerCase();
     const normalizedCode = (0, utils_1.normalizeSchoolCode)(schoolCode);
-    console.log(`Login attempt: email=${normalizedEmail}, code=${normalizedCode}`);
+    const clientIp = (0, client_ip_1.getClientIp)(req);
     try {
-        const user = await prisma_1.default.user.findFirst({
+        // 1. Lightweight user lookup before lockout & password checks (heavy relations loaded only after auth succeeds)
+        const userAuth = await prisma_1.default.user.findFirst({
             where: { email: normalizedEmail },
+            select: {
+                id: true,
+                email: true,
+                name: true,
+                password: true,
+                role: true,
+                secondaryRoles: true,
+                schoolId: true,
+                isLocked: true,
+                mustChangePassword: true,
+                passwordLastChanged: true,
+                staffId: true,
+                avatar: true,
+                updatedAt: true,
+                createdAt: true,
+                school: {
+                    select: {
+                        id: true,
+                        code: true,
+                        name: true,
+                        type: true,
+                        status: true,
+                        branding: true,
+                        plan: { select: { name: true } },
+                    },
+                },
+            },
+        });
+        const isAdmin = (0, login_security_service_1.isAdminOrHeadUser)(userAuth);
+        // 2. Atomically lock/reserve attempt slot BEFORE checking password to prevent parallel race conditions
+        const reservation = await (0, login_security_service_1.reserveLoginAttempt)({
+            normalizedEmail,
+            ipAddress: clientIp,
+            isAdmin,
+            hasTurnstileToken: Boolean(typeof turnstileToken === 'string' && turnstileToken.trim()),
+        });
+        if (reservation.action === 'LOCKED') {
+            return res.status(429).json({
+                error: 'Too many attempts. Try again in 15 minutes.',
+            });
+        }
+        if (reservation.action === 'REQUIRE_TURNSTILE') {
+            return res.status(400).json({
+                error: 'Please complete the security verification challenge.',
+                requiresTurnstile: true,
+            });
+        }
+        if (reservation.requiresDelay) {
+            await (0, login_security_service_1.sleep)(login_security_service_1.DELAY_MS);
+        }
+        if (reservation.requiresTurnstile) {
+            const turnstileValid = await (0, login_security_service_1.verifyTurnstileToken)(turnstileToken, clientIp);
+            if (!turnstileValid) {
+                return res.status(400).json({
+                    error: 'Please complete the security verification challenge.',
+                    requiresTurnstile: true,
+                });
+            }
+        }
+        // 3. Constant-work bcrypt comparison (uses dummy hash when email does not exist)
+        const candidateHash = userAuth?.password || DUMMY_PASSWORD_HASH;
+        const passwordValid = await bcryptjs_1.default.compare(password, candidateHash);
+        if (!userAuth || !passwordValid) {
+            const newFailCount = reservation.recentFails + 1;
+            if (userAuth && isAdmin) {
+                void (0, login_security_service_1.sendAdminFailedLoginAlert)({
+                    user: {
+                        id: userAuth.id,
+                        email: userAuth.email,
+                        name: userAuth.name,
+                        role: userAuth.role,
+                        schoolId: userAuth.schoolId,
+                    },
+                    ipAddress: clientIp,
+                    failCount: newFailCount,
+                });
+            }
+            if (userAuth?.schoolId) {
+                void (0, security_logger_1.logSecurityEvent)({
+                    actorId: userAuth.id,
+                    action: 'FAILED_LOGIN',
+                    entityType: 'User',
+                    entityId: userAuth.id,
+                    details: { reason: 'Password mismatch', failCount: newFailCount },
+                    schoolId: userAuth.schoolId,
+                    ipAddress: clientIp,
+                });
+            }
+            return res.status(401).json({
+                error: 'Invalid email or password.',
+                ...(newFailCount >= login_security_service_1.TURNSTILE_THRESHOLD ? { requiresTurnstile: true } : {}),
+            });
+        }
+        // 4. Validate school scope & account flags only after password verification
+        const userRole = userAuth.role?.toUpperCase();
+        const isGlobalRole = userRole === 'SUPER_ADMIN' || userRole === 'PARENT' || userRole === 'SUPPLIER';
+        if (!isGlobalRole) {
+            if (!normalizedCode) {
+                return res.status(401).json({
+                    error: 'Please enter your School Access Code (e.g., AX-EMBAKWE) to log in. You can find this in your welcome email.',
+                });
+            }
+            if (userAuth.school?.code !== normalizedCode) {
+                return res.status(401).json({ error: 'Invalid school code' });
+            }
+            if (userAuth.school?.status === 'suspended') {
+                return res.status(403).json({ error: 'Your school account is currently suspended. Please contact our support team to reactivate your access.' });
+            }
+            if (userAuth.school?.status === 'deleted') {
+                return res.status(403).json({ error: 'Your school account has been deleted.' });
+            }
+        }
+        if (userAuth.isLocked) {
+            return res.status(403).json({ error: 'This account has been locked. Please contact your school administrator.' });
+        }
+        // 5. Promote reserved login_attempts row to success=true (resets counter for email + IP)
+        if (reservation.attemptId) {
+            await (0, login_security_service_1.markAttemptSucceeded)(reservation.attemptId);
+        }
+        // Load full profile relations only after successful authentication
+        const user = await prisma_1.default.user.findUniqueOrThrow({
+            where: { id: userAuth.id },
             include: {
                 school: { include: { plan: true } },
                 supplier: {
@@ -412,52 +591,7 @@ router.post('/login', rate_limit_1.authLimiter, (0, validation_1.validate)(auth_
                 student: true
             },
         });
-        // Special handling for Parent/Supplier/SuperAdmin login
-        const userRole = user?.role?.toUpperCase();
-        const isGlobalRole = userRole === 'SUPER_ADMIN' || userRole === 'PARENT' || userRole === 'SUPPLIER';
-        console.log(`[Login] Role: ${userRole}, IsGlobal: ${isGlobalRole}, Code: ${normalizedCode}`);
-        if (!user) {
-            return res.status(401).json({ error: "We couldn't find an account matching that email and password. Please check for typos and make sure Caps Lock is off." });
-        }
-        if (!isGlobalRole) {
-            if (!normalizedCode) {
-                console.log('Login failed: Missing school code for non-global role');
-                return res.status(401).json({ error: "Please enter your School Access Code (e.g., AX-EMBAKWE) to log in. You can find this in your welcome email." });
-            }
-            if (user.school?.code !== normalizedCode) {
-                console.log(`Login failed: School code mismatch for [${normalizedEmail}]. Expected [${user.school?.code}], got [${normalizedCode}]`);
-                return res.status(401).json({ error: 'Invalid school code' });
-            }
-            if (user.school?.status === 'suspended') {
-                return res.status(403).json({ error: 'Your school account is currently suspended. Please contact our support team to reactivate your access.' });
-            }
-            if (user.school?.status === 'deleted') {
-                return res.status(403).json({ error: 'Your school account has been deleted.' });
-            }
-        }
-        const valid = await bcryptjs_1.default.compare(password, user.password);
-        if (!valid) {
-            console.log(`Login failed: Password mismatch for [${normalizedEmail}]`);
-            if (user.schoolId) {
-                (0, security_logger_1.logSecurityEvent)({
-                    actorId: user.id,
-                    action: 'FAILED_LOGIN',
-                    entityType: 'User',
-                    entityId: user.id,
-                    details: { reason: 'Password mismatch' },
-                    schoolId: user.schoolId,
-                    ipAddress: req.ip
-                });
-            }
-            return res.status(401).json({ error: "We couldn't find an account matching that email and password. Please check for typos and make sure Caps Lock is off." });
-        }
-        // Check if account is locked
-        if (user.isLocked) {
-            return res.status(403).json({ error: 'This account has been locked. Please contact your school administrator.' });
-        }
-        // Check if password change is required
         let changePasswordRequired = user.mustChangePassword;
-        // Check for 90-day expiry
         const lastChanged = new Date(user.passwordLastChanged);
         const now = new Date();
         const diffDays = Math.ceil(Math.abs(now.getTime() - lastChanged.getTime()) / (1000 * 60 * 60 * 24));
@@ -469,7 +603,7 @@ router.post('/login', rate_limit_1.authLimiter, (0, validation_1.validate)(auth_
         const session = await prisma_1.default.userSession.create({
             data: {
                 userId: user.id,
-                ipAddress: req.ip || null,
+                ipAddress: clientIp || null,
                 userAgent: req.headers['user-agent'] || null,
                 expiresAt: new Date(Date.now() + sessionExpiryHours * 60 * 60 * 1000)
             }
@@ -531,7 +665,7 @@ router.post('/login', rate_limit_1.authLimiter, (0, validation_1.validate)(auth_
         });
         // Audit login
         if (user.schoolId) {
-            (0, security_logger_1.logSecurityEvent)({ actorId: user.id, action: 'USER_LOGIN', entityType: 'User', entityId: user.id, details: { role: user.role, email: user.email }, schoolId: user.schoolId, ipAddress: req.ip });
+            (0, security_logger_1.logSecurityEvent)({ actorId: user.id, action: 'USER_LOGIN', entityType: 'User', entityId: user.id, details: { role: user.role, email: user.email }, schoolId: user.schoolId, ipAddress: clientIp });
         }
     }
     catch (error) {
@@ -632,13 +766,49 @@ router.delete('/sessions/:id', auth_1.requireAuth, async (req, res) => {
  */
 router.post('/register-application', rate_limit_1.authLimiter, async (req, res) => {
     try {
-        const { schoolCode, applicantName, email, phone, dob, gender, appType, notes, password, classId, entryCategory, academicData } = req.body;
+        const clientIp = (0, client_ip_1.getClientIp)(req);
+        const turnstileOk = await (0, login_security_service_1.verifyTurnstileToken)(req.body?.turnstileToken, clientIp);
+        if (!turnstileOk) {
+            return res.status(400).json({ error: 'Please complete the security verification challenge.', requiresTurnstile: true });
+        }
+        const { schoolCode, applicantName, email: rawEmail, phone, dob, gender, appType, notes, password, classId, entryCategory, academicData } = req.body;
+        const termsAccepted = req.body?.termsAccepted === true || req.body?.termsAccepted === 'true';
+        if (!termsAccepted) {
+            return res.status(400).json({ error: 'You must accept the Terms of Service and Admissions Policy to apply.' });
+        }
+        const email = rawEmail?.trim().toLowerCase();
         const normalizedCode = (0, utils_1.normalizeSchoolCode)(schoolCode);
         const school = await prisma_1.default.school.findUnique({ where: { code: normalizedCode } });
         if (!school)
             return res.status(404).json({ error: 'Invalid school code' });
         const randomPassword = password || crypto_1.default.randomBytes(8).toString('hex');
         const hashedPassword = await bcryptjs_1.default.hash(randomPassword, 10);
+        let parsedDob = null;
+        let applicantAge = null;
+        if (dob) {
+            const d = new Date(dob);
+            if (!isNaN(d.getTime()) && d.getFullYear() > 1900 && d.getFullYear() < 2100) {
+                parsedDob = d;
+                const today = new Date();
+                applicantAge = today.getFullYear() - d.getFullYear();
+                const m = today.getMonth() - d.getMonth();
+                if (m < 0 || (m === 0 && today.getDate() < d.getDate()))
+                    applicantAge--;
+            }
+        }
+        const isApplicantMinor = applicantAge !== null && applicantAge < 18;
+        const applicantParentalConsent = req.body?.parentalConsent === true || req.body?.parentalConsent === 'true';
+        const applicantParentName = req.body?.parentGuardianName || req.body?.guardianName || req.body?.fatherName || req.body?.motherName || null;
+        if (applicantAge !== null && applicantAge < 13 && !applicantParentalConsent) {
+            return res.status(400).json({
+                error: 'Applications for candidates under 13 must include verified parental or legal guardian consent.'
+            });
+        }
+        if (isApplicantMinor && !applicantParentalConsent) {
+            return res.status(400).json({
+                error: 'Parental or legal guardian consent is required for applicant minors under 18.'
+            });
+        }
         const result = await prisma_1.default.$transaction(async (tx) => {
             // 1. Generate unguessable Application ID to prevent enumeration
             const applicationNumber = `APP-${crypto_1.default.randomBytes(4).toString('hex').toUpperCase()}`;
@@ -654,16 +824,11 @@ router.post('/register-application', rate_limit_1.authLimiter, async (req, res) 
                         phone,
                         schoolId: school.id,
                         staffId: applicationNumber,
-                        mustChangePassword: true
+                        mustChangePassword: true,
+                        termsAcceptedAt: new Date(),
+                        privacyPolicyAcceptedAt: new Date()
                     }
                 });
-            }
-            let parsedDob = null;
-            if (dob) {
-                const d = new Date(dob);
-                if (!isNaN(d.getTime()) && d.getFullYear() > 1900 && d.getFullYear() < 2100) {
-                    parsedDob = d;
-                }
             }
             // 3. Create Application linked to the user
             const application = await tx.application.create({
@@ -686,6 +851,10 @@ router.post('/register-application', rate_limit_1.authLimiter, async (req, res) 
                     assignedClassId: classId || undefined,
                     notes,
                     status: 'pending',
+                    termsAcceptedAt: new Date(),
+                    parentalConsent: isApplicantMinor ? Boolean(applicantParentalConsent) : true,
+                    parentalConsentBy: isApplicantMinor ? (applicantParentName || 'Parent/Guardian') : 'Self (Adult)',
+                    parentalConsentAt: new Date(),
                     timeline: {
                         create: {
                             event: 'Application Submitted',
@@ -830,7 +999,7 @@ router.post('/change-password', auth_1.requireAuth, rate_limit_1.strictLimiter, 
             }
         }
         if (!valid) {
-            console.log(`[ChangePassword Error] ID: ${user.id}, Email: ${user.email}, Hashed start: ${user.password.substring(0, 10)}`);
+            console.log(`[ChangePassword Error] Incorrect current password for user ID: ${user.id}`);
             return res.status(400).json({ error: 'Current password provided is incorrect' });
         }
         // Validate new password strength
@@ -856,6 +1025,75 @@ router.post('/change-password', auth_1.requireAuth, rate_limit_1.strictLimiter, 
     }
 });
 /**
+ * @route   GET /api/auth/same-school-students
+ * @desc    [PARENT] Search students within the parent's current school for linking another child
+ */
+router.get('/same-school-students', auth_1.requireAuth, async (req, res) => {
+    try {
+        const q = String(req.query.q || '').trim();
+        const user = await prisma_1.default.user.findFirst({
+            where: { id: req.user.id },
+            include: {
+                school: true,
+                parent: {
+                    include: {
+                        students: {
+                            include: {
+                                student: { include: { school: true } }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        if (!user || user.role !== 'PARENT' || !user.parent) {
+            return res.status(403).json({ error: 'Only parent accounts can search students to link' });
+        }
+        const lockedSchool = user.school || user.parent.students[0]?.student?.school || null;
+        if (!lockedSchool) {
+            return res.json({ school: null, students: [] });
+        }
+        const alreadyLinkedIds = user.parent.students.map(ps => ps.studentId);
+        const students = await prisma_1.default.student.findMany({
+            where: {
+                schoolId: lockedSchool.id,
+                ...(alreadyLinkedIds.length > 0 ? { id: { notIn: alreadyLinkedIds } } : {}),
+                ...(q
+                    ? {
+                        OR: [
+                            { studentId: { contains: q, mode: 'insensitive' } },
+                            { name: { contains: q, mode: 'insensitive' } },
+                            { email: { contains: q, mode: 'insensitive' } }
+                        ]
+                    }
+                    : {})
+            },
+            include: {
+                class: { select: { name: true } }
+            },
+            orderBy: { name: 'asc' },
+            take: 15
+        });
+        res.json({
+            school: {
+                id: lockedSchool.id,
+                code: lockedSchool.code,
+                name: lockedSchool.name
+            },
+            students: students.map(s => ({
+                id: s.id,
+                studentId: s.studentId,
+                name: s.name,
+                className: s.class?.name || 'Unassigned'
+            }))
+        });
+    }
+    catch (error) {
+        console.error('Same-school student search error:', error);
+        res.status(500).json({ error: 'Failed to search students in school' });
+    }
+});
+/**
  * @route   POST /api/auth/link-entity
  * @desc    Submit a connection request to a school (either Parent or Supplier)
  */
@@ -863,35 +1101,90 @@ router.post('/link-entity', auth_1.requireAuth, async (req, res) => {
     const { schoolCode, entityId, password } = req.body;
     const user = await prisma_1.default.user.findFirst({
         where: { id: req.user.id },
-        include: { supplier: true, parent: true }
+        include: {
+            school: true,
+            supplier: true,
+            parent: {
+                include: {
+                    students: {
+                        include: {
+                            student: { include: { school: true } }
+                        }
+                    }
+                }
+            }
+        }
     });
     if (!user)
         return res.status(404).json({ error: 'User not found' });
-    if (!schoolCode)
-        return res.status(400).json({ error: 'School code is required' });
     try {
-        const normalizedCode = (0, utils_1.normalizeSchoolCode)(schoolCode);
-        const school = await prisma_1.default.school.findUnique({ where: { code: normalizedCode } });
-        if (!school)
-            return res.status(404).json({ error: 'School not found' });
         if (user.role === 'PARENT') {
             if (!user.parent)
                 return res.status(400).json({ error: 'Parent record not found for this account' });
-            if (!entityId)
-                return res.status(400).json({ error: 'Student ID required' });
-            if (!password)
-                return res.status(400).json({ error: 'Student portal password required for verification' });
+            if (!entityId || !String(entityId).trim())
+                return res.status(400).json({ error: 'Student ID or Name is required' });
+            const lockedSchool = user.school || user.parent.students[0]?.student?.school || null;
+            let targetSchool = lockedSchool;
+            if (schoolCode && String(schoolCode).trim()) {
+                const normalizedCode = (0, utils_1.normalizeSchoolCode)(schoolCode);
+                const requestedSchool = await prisma_1.default.school.findFirst({
+                    where: {
+                        OR: [
+                            { code: { equals: normalizedCode, mode: 'insensitive' } },
+                            { name: { equals: String(schoolCode).trim(), mode: 'insensitive' } }
+                        ]
+                    }
+                });
+                if (!requestedSchool) {
+                    return res.status(404).json({ error: 'School not found' });
+                }
+                if (lockedSchool && requestedSchool.id !== lockedSchool.id) {
+                    return res.status(400).json({
+                        error: `You can only link students within ${lockedSchool.name} (${lockedSchool.code}) so records from different schools are not cross-mixed.`
+                    });
+                }
+                targetSchool = requestedSchool;
+            }
+            if (!targetSchool) {
+                return res.status(400).json({ error: 'School code is required' });
+            }
+            const cleanEntityId = String(entityId).trim();
             const student = await prisma_1.default.student.findFirst({
-                where: { studentId: entityId, schoolId: school.id },
+                where: {
+                    schoolId: targetSchool.id,
+                    OR: [
+                        { studentId: { equals: cleanEntityId, mode: 'insensitive' } },
+                        { id: cleanEntityId },
+                        { email: { equals: cleanEntityId, mode: 'insensitive' } },
+                        { name: { equals: cleanEntityId, mode: 'insensitive' } }
+                    ]
+                },
                 include: { user: true }
             });
-            if (!student || !student.user) {
-                return res.status(404).json({ error: 'Student not found in this school' });
+            if (!student) {
+                return res.status(404).json({ error: `Student "${cleanEntityId}" not found in ${targetSchool.name}` });
             }
-            const valid = await bcryptjs_1.default.compare(password, student.user.password);
-            if (!valid)
-                return res.status(401).json({ error: 'Incorrect student portal password' });
-            // Create linked student record
+            let linkStatus = 'PENDING';
+            if (password && String(password).trim()) {
+                if (!student.user) {
+                    return res.status(400).json({ error: 'This student does not have a portal password configured; leave the password field blank to link.' });
+                }
+                const valid = await bcryptjs_1.default.compare(String(password), student.user.password);
+                if (!valid) {
+                    return res.status(401).json({ error: 'Incorrect student portal password (or leave blank to link within your school)' });
+                }
+                linkStatus = 'APPROVED';
+            }
+            else {
+                const hasApprovedInSchool = user.parent.students.some(ps => ps.student.schoolId === targetSchool.id && ps.status === 'APPROVED');
+                linkStatus = hasApprovedInSchool ? 'APPROVED' : 'PENDING';
+            }
+            if (!user.schoolId) {
+                await prisma_1.default.user.update({
+                    where: { id: user.id },
+                    data: { schoolId: targetSchool.id }
+                });
+            }
             await prisma_1.default.parentStudent.upsert({
                 where: {
                     parentId_studentId: {
@@ -899,15 +1192,21 @@ router.post('/link-entity', auth_1.requireAuth, async (req, res) => {
                         studentId: student.id
                     }
                 },
-                update: { status: 'APPROVED' },
+                update: { status: linkStatus },
                 create: {
                     parentId: user.parent.id,
                     studentId: student.id,
-                    status: 'APPROVED'
+                    status: linkStatus
                 }
             });
         }
         else if (user.role === 'SUPPLIER') {
+            if (!schoolCode)
+                return res.status(400).json({ error: 'School code is required' });
+            const normalizedCode = (0, utils_1.normalizeSchoolCode)(schoolCode);
+            const school = await prisma_1.default.school.findUnique({ where: { code: normalizedCode } });
+            if (!school)
+                return res.status(404).json({ error: 'School not found' });
             if (!user.supplier)
                 return res.status(400).json({ error: 'Supplier record not found for this account' });
             await prisma_1.default.schoolSupplier.upsert({
@@ -949,7 +1248,8 @@ router.post('/link-entity', auth_1.requireAuth, async (req, res) => {
         }
         else if (updatedUser?.role === 'PARENT' && updatedUser.parent) {
             linkedEntities = updatedUser.parent.students.map(ps => ({
-                id: ps.student.studentId,
+                id: ps.student.id,
+                studentCode: ps.student.studentId,
                 name: ps.student.name,
                 schoolCode: ps.student.school.code,
                 schoolName: ps.student.school.name,

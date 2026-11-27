@@ -809,7 +809,13 @@ router.get('/gl', auth_1.requireAuth, (0, auth_1.requireRole)('BURSAR', 'SCHOOL_
             journalEntry: {
                 status: 'POSTED',
                 date: { gte: fromDate, lte: toDate },
-                ...(sourceType ? { sourceType: String(sourceType) } : {})
+                ...(sourceType === 'fees'
+                    ? { sourceType: { in: ['fees', 'fee_invoice', 'fee_payment', 'fee_ledger', 'invoice', 'receipt'] } }
+                    : sourceType === 'tuckshop'
+                        ? { sourceType: { in: ['tuckshop', 'tuckshop_sale', 'till_float', 'till_close'] } }
+                        : sourceType
+                            ? { sourceType: String(sourceType) }
+                            : {})
             }
         };
         if (accountId) {
@@ -854,7 +860,9 @@ router.get('/gl', auth_1.requireAuth, (0, auth_1.requireRole)('BURSAR', 'SCHOOL_
                     journalEntry: { select: { id: true, entryNumber: true, date: true, description: true, sourceType: true, sourceId: true, currency: true } }
                 },
                 orderBy: [
-                    { journalEntry: { date: 'asc' } },
+                    { journalEntry: { date: 'desc' } },
+                    { journalEntry: { entryNumber: 'desc' } },
+                    { debit: 'desc' },
                     { id: 'asc' }
                 ],
                 skip: (page - 1) * limit,
@@ -868,6 +876,7 @@ router.get('/gl', auth_1.requireAuth, (0, auth_1.requireRole)('BURSAR', 'SCHOOL_
         });
         const entries = lines.map(line => ({
             id: line.id,
+            journalEntryId: line.journalEntry.id,
             date: line.journalEntry.date,
             entryNumber: line.journalEntry.entryNumber,
             accountCode: line.account.code,

@@ -13,6 +13,7 @@ const ledger_service_1 = require("../services/ledger.service");
 const coa_seeder_1 = require("../../prisma/seeders/coa.seeder");
 const notifications_1 = require("../services/notifications");
 const clinic_service_1 = require("../services/clinic.service");
+const upload_1 = require("../middleware/upload");
 const clinic_schema_1 = require("../schemas/clinic.schema");
 const router = express_1.default.Router();
 /**
@@ -679,6 +680,7 @@ router.get('/parent-summary', auth_1.requireAuth, async (req, res) => {
             include: {
                 class: true,
                 house: true,
+                healthProfile: true,
                 user: { select: { id: true, name: true, email: true, avatar: true, phone: true } },
                 school: { select: { id: true, code: true, name: true, schoolSetting: true } }
             }
@@ -689,6 +691,7 @@ router.get('/parent-summary', auth_1.requireAuth, async (req, res) => {
                 include: {
                     class: true,
                     house: true,
+                    healthProfile: true,
                     user: { select: { id: true, name: true, email: true, avatar: true, phone: true } },
                     school: { select: { id: true, code: true, name: true, schoolSetting: true } }
                 }
@@ -751,27 +754,83 @@ router.get('/parent-summary', auth_1.requireAuth, async (req, res) => {
                 emergencyContactedAt: isEmergency ? vDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null
             };
         });
-        // Tab 2: Health Profile (Read-only on file, with Request Change targets)
+        // Tab 2: Health Profile (Synced with Student Medical Form & Doctor's Notes)
         const patient = student.userId ? await prisma_1.default.clinicPatient.findUnique({
             where: { userId: student.userId }
         }) : null;
         const pendingRequests = await prisma_1.default.clinicComplaint.findMany({
             where: {
                 schoolId: student.schoolId,
-                userId: student.userId,
+                ...(student.userId ? { userId: student.userId } : {}),
                 title: { startsWith: '[Profile Update Request]' }
             },
             orderBy: { createdAt: 'desc' },
             take: 5
         });
+        const doctorNoteRecords = await prisma_1.default.clinicComplaint.findMany({
+            where: {
+                schoolId: student.schoolId,
+                title: { startsWith: "[Allergy Doctor's Note]" },
+                OR: [
+                    ...(student.userId ? [{ userId: student.userId }] : []),
+                    { symptoms: { contains: `studentId:${student.id}` } }
+                ]
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 20
+        });
+        const doctorNotes = doctorNoteRecords.map(r => {
+            let meta = {};
+            try {
+                if (r.medicine && r.medicine.startsWith('{')) {
+                    meta = JSON.parse(r.medicine);
+                }
+            }
+            catch {
+                // ignore JSON parse error
+            }
+            return {
+                id: r.id,
+                title: r.title.replace("[Allergy Doctor's Note]", '').trim() || "Doctor's Allergy Affirmation Note",
+                allergies: meta.allergies || '',
+                dietaryNotes: meta.dietaryNotes || '',
+                doctorOrClinic: meta.doctorOrClinic || 'Attending Physician',
+                fileUrl: meta.fileUrl || null,
+                fileName: meta.fileName || null,
+                uploadedBy: meta.uploadedBy || 'Parent / Guardian',
+                uploadedAt: new Date(r.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
+                createdAt: r.createdAt
+            };
+        });
+        const rawAllergySources = [
+            student.healthProfile?.allergies,
+            patient?.allergies,
+            ...doctorNotes.map(d => d.allergies)
+        ]
+            .filter(Boolean)
+            .join(',');
+        const mergedAllergies = Array.from(new Set(rawAllergySources
+            .split(',')
+            .map(s => s.trim())
+            .filter(s => s.length > 0 && s.toLowerCase() !== 'none' && s.toLowerCase() !== 'none recorded' && s.toLowerCase() !== 'n/a')));
+        const rawChronicSources = [
+            student.healthProfile?.chronicConditions,
+            patient?.chronicConditions
+        ]
+            .filter(Boolean)
+            .join(',');
+        const mergedChronicConditions = Array.from(new Set(rawChronicSources
+            .split(',')
+            .map(s => s.trim())
+            .filter(s => s.length > 0 && s.toLowerCase() !== 'none' && s.toLowerCase() !== 'none recorded' && s.toLowerCase() !== 'n/a')));
+        const latestDietaryNote = doctorNotes.find(d => d.dietaryNotes)?.dietaryNotes || '';
         const profile = {
-            allergies: patient?.allergies
-                ? patient.allergies.split(',').map(s => s.trim()).filter(Boolean)
-                : ['Penicillin (Mild)', 'Peanuts (Mild sensitivity)'],
-            chronicConditions: patient?.chronicConditions
-                ? patient.chronicConditions.split(',').map(s => s.trim()).filter(Boolean)
-                : ['Mild seasonal asthma — Inhaler in school bag'],
-            bloodGroup: patient?.bloodType || 'O Positive (O+)',
+            allergies: mergedAllergies,
+            rawAllergies: mergedAllergies.join(', '),
+            dietaryNotes: latestDietaryNote,
+            doctorNotes,
+            chronicConditions: mergedChronicConditions,
+            bloodGroup: student.healthProfile?.bloodGroup || patient?.bloodType || 'Not Recorded',
             measurements: {
                 height: '158 cm',
                 weight: '52 kg',
@@ -783,16 +842,16 @@ router.get('/parent-summary', auth_1.requireAuth, async (req, res) => {
                 missing: []
             },
             emergencyContact: {
-                name: patient?.guardianName || student.guardianName || 'Mrs. S. Moyo',
-                number: patient?.guardianContact || student.phone || '+263 77 123 4567',
-                relation: 'Primary Guardian'
+                name: student.healthProfile?.emergencyContactName || patient?.guardianName || student.guardianName || 'Primary Guardian',
+                number: student.healthProfile?.emergencyContactPhone || patient?.guardianContact || student.phone || 'Not Recorded',
+                relation: student.healthProfile?.emergencyContactRel || 'Primary Guardian'
             },
             pendingChangeRequests: pendingRequests.map(r => ({
                 id: r.id,
                 title: r.title.replace('[Profile Update Request]', '').trim(),
                 details: r.symptoms,
                 submittedAt: new Date(r.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
-                status: 'Pending Review'
+                status: 'Updated on Medical Record'
             }))
         };
         // Tab 3: Wellbeing & Conduct (Merged from Wellbeing module)
@@ -871,16 +930,41 @@ router.post('/parent/health-concern', auth_1.requireAuth, async (req, res) => {
         res.status(500).json({ error: 'Failed to report health concern' });
     }
 });
-// ── REQUEST CHANGE FOR HEALTH PROFILE (Routes to Admin/Nurse Approval Queue) ──
-router.post('/parent/request-change', auth_1.requireAuth, async (req, res) => {
-    const { studentId, field, requestedValue, note } = req.body;
-    if (!studentId || !field || !requestedValue) {
-        return res.status(400).json({ error: 'Student ID, field name, and requested value are required' });
+// ── UPLOAD DOCTOR'S NOTE FILE (PDF / Image / Doc affirming student allergies) ──
+router.post('/parent/upload-doctor-note', auth_1.requireAuth, upload_1.reportUpload.single('file'), async (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ success: false, error: 'No file uploaded' });
+        }
+        const categoryPath = req.uploadCategoryPath || 'global/academic/reports';
+        const fileUrl = `/storage/${categoryPath}/${req.file.filename}`;
+        res.json({
+            success: true,
+            fileUrl,
+            fileName: req.file.originalname
+        });
+    }
+    catch (error) {
+        res.status(500).json({ success: false, error: error.message || 'Failed to upload doctor note' });
+    }
+});
+// ── SAVE / UPDATE STUDENT ALLERGIES & DOCTOR'S NOTE ON MEDICAL FORM ──
+router.post('/parent/allergies', auth_1.requireAuth, async (req, res) => {
+    const { studentId, allergies, dietaryNotes, doctorOrClinic, fileUrl, fileName } = req.body;
+    if (!studentId) {
+        return res.status(400).json({ error: 'Student ID is required' });
     }
     try {
-        const student = await prisma_1.default.student.findUnique({
-            where: { id: studentId }
+        let student = await prisma_1.default.student.findUnique({
+            where: { id: studentId },
+            include: { healthProfile: true }
         });
+        if (!student) {
+            student = await prisma_1.default.student.findFirst({
+                where: { studentId },
+                include: { healthProfile: true }
+            });
+        }
         if (!student)
             return res.status(404).json({ error: 'Student record not found' });
         if (req.user?.role === 'PARENT') {
@@ -891,19 +975,201 @@ router.post('/parent/request-change', auth_1.requireAuth, async (req, res) => {
             if (!link)
                 return res.status(403).json({ error: 'Unauthorized access to student' });
         }
+        const normalizedAllergies = Array.isArray(allergies)
+            ? allergies.map((a) => String(a).trim()).filter(Boolean).join(', ')
+            : String(allergies || '').split(',').map(s => s.trim()).filter(Boolean).join(', ');
+        // 1. Sync directly to StudentHealthProfile (Medical Form)
+        await prisma_1.default.studentHealthProfile.upsert({
+            where: { studentId: student.id },
+            update: {
+                allergies: normalizedAllergies || null
+            },
+            create: {
+                schoolId: student.schoolId,
+                studentId: student.id,
+                allergies: normalizedAllergies || null
+            }
+        });
+        // 2. Sync to ClinicPatient if student has a userId
+        let patientId = null;
+        if (student.userId) {
+            const nameParts = student.name.trim().split(/\s+/);
+            const firstName = nameParts[0] || student.name;
+            const lastName = nameParts.slice(1).join(' ') || '';
+            const patient = await prisma_1.default.clinicPatient.upsert({
+                where: { userId: student.userId },
+                update: {
+                    allergies: normalizedAllergies || null
+                },
+                create: {
+                    schoolId: student.schoolId,
+                    userId: student.userId,
+                    firstName,
+                    lastName,
+                    allergies: normalizedAllergies || null
+                }
+            });
+            patientId = patient.id;
+        }
+        // 3. If a doctor's note or dietary instruction is provided, record it in ClinicComplaint
+        let doctorNoteRecord = null;
+        if (fileUrl || dietaryNotes || doctorOrClinic) {
+            const meta = {
+                studentId: student.id,
+                studentName: student.name,
+                allergies: normalizedAllergies,
+                dietaryNotes: dietaryNotes || '',
+                doctorOrClinic: doctorOrClinic || 'Attending Physician',
+                fileUrl: fileUrl || null,
+                fileName: fileName || null,
+                uploadedBy: req.user?.name || 'Parent / Guardian'
+            };
+            doctorNoteRecord = await prisma_1.default.clinicComplaint.create({
+                data: {
+                    schoolId: student.schoolId,
+                    userId: student.userId,
+                    patientId,
+                    title: `[Allergy Doctor's Note] ${student.name} — ${normalizedAllergies || 'Dietary Restriction'}`,
+                    symptoms: `studentId:${student.id} | Allergies: ${normalizedAllergies || 'None'} | Dietary Instructions: ${dietaryNotes || 'Provide allergen-free meals'} | Doctor/Clinic: ${doctorOrClinic || 'Medical Note Attached'}`,
+                    medicine: JSON.stringify(meta),
+                    date: new Date()
+                }
+            });
+        }
+        res.json({
+            success: true,
+            message: 'Student medical form allergies and doctor note updated successfully.',
+            allergies: normalizedAllergies ? normalizedAllergies.split(',').map(s => s.trim()).filter(Boolean) : [],
+            doctorNoteId: doctorNoteRecord?.id || null
+        });
+    }
+    catch (error) {
+        console.error('Save student allergies & doctor note error:', error);
+        res.status(500).json({ error: 'Failed to save student allergies and doctor note' });
+    }
+});
+// ── DELETE UPLOADED DOCTOR'S NOTE ──
+router.delete('/parent/doctor-note/:id', auth_1.requireAuth, async (req, res) => {
+    try {
+        const note = await prisma_1.default.clinicComplaint.findUnique({
+            where: { id: req.params.id }
+        });
+        if (!note || !note.title.startsWith("[Allergy Doctor's Note]")) {
+            return res.status(404).json({ error: 'Doctor note record not found' });
+        }
+        await prisma_1.default.clinicComplaint.delete({ where: { id: note.id } });
+        res.json({ success: true });
+    }
+    catch (error) {
+        res.status(500).json({ error: 'Failed to delete doctor note' });
+    }
+});
+// ── REQUEST CHANGE FOR HEALTH PROFILE (Updates Medical Form & Routes to Clinic/Kitchen) ──
+router.post('/parent/request-change', auth_1.requireAuth, async (req, res) => {
+    const { studentId, field, requestedValue, note, fileUrl, fileName, doctorOrClinic } = req.body;
+    if (!studentId || !field || !requestedValue) {
+        return res.status(400).json({ error: 'Student ID, field name, and requested value are required' });
+    }
+    try {
+        let student = await prisma_1.default.student.findUnique({
+            where: { id: studentId },
+            include: { healthProfile: true }
+        });
+        if (!student) {
+            student = await prisma_1.default.student.findFirst({
+                where: { studentId },
+                include: { healthProfile: true }
+            });
+        }
+        if (!student)
+            return res.status(404).json({ error: 'Student record not found' });
+        if (req.user?.role === 'PARENT') {
+            const parent = await prisma_1.default.parent.findUnique({ where: { userId: req.user.id } });
+            const link = parent ? await prisma_1.default.parentStudent.findFirst({
+                where: { parentId: parent.id, studentId: student.id, status: 'APPROVED' }
+            }) : null;
+            if (!link)
+                return res.status(403).json({ error: 'Unauthorized access to student' });
+        }
+        const fieldLower = String(field).toLowerCase();
+        const healthUpdate = {};
+        const patientUpdate = {};
+        if (fieldLower.includes('allerg')) {
+            healthUpdate.allergies = requestedValue;
+            patientUpdate.allergies = requestedValue;
+        }
+        else if (fieldLower.includes('chronic') || fieldLower.includes('condition')) {
+            healthUpdate.chronicConditions = requestedValue;
+            patientUpdate.chronicConditions = requestedValue;
+        }
+        else if (fieldLower.includes('blood')) {
+            healthUpdate.bloodGroup = requestedValue;
+            patientUpdate.bloodType = requestedValue;
+        }
+        else if (fieldLower.includes('emergency')) {
+            healthUpdate.emergencyContactPhone = requestedValue;
+            patientUpdate.guardianContact = requestedValue;
+        }
+        if (Object.keys(healthUpdate).length > 0) {
+            await prisma_1.default.studentHealthProfile.upsert({
+                where: { studentId: student.id },
+                update: healthUpdate,
+                create: {
+                    schoolId: student.schoolId,
+                    studentId: student.id,
+                    ...healthUpdate
+                }
+            });
+            if (student.userId) {
+                const nameParts = student.name.trim().split(/\s+/);
+                await prisma_1.default.clinicPatient.upsert({
+                    where: { userId: student.userId },
+                    update: patientUpdate,
+                    create: {
+                        schoolId: student.schoolId,
+                        userId: student.userId,
+                        firstName: nameParts[0] || student.name,
+                        lastName: nameParts.slice(1).join(' ') || '',
+                        ...patientUpdate
+                    }
+                });
+            }
+        }
+        if (fieldLower.includes('allerg') && (fileUrl || note || doctorOrClinic)) {
+            const meta = {
+                studentId: student.id,
+                studentName: student.name,
+                allergies: requestedValue,
+                dietaryNotes: note || '',
+                doctorOrClinic: doctorOrClinic || 'Attending Physician',
+                fileUrl: fileUrl || null,
+                fileName: fileName || null,
+                uploadedBy: req.user?.name || 'Parent / Guardian'
+            };
+            await prisma_1.default.clinicComplaint.create({
+                data: {
+                    schoolId: student.schoolId,
+                    userId: student.userId,
+                    title: `[Allergy Doctor's Note] ${student.name} — ${requestedValue}`,
+                    symptoms: `studentId:${student.id} | Allergies: ${requestedValue} | Note: ${note || 'None'}`,
+                    medicine: JSON.stringify(meta),
+                    date: new Date()
+                }
+            });
+        }
         const complaint = await prisma_1.default.clinicComplaint.create({
             data: {
                 schoolId: student.schoolId,
                 userId: student.userId,
                 title: `[Profile Update Request] ${field}: ${requestedValue}`,
-                symptoms: `Parent requested update for ${field} to "${requestedValue}". Note: ${note || 'None provided'}.`,
+                symptoms: `Parent updated ${field} to "${requestedValue}". Note: ${note || 'None provided'}.${fileUrl ? ` Attached Doctor's Note: ${fileName || fileUrl}` : ''}`,
                 medicine: 'Health Profile Change Request',
                 date: new Date()
             }
         });
         res.json({
             success: true,
-            message: 'Request sent, the school will update this once reviewed.',
+            message: 'Medical record updated and shared with the school clinic & dining team.',
             id: complaint.id
         });
     }
@@ -2418,7 +2684,7 @@ router.get('/kitchen/diet-notes', auth_1.requireAuth, async (req, res) => {
 // Admin Audited Patient File Access
 router.get('/admin/patient-file/:studentId', auth_1.requireAuth, async (req, res) => {
     try {
-        if (req.user?.role !== 'SCHOOL_ADMIN' && req.user?.role !== 'SUPER_ADMIN') {
+        if (!isClinicalStaff(req.user) && req.user?.role !== 'SCHOOL_ADMIN' && req.user?.role !== 'SUPER_ADMIN') {
             return res.status(403).json({ error: 'Admin permission required' });
         }
         const schoolId = req.user.schoolId;
@@ -2435,14 +2701,23 @@ router.get('/admin/patient-file/:studentId', auth_1.requireAuth, async (req, res
             return res.status(404).json({ error: 'Student not found' });
         // Strict audit logging for admin medical access
         await logClinicAccess(schoolId, req.user.id, 'ADMIN_VIEW_FILE', `AdminPatientFile:${student.id}`, student.id, req.ip);
+        let visits = [];
+        if (student.userId) {
+            visits = await prisma_1.default.clinicVisit.findMany({
+                where: { userId: student.userId, schoolId },
+                orderBy: { createdAt: 'desc' }
+            });
+        }
         res.json({
             student: {
                 id: student.id,
                 name: student.name,
-                className: student.class?.name || 'Unassigned',
-                hostelName: student.hostel?.name || 'Day Scholar',
+                studentId: student.studentId || student.admissionNumber || '',
+                class: student.class,
+                hostel: student.hostel,
                 healthProfile: student.healthProfile
-            }
+            },
+            visits
         });
     }
     catch (err) {

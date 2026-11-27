@@ -98,11 +98,16 @@ export const ExportButton = <T extends any = any>({
   const isExporting = exportingFormat !== null;
   const formatsToShow = visibleFormats ?? ['excel', 'word', 'pdf'];
 
+  const wrapperClassName = className
+    .replace(/\bportal-btn-secondary\b/g, '')
+    .replace(/\bbtn-secondary\b/g, '')
+    .trim();
+
   return (
     <div
       ref={dropdownRef}
       style={{ position: 'relative', display: 'inline-block', ...style }}
-      className={className}
+      className={wrapperClassName}
     >
       <button
         type="button"

@@ -241,7 +241,7 @@ export default function AdminSubjects() {
               <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#1e293b', marginTop: 4 }}>{stats.total}</div>
             </div>
             <div style={{ width: 44, height: 44, borderRadius: 10, background: '#eff6ff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563eb', fontSize: '1.2rem' }}>
-              <i className="fas fa-books" />
+              <i className="fas fa-book" />
             </div>
           </div>
         </div>
@@ -298,9 +298,9 @@ export default function AdminSubjects() {
           alignItems: 'center'
         }}
       >
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', flex: 1, minWidth: 280 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', flex: '1 1 240px', minWidth: 0 }}>
           {/* Search */}
-          <div style={{ position: 'relative', minWidth: 240, flex: 1 }}>
+          <div style={{ position: 'relative', minWidth: 180, flex: '1 1 200px' }}>
             <i className="fas fa-search" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
             <input
               type="text"
@@ -405,7 +405,7 @@ export default function AdminSubjects() {
         </div>
       ) : viewMode === 'table' ? (
         <div className="portal-card" style={{ borderRadius: 12, overflow: 'hidden', border: '1px solid #e2e8f0' }}>
-          <PaginatedTable className="portal-table" style={{ margin: 0 }}>
+          <PaginatedTable className="portal-table" style={{ margin: 0, minWidth: 680 }}>
             <thead>
               <tr style={{ background: '#f8fafc' }}>
                 <th style={{ padding: '14px 20px' }}>{subjectLabel || 'Subject'} Name</th>
@@ -691,145 +691,228 @@ export default function AdminSubjects() {
       {/* Add / Edit Subject Modal */}
       {isModalOpen && (
         <div className="portal-modal-overlay">
-          <div className="portal-modal" style={{ maxWidth: 540, borderRadius: 16 }}>
-            <div className="modal-header" style={{ padding: '20px 24px', borderBottom: '1px solid #e2e8f0' }}>
-              <h2 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0 }}>
-                {editingSubject ? 'Edit Subject' : 'Create New Subject'}
-              </h2>
-              <button onClick={() => setIsModalOpen(false)} className="close-modal">&times;</button>
-            </div>
-            
-            <form onSubmit={handleSubmit} style={{ padding: 24 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <div>
-                  <label className="portal-label">Subject Name *</label>
-                  <input 
-                    className="portal-input" 
-                    value={formData.name} 
-                    required
-                    placeholder="e.g. Mathematics or Computer Science"
-                    style={{ height: 42, borderRadius: 8 }}
-                    onChange={e => {
-                      const name = e.target.value;
-                      setFormData({
-                        ...formData, 
-                        name,
-                        code: editingSubject ? formData.code : generateShortCode(name)
-                      });
-                    }} 
-                  />
+          <div
+            className="portal-modal"
+            style={{
+              maxWidth: 580,
+              width: '95%',
+              borderRadius: 18,
+              overflow: 'hidden',
+              border: '1px solid #e2e8f0',
+              boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.3)',
+              background: '#ffffff'
+            }}
+          >
+            {/* Header */}
+            <div style={{
+              padding: '20px 24px',
+              background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+              color: '#fff',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <div style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 12,
+                  background: 'rgba(59, 130, 246, 0.18)',
+                  border: '1px solid rgba(96, 165, 250, 0.3)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#60a5fa',
+                  fontSize: '1.05rem'
+                }}>
+                  <i className="fas fa-book" />
                 </div>
+                <div>
+                  <h2 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: '#ffffff' }}>
+                    {editingSubject ? 'Edit Subject' : 'Create New Subject'}
+                  </h2>
+                  <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#94a3b8' }}>
+                    Define curriculum subject code and link to an academic department
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                style={{
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  color: '#e2e8f0',
+                  width: 34,
+                  height: 34,
+                  borderRadius: '50%',
+                  fontSize: '1.15rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                &times;
+              </button>
+            </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: isUniversity ? '1fr 1fr' : '1fr', gap: 16 }}>
-                  <div>
-                    <label className="portal-label">Subject Code *</label>
-                    <input 
-                      className="portal-input" 
-                      value={formData.code} 
-                      placeholder="e.g. MATH101"
-                      style={{ height: 42, borderRadius: 8, textTransform: 'uppercase', fontFamily: 'monospace', fontWeight: 700 }}
-                      onChange={e => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
+            <form onSubmit={handleSubmit}>
+              <div style={{ padding: '22px 24px', background: '#f8fafc', display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {/* Card 1: Subject Identity */}
+                <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 18 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+                    <i className="fas fa-tag" style={{ color: '#2563eb', fontSize: '0.85rem' }}></i>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      Subject Identification
+                    </span>
+                  </div>
+
+                  <div style={{ marginBottom: 14 }}>
+                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
+                      Subject Name *
+                    </label>
+                    <input
+                      className="portal-input"
+                      value={formData.name}
+                      required
+                      placeholder="e.g. Mathematics or Computer Science"
+                      onChange={e => {
+                        const name = e.target.value;
+                        setFormData({
+                          ...formData,
+                          name,
+                          code: editingSubject ? formData.code : generateShortCode(name)
+                        });
+                      }}
                     />
                   </div>
 
-                  {isUniversity && (
+                  <div style={{ display: 'grid', gridTemplateColumns: isUniversity ? '1fr 1fr' : '1fr', gap: 14 }}>
                     <div>
-                      <label className="portal-label">Course Credits (Units)</label>
-                      <input 
-                        type="number"
-                        className="portal-input" 
-                        value={formData.credits} 
-                        onChange={e => setFormData({ ...formData, credits: e.target.value })}
-                        step="0.5"
-                        min="0"
-                        style={{ height: 42, borderRadius: 8 }}
+                      <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
+                        Subject Code *
+                      </label>
+                      <input
+                        className="portal-input"
+                        value={formData.code}
+                        placeholder="e.g. MATH101"
+                        style={{ textTransform: 'uppercase', fontFamily: 'monospace', fontWeight: 700 }}
+                        onChange={e => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
                       />
+                    </div>
+
+                    {isUniversity && (
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
+                          Course Credits (Units)
+                        </label>
+                        <input
+                          type="number"
+                          className="portal-input"
+                          value={formData.credits}
+                          onChange={e => setFormData({ ...formData, credits: e.target.value })}
+                          step="0.5"
+                          min="0"
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Card 2: Department & Assessment Weighting */}
+                <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 18 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+                    <i className="fas fa-sitemap" style={{ color: '#10b981', fontSize: '0.85rem' }}></i>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      Department Mapping
+                    </span>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
+                      Department
+                    </label>
+                    <select
+                      className="portal-input"
+                      value={formData.departmentId}
+                      onChange={e => {
+                        const dept = departments.find(d => d.id === e.target.value);
+                        setFormData({
+                          ...formData,
+                          departmentId: e.target.value,
+                          department: dept ? dept.name : ''
+                        });
+                      }}
+                    >
+                      <option value="">No Department (General / Universal)</option>
+                      {departments.map(d => (
+                        <option key={d.id} value={d.id}>{d.name} {d.deptCode ? `(${d.deptCode})` : ''}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {isUniversity && (
+                    <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, padding: '10px 12px', background: '#f8fafc', borderRadius: 10, border: '1px solid #e2e8f0' }}>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.82rem', fontWeight: 600, color: '#334155' }}>
+                          <input type="checkbox" checked={formData.isIndustrial} onChange={e => setFormData({ ...formData, isIndustrial: e.target.checked })} />
+                          Industrial
+                        </label>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.82rem', fontWeight: 600, color: '#334155' }}>
+                          <input type="checkbox" checked={formData.isProject} onChange={e => setFormData({ ...formData, isProject: e.target.checked })} />
+                          Project
+                        </label>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.82rem', fontWeight: 600, color: '#334155' }}>
+                          <input type="checkbox" checked={formData.isSubsidiary} onChange={e => setFormData({ ...formData, isSubsidiary: e.target.checked })} />
+                          Subsidiary
+                        </label>
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                        <div>
+                          <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>CA Weight (%)</label>
+                          <input
+                            type="number"
+                            className="portal-input"
+                            value={formData.caWeight}
+                            onChange={e => {
+                              const ca = e.target.value;
+                              setFormData({ ...formData, caWeight: ca, examWeight: (100 - parseInt(ca || '0')).toString() });
+                            }}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>Exam Weight (%)</label>
+                          <input
+                            type="number"
+                            className="portal-input"
+                            value={formData.examWeight}
+                            readOnly
+                            style={{ background: '#f8fafc', color: '#64748b' }}
+                          />
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
-
-                <div>
-                  <label className="portal-label">Department</label>
-                  <select 
-                    className="portal-select" 
-                    value={formData.departmentId}
-                    style={{ height: 42, borderRadius: 8 }}
-                    onChange={e => {
-                      const dept = departments.find(d => d.id === e.target.value);
-                      setFormData({
-                        ...formData, 
-                        departmentId: e.target.value,
-                        department: dept ? dept.name : ''
-                      });
-                    }}
-                  >
-                    <option value="">No Department (General / Universal)</option>
-                    {departments.map(d => (
-                      <option key={d.id} value={d.id}>{d.name} {d.deptCode ? `(${d.deptCode})` : ''}</option>
-                    ))}
-                  </select>
-                </div>
-
-                {isUniversity && (
-                  <>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, padding: '12px 16px', background: '#f8fafc', borderRadius: 8 }}>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600 }}>
-                        <input type="checkbox" checked={formData.isIndustrial} onChange={e => setFormData({...formData, isIndustrial: e.target.checked})} />
-                        Industrial
-                      </label>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600 }}>
-                        <input type="checkbox" checked={formData.isProject} onChange={e => setFormData({...formData, isProject: e.target.checked})} />
-                        Project
-                      </label>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600 }}>
-                        <input type="checkbox" checked={formData.isSubsidiary} onChange={e => setFormData({...formData, isSubsidiary: e.target.checked})} />
-                        Subsidiary
-                      </label>
-                    </div>
-
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                      <div>
-                        <label className="portal-label">CA Weight (%)</label>
-                        <input 
-                          type="number" 
-                          className="portal-input" 
-                          value={formData.caWeight} 
-                          style={{ height: 42, borderRadius: 8 }}
-                          onChange={e => {
-                            const ca = e.target.value;
-                            setFormData({ ...formData, caWeight: ca, examWeight: (100 - parseInt(ca || '0')).toString() });
-                          }}
-                        />
-                      </div>
-                      <div>
-                        <label className="portal-label">Exam Weight (%)</label>
-                        <input 
-                          type="number" 
-                          className="portal-input" 
-                          value={formData.examWeight} 
-                          readOnly
-                          style={{ height: 42, borderRadius: 8, background: '#f8fafc', color: '#64748b' }}
-                        />
-                      </div>
-                    </div>
-                  </>
-                )}
               </div>
 
-              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 24, paddingTop: 16, borderTop: '1px solid #e2e8f0' }}>
-                <button 
-                  type="button" 
-                  onClick={() => setIsModalOpen(false)} 
-                  className="portal-btn-ghost"
-                  style={{ height: 42, padding: '0 20px', borderRadius: 10 }}
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', padding: '14px 24px', background: '#ffffff', borderTop: '1px solid #e2e8f0' }}>
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="portal-btn-secondary"
+                  style={{ borderRadius: 10, padding: '9px 18px', fontWeight: 600 }}
                 >
                   Cancel
                 </button>
-                <button 
-                  type="submit" 
+                <button
+                  type="submit"
                   className="portal-btn-primary"
-                  style={{ height: 42, padding: '0 24px', borderRadius: 10, fontWeight: 700 }}
+                  style={{ borderRadius: 10, padding: '9px 20px', fontWeight: 700 }}
                 >
+                  <i className={`fas ${editingSubject ? 'fa-save' : 'fa-plus-circle'}`} style={{ marginRight: 8 }}></i>
                   {editingSubject ? 'Save Changes' : 'Create Subject'}
                 </button>
               </div>

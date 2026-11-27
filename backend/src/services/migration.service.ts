@@ -160,7 +160,7 @@ export class MigrationService {
       const studentIds = decisions.map((d) => d.studentId);
       const students = await tx.student.findMany({
         where: { id: { in: studentIds }, schoolId },
-        include: { user: true }
+        include: { user: true, house: true }
       });
       const studentMap = new Map(students.map((s) => [s.id, s]));
 
@@ -224,6 +224,40 @@ export class MigrationService {
           toPart = student.part || 1;
           nextStatus = 'Graduated';
           graduatedCount++;
+
+          // Create or update AlumniRecord linked to this student record (without re-entering details)
+          const gradYear = Number(targetAcademicYear) || new Date().getFullYear();
+          const houseName = student.house?.name || student.houseId || null;
+
+          await (tx as any).alumniRecord.upsert({
+            where: { studentId: student.id },
+            create: {
+              schoolId,
+              studentId: student.id,
+              userId: student.userId || null,
+              regNumber: student.studentId,
+              name: student.name,
+              email: student.email || null,
+              phone: student.phone || null,
+              dob: student.dob || null,
+              graduationYear: gradYear,
+              lastClass: sourceClass.name,
+              house: houseName,
+              status: 'ACTIVE',
+              isClaimed: !!student.userId,
+              claimedAt: student.userId ? new Date() : null,
+              consentGiven: false,
+              isPublic: false
+            },
+            update: {
+              graduationYear: gradYear,
+              lastClass: sourceClass.name,
+              house: houseName,
+              status: 'ACTIVE',
+              userId: student.userId || undefined,
+              isClaimed: student.userId ? true : undefined
+            }
+          });
 
           // Transition User account to ALUMNI
           if (graduatedRoleAlumni && student.userId) {

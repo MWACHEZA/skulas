@@ -90,7 +90,7 @@ export default function StudentAttendance() {
       </div>
 
       {/* KPI Cards */}
-      <div style={{
+      <div className="student-attendance-kpi-grid" style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
         gap: 16,
@@ -276,6 +276,32 @@ export default function StudentAttendance() {
           </div>
         )}
       </div>
+    
+      <style>{`
+        @media (max-width: 640px) {
+          .student-attendance-kpi-grid {
+            grid-template-columns: repeat(2, 1fr) !important;
+            gap: 10px !important;
+            margin-bottom: 16px !important;
+          }
+          .student-attendance-kpi-grid .portal-card {
+            padding: 12px 14px !important;
+          }
+          .student-attendance-kpi-grid h3 {
+            font-size: 1.35rem !important;
+          }
+          .student-attendance-kpi-grid div[style*="width: 40"] {
+            width: 34px !important;
+            height: 34px !important;
+            font-size: 0.9rem !important;
+          }
+        }
+        @media (max-width: 380px) {
+          .student-attendance-kpi-grid {
+            grid-template-columns: 1fr !important;
+          }
+        }
+      `}</style>
     </div>
   );
 }

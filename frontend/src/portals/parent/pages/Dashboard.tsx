@@ -9,11 +9,17 @@ import { PaynowCheckoutModal } from '../../../components/shared';
 // ── TYPES ──
 
 export interface TripModalData {
+  consentId?: string;
+  tripId?: string;
   tripTitle?: string;
   date?: string;
   destination?: string;
   transport?: string;
+  cost?: number;
+  currency?: string;
   costCovered?: string;
+  blankFormUrl?: string | null;
+  purpose?: string;
 }
 
 export interface ActionItemPayload extends TripModalData {
@@ -122,12 +128,26 @@ export default function ParentDashboard() {
   }, [user?.linkedEntities]);
 
   const [activeChildId, setActiveChildId] = useState<string>(() => {
+    if (activeEntity?.id && linkedChildren.some(c => c.id === activeEntity.id)) {
+      return activeEntity.id;
+    }
     const saved = localStorage.getItem('acadex_active_child_id');
     if (saved && linkedChildren.some(c => c.id === saved)) {
       return saved;
     }
     return activeEntity?.id || (linkedChildren[0]?.id ?? '');
   });
+
+  const [avatarLoadError, setAvatarLoadError] = useState(false);
+
+  // Keep activeChildId synced when activeEntity changes externally (e.g. sidebar EntitySwitcher or linking a student)
+  useEffect(() => {
+    if (activeEntity?.id && activeEntity.id !== activeChildId) {
+      hasShownErrorRef.current = false;
+      setAvatarLoadError(false);
+      setActiveChildId(activeEntity.id);
+    }
+  }, [activeEntity?.id, activeChildId]);
 
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -247,33 +267,78 @@ export default function ParentDashboard() {
   };
 
 
+  const [tripSignature, setTripSignature] = useState('');
+  const [tripSignedFormUrl, setTripSignedFormUrl] = useState('');
+  const [uploadingTripForm, setUploadingTripForm] = useState(false);
+
   // Quick Trip Approval Modal Trigger
   const handleOpenTripModal = (payload?: TripModalData) => {
-    setTripData(payload || {
-      tripTitle: 'National Museum Educational Trip',
-      date: '28 March 2026',
-      destination: 'National History Museum & Gardens',
-      transport: 'School Bus #4',
-      costCovered: 'Included in term activity fee'
-    });
+    if (!payload) {
+      navigate('/parent/approvals');
+      return;
+    }
+    setTripData(payload);
+    setTripSignature(user?.name || '');
+    setTripSignedFormUrl('');
     setTripApproved(false);
     setTripModalOpen(true);
   };
 
-  const handleAuthorizeTrip = () => {
-    setTripApproved(true);
-    setTimeout(() => {
-      setTripModalOpen(false);
-      showToast('Excursion consent signed and submitted to administration.', 'success');
-      // Remove trip action item optimistically
-      if (summary) {
-        setSummary({
-          ...summary,
-          actionItems: summary.actionItems.filter(item => item.type !== 'APPROVAL'),
-          totalActionItemsCount: Math.max(0, summary.totalActionItemsCount - 1)
-        });
+  const handleUploadDashboardTripForm = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setUploadingTripForm(true);
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await api.post('/api/trips/upload-document', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      if (res.data?.success && res.data.fileUrl) {
+        setTripSignedFormUrl(res.data.fileUrl);
+        showToast('Signed consent form uploaded!', 'success');
       }
-    }, 800);
+    } catch {
+      showToast('Failed to upload consent form', 'error');
+    } finally {
+      setUploadingTripForm(false);
+    }
+  };
+
+  const handleAuthorizeTrip = async () => {
+    if (!tripData?.consentId) {
+      navigate('/parent/approvals');
+      return;
+    }
+    if (!tripSignature.trim() && !tripSignedFormUrl.trim()) {
+      showToast('Please enter your full name or upload a signed consent form.', 'warning');
+      return;
+    }
+    try {
+      setTripApproved(true);
+      const res = await api.post(`/api/parent/approvals/trips/${tripData.consentId}/respond`, {
+        action: 'approve',
+        signatureName: tripSignature.trim() || user?.name || 'Parent',
+        agreedRiskAssessment: true,
+        agreedToPay: true,
+        signedFormUrl: tripSignedFormUrl.trim() || undefined
+      });
+      if (res.data?.success) {
+        setTripModalOpen(false);
+        showToast(res.data.message || 'Excursion consent signed and submitted to administration.', 'success');
+        if (summary) {
+          setSummary({
+            ...summary,
+            actionItems: summary.actionItems.filter(item => item.id !== `action-consent-${tripData.consentId}`),
+            totalActionItemsCount: Math.max(0, summary.totalActionItemsCount - 1)
+          });
+        }
+      }
+    } catch (err: unknown) {
+      setTripApproved(false);
+      const msg = axios.isAxiosError(err) ? err.response?.data?.error : 'Failed to submit consent';
+      showToast(msg || 'Failed to submit consent', 'error');
+    }
   };
 
   // Active child metadata
@@ -302,86 +367,98 @@ export default function ParentDashboard() {
   };
 
   return (
-    <div style={{ maxWidth: 1040, margin: '0 auto', paddingBottom: 40 }}>
-      {/* ── CHILD SWITCHER (Sticky Top Glance Header) ── */}
+    <div style={{ width: '100%', paddingBottom: 40, boxSizing: 'border-box' }}>
+      {/* ── CHILD SWITCHER (Top Glance Header Card) ── */}
       <div 
         data-tour="parent-students-card"
         style={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 30,
-        background: 'rgba(255, 255, 255, 0.96)',
-        backdropFilter: 'blur(10px)',
-        borderBottom: '1px solid #e2e8f0',
-        padding: '12px 16px',
-        margin: '-20px -20px 20px -20px',
-        boxShadow: '0 2px 6px rgba(0, 0, 0, 0.04)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: 12
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          background: '#ffffff',
+          border: '1px solid #e2e8f0',
+          borderRadius: 14,
+          padding: '16px 20px',
+          marginBottom: 20,
+          boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 14
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
           {/* Avatar / Photo */}
           <div style={{
-            width: 44,
-            height: 44,
+            width: 48,
+            height: 48,
             borderRadius: '50%',
             overflow: 'hidden',
-            background: 'var(--school-primary, #3b82f6)',
+            background: 'var(--school-primary, #2563eb)',
             color: '#fff',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             fontWeight: 800,
             fontSize: '1.1rem',
-            border: '2px solid #ffffff',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
+            border: '2px solid #eff6ff',
+            boxShadow: '0 2px 5px rgba(37, 99, 235, 0.15)',
+            flexShrink: 0
           }}>
-            {currentAvatar ? (
+            {currentAvatar && !avatarLoadError ? (
               <img
-                src={`${BASE_URL}/api/storage/media/${summary?.child.schoolCode || 'global'}/${currentAvatar}`}
+                src={currentAvatar.startsWith('http') ? currentAvatar : `${BASE_URL}/api/storage/media/${summary?.child.schoolCode || user?.schoolCode || 'global'}/images/${currentAvatar}`}
                 alt={currentChildName}
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                onError={() => setAvatarLoadError(true)}
               />
             ) : (
-              currentChildName.split(' ').map(n => n[0]).slice(0, 2).join('')
+              currentChildName.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()
             )}
           </div>
 
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
                 {currentChildName}
               </h2>
+              {summary?.child.studentId && (
+                <span style={{
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  background: '#f1f5f9',
+                  color: '#475569',
+                  padding: '2px 8px',
+                  borderRadius: 6
+                }}>
+                  {summary.child.studentId}
+                </span>
+              )}
               {isRefreshing && (
                 <i className="fas fa-sync fa-spin" style={{ fontSize: '0.75rem', color: '#94a3b8' }} title="Syncing live data..."></i>
               )}
             </div>
-            <div style={{ fontSize: '0.8rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span>{currentClassName}</span>
+            <div style={{ fontSize: '0.82rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: 6, marginTop: 3, flexWrap: 'wrap' }}>
+              <span style={{ fontWeight: 600, color: '#475569' }}>{currentClassName.trim()}</span>
               <span>•</span>
               <span>{currentHouseName}</span>
             </div>
           </div>
         </div>
 
-        {/* Switcher & Refresh indicator */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        {/* Switcher, Link Another Student & Refresh indicator */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           {linkedChildren.length > 1 && (
             <div style={{ position: 'relative' }}>
               <select
                 value={activeChildId}
                 onChange={(e) => handleChildSwitch(e.target.value)}
                 style={{
-                  padding: '7px 28px 7px 12px',
+                  padding: '8px 30px 8px 12px',
                   borderRadius: 8,
                   border: '1px solid #cbd5e1',
-                  background: '#ffffff',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  color: '#334155',
+                  background: '#f8fafc',
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                  color: '#1e293b',
                   cursor: 'pointer',
                   appearance: 'none',
                   WebkitAppearance: 'none'
@@ -389,7 +466,7 @@ export default function ParentDashboard() {
               >
                 {linkedChildren.map(c => (
                   <option key={c.id} value={c.id}>
-                    {c.name} {c.status === 'PENDING' ? '(Pending Verification)' : ''}
+                    {c.name} {c.status === 'PENDING' ? '(Pending)' : ''}
                   </option>
                 ))}
               </select>
@@ -405,8 +482,34 @@ export default function ParentDashboard() {
             </div>
           )}
 
+          <button
+            type="button"
+            onClick={() => {
+              sessionStorage.removeItem('acadex_dismiss_force_link');
+              window.dispatchEvent(new CustomEvent('acadex:open-link-modal'));
+            }}
+            style={{
+              background: '#eff6ff',
+              color: '#2563eb',
+              border: '1px solid #bfdbfe',
+              borderRadius: 8,
+              padding: '7px 12px',
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              whiteSpace: 'nowrap'
+            }}
+            title="Link another student in the same school"
+          >
+            <i className="fas fa-user-plus" style={{ fontSize: '0.75rem' }}></i>
+            <span>Link Another Student</span>
+          </button>
+
           {lastUpdatedText && (
-            <span style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <span style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
               <i className="fas fa-bolt" style={{ color: '#f59e0b' }}></i> {lastUpdatedText}
             </span>
           )}
@@ -456,16 +559,15 @@ export default function ParentDashboard() {
       )}
 
       {/* ── SECTION 1: 4 STATUS CARDS (Traffic-Light Color Coded Grid) ── */}
-      {/* 2x2 on Mobile, 4-across on Desktop. NEVER more than 3 lines of text per card */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-        gap: 12,
+        gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+        gap: 16,
         marginBottom: 24
       }}>
         {/* 1. Fees Card */}
         {loading && !summary ? (
-          <div className="portal-stat-card" style={{ padding: 16, height: 110, animation: 'pulse 1.5s infinite' }}>
+          <div className="portal-stat-card" style={{ padding: 18, height: 132, animation: 'pulse 1.5s infinite' }}>
             <div style={{ height: 14, width: '60%', background: '#e2e8f0', borderRadius: 4, marginBottom: 10 }}></div>
             <div style={{ height: 20, width: '80%', background: '#cbd5e1', borderRadius: 4, marginBottom: 8 }}></div>
             <div style={{ height: 14, width: '40%', background: '#e2e8f0', borderRadius: 4 }}></div>
@@ -475,33 +577,29 @@ export default function ParentDashboard() {
             onClick={() => navigate('/parent/fees')}
             style={{
               background: getTrafficBg(summary?.fees.statusColor || 'GREEN'),
-              borderLeft: `4px solid ${getTrafficColor(summary?.fees.statusColor || 'GREEN')}`,
-              borderRadius: 10,
-              padding: '14px 16px',
+              borderRadius: 12,
+              padding: '16px 18px',
               border: '1px solid #e2e8f0',
-              borderLeftWidth: 4,
-              borderLeftColor: getTrafficColor(summary?.fees.statusColor || 'GREEN'),
+              borderLeft: `4px solid ${getTrafficColor(summary?.fees.statusColor || 'GREEN')}`,
               cursor: 'pointer',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              minHeight: 110,
+              minHeight: 132,
+              boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
               transition: 'transform 0.15s ease, box-shadow 0.15s ease'
             }}
           >
             <div>
-              {/* Line 1: Balance Due */}
-              <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#0f172a' }}>
+              <div style={{ fontSize: '0.96rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.3 }}>
                 Balance Due: {summary?.fees.currencySymbol}{(summary?.fees.balanceDue ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })} {summary?.fees.currency}
               </div>
-              {/* Line 2: Due Date / Overdue Status */}
-              <div style={{ fontSize: '0.8rem', fontWeight: 700, marginTop: 4, color: getTrafficColor(summary?.fees.statusColor || 'GREEN') }}>
+              <div style={{ fontSize: '0.8rem', fontWeight: 700, marginTop: 6, color: getTrafficColor(summary?.fees.statusColor || 'GREEN') }}>
                 {summary?.fees.overdueText || 'Current / Settled'}
               </div>
             </div>
 
-            {/* Line 3: Pay Now Action Button */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(148, 163, 184, 0.18)', flexWrap: 'nowrap' }}>
               {summary && summary.fees.balanceDue > 0 ? (
                 <button
                   type="button"
@@ -514,31 +612,34 @@ export default function ParentDashboard() {
                     color: '#ffffff',
                     border: 'none',
                     borderRadius: 6,
-                    padding: '4px 12px',
+                    padding: '5px 12px',
                     fontSize: '0.75rem',
                     fontWeight: 700,
                     cursor: 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: 6
+                    gap: 6,
+                    whiteSpace: 'nowrap'
                   }}
                 >
                   <span>Pay Now</span>
                   <i className="fas fa-arrow-right" style={{ fontSize: '0.65rem' }}></i>
                 </button>
               ) : (
-                <span style={{ fontSize: '0.75rem', color: '#10b981', fontWeight: 700 }}>
+                <span style={{ fontSize: '0.75rem', color: '#10b981', fontWeight: 700, whiteSpace: 'nowrap' }}>
                   <i className="fas fa-check-circle" style={{ marginRight: 4 }}></i>Settled
                 </span>
               )}
-              <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Tap for fees <i className="fas fa-chevron-right"></i></span>
+              <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                Tap for fees <i className="fas fa-chevron-right" style={{ fontSize: '0.62rem' }}></i>
+              </span>
             </div>
           </div>
         )}
 
         {/* 2. Academics Card */}
         {loading && !summary ? (
-          <div className="portal-stat-card" style={{ padding: 16, height: 110, animation: 'pulse 1.5s infinite' }}>
+          <div className="portal-stat-card" style={{ padding: 18, height: 132, animation: 'pulse 1.5s infinite' }}>
             <div style={{ height: 14, width: '60%', background: '#e2e8f0', borderRadius: 4, marginBottom: 10 }}></div>
             <div style={{ height: 20, width: '80%', background: '#cbd5e1', borderRadius: 4, marginBottom: 8 }}></div>
             <div style={{ height: 14, width: '40%', background: '#e2e8f0', borderRadius: 4 }}></div>
@@ -548,58 +649,49 @@ export default function ParentDashboard() {
             onClick={() => navigate('/parent/academics?tab=overview')}
             style={{
               background: '#ffffff',
-              borderLeft: '4px solid #3b82f6',
-              borderRadius: 10,
-              padding: '14px 16px',
+              borderRadius: 12,
+              padding: '16px 18px',
               border: '1px solid #e2e8f0',
-              borderLeftWidth: 4,
-              borderLeftColor: '#3b82f6',
+              borderLeft: '4px solid #3b82f6',
               cursor: 'pointer',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              minHeight: 110,
+              minHeight: 132,
+              boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
               transition: 'transform 0.15s ease'
             }}
           >
             <div>
-              {/* Line 1: Term Average + Single Trend Arrow */}
-              <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0f172a' }}>
-                {summary?.academics.termName || 'Current Term'} Average: {summary?.academics.currentAverage !== undefined && summary?.academics.currentAverage !== null ? `${summary.academics.currentAverage}%` : 'Pending'}
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.95rem', fontWeight: 800, color: '#0f172a' }}>
+                  {summary?.academics.termName || 'Current Term'} Avg: {summary?.academics.currentAverage !== undefined && summary?.academics.currentAverage !== null ? `${summary.academics.currentAverage}%` : 'Pending'}
+                </span>
                 {summary?.academics.previousAverage !== undefined && summary?.academics.previousAverage !== null && (
-                  <>
-                    {' '}
-                    <span style={{
-                      color: summary?.academics.trendArrow === 'up' ? '#10b981' : summary?.academics.trendArrow === 'down' ? '#ef4444' : '#64748b',
-                      fontWeight: 900
-                    }}>
-                      {summary?.academics.trendArrow === 'up' ? '↑' : summary?.academics.trendArrow === 'down' ? '↓' : '→'}
-                    </span>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 500, color: '#64748b' }}>
-                      {' '}from {summary?.academics.previousAverage}%
-                    </span>
-                  </>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: summary?.academics.trendArrow === 'up' ? '#10b981' : summary?.academics.trendArrow === 'down' ? '#ef4444' : '#64748b', whiteSpace: 'nowrap' }}>
+                    {summary?.academics.trendArrow === 'up' ? '↑' : summary?.academics.trendArrow === 'down' ? '↓' : '→'} from {summary?.academics.previousAverage}%
+                  </span>
                 )}
               </div>
-              {/* Line 2: Latest Assessment Score */}
-              <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: 4, fontWeight: 600 }}>
+              <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: 6, fontWeight: 600, lineHeight: 1.35 }}>
                 Latest: {summary?.academics.latestAssessment || 'Classroom Assessment'}{summary?.academics.latestScore !== undefined && summary?.academics.latestScore !== null ? ` (${summary.academics.latestScore}%)` : ''}
               </div>
             </div>
 
-            {/* Line 3: Direct Link */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--school-primary, #3b82f6)', fontWeight: 700 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(148, 163, 184, 0.18)', flexWrap: 'nowrap' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--school-primary, #3b82f6)', fontWeight: 700, whiteSpace: 'nowrap' }}>
                 View Report <i className="fas fa-external-link-alt" style={{ fontSize: '0.65rem', marginLeft: 4 }}></i>
               </span>
-              <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Tap for grades <i className="fas fa-chevron-right"></i></span>
+              <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                Tap for grades <i className="fas fa-chevron-right" style={{ fontSize: '0.62rem' }}></i>
+              </span>
             </div>
           </div>
         )}
 
         {/* 3. Attendance Card */}
         {loading && !summary ? (
-          <div className="portal-stat-card" style={{ padding: 16, height: 110, animation: 'pulse 1.5s infinite' }}>
+          <div className="portal-stat-card" style={{ padding: 18, height: 132, animation: 'pulse 1.5s infinite' }}>
             <div style={{ height: 14, width: '60%', background: '#e2e8f0', borderRadius: 4, marginBottom: 10 }}></div>
             <div style={{ height: 20, width: '80%', background: '#cbd5e1', borderRadius: 4, marginBottom: 8 }}></div>
             <div style={{ height: 14, width: '40%', background: '#e2e8f0', borderRadius: 4 }}></div>
@@ -609,49 +701,50 @@ export default function ParentDashboard() {
             onClick={() => navigate('/parent/attendance')}
             style={{
               background: getTrafficBg(summary?.attendance.statusColor || 'GREEN'),
-              borderLeft: `4px solid ${getTrafficColor(summary?.attendance.statusColor || 'GREEN')}`,
-              borderRadius: 10,
-              padding: '14px 16px',
+              borderRadius: 12,
+              padding: '16px 18px',
               border: '1px solid #e2e8f0',
-              borderLeftWidth: 4,
-              borderLeftColor: getTrafficColor(summary?.attendance.statusColor || 'GREEN'),
+              borderLeft: `4px solid ${getTrafficColor(summary?.attendance.statusColor || 'GREEN')}`,
               cursor: 'pointer',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              minHeight: 110,
+              minHeight: 132,
+              boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
               transition: 'transform 0.15s ease'
             }}
           >
             <div>
-              {/* Line 1: Term Attendance % */}
-              <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0f172a' }}>
+              <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.3 }}>
                 {summary?.attendance.presentPercent !== undefined ? `${summary.attendance.presentPercent}% Present this term` : '100% Present this term'}
               </div>
-              {/* Line 2: Absence & Late counts */}
-              <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: 4, fontWeight: 600 }}>
-                Absent: {summary?.attendance.absentDays ?? 0} days | Late: {summary?.attendance.lateDays ?? 0}
+              <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: 6, fontWeight: 600 }}>
+                Absent: {summary?.attendance.absentDays ?? 0} days • Late: {summary?.attendance.lateDays ?? 0}
               </div>
             </div>
 
-            {/* Line 3: Today's Gate/Class Status */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(148, 163, 184, 0.18)', flexWrap: 'nowrap' }}>
               <span style={{
-                fontSize: '0.75rem',
+                fontSize: '0.74rem',
                 fontWeight: 700,
-                color: getTrafficColor(summary?.attendance.statusColor || 'GREEN')
+                color: getTrafficColor(summary?.attendance.statusColor || 'GREEN'),
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis'
               }}>
                 <i className="fas fa-check-circle" style={{ marginRight: 4, fontSize: '0.7rem' }}></i>
-                Today: {summary?.attendance.todayStatus || 'Present'}
+                {summary?.attendance.todayStatus || 'Present'}
               </span>
-              <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Tap for logs <i className="fas fa-chevron-right"></i></span>
+              <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>
+                Tap for logs <i className="fas fa-chevron-right" style={{ fontSize: '0.62rem' }}></i>
+              </span>
             </div>
           </div>
         )}
 
-        {/* 4. Welfare Card (Clinic + Library + Conduct) - STRICTLY NO EMERGENCY DATA */}
+        {/* 4. Welfare Card (Clinic + Library + Conduct) */}
         {loading && !summary ? (
-          <div className="portal-stat-card" style={{ padding: 16, height: 110, animation: 'pulse 1.5s infinite' }}>
+          <div className="portal-stat-card" style={{ padding: 18, height: 132, animation: 'pulse 1.5s infinite' }}>
             <div style={{ height: 14, width: '60%', background: '#e2e8f0', borderRadius: 4, marginBottom: 10 }}></div>
             <div style={{ height: 20, width: '80%', background: '#cbd5e1', borderRadius: 4, marginBottom: 8 }}></div>
             <div style={{ height: 14, width: '40%', background: '#e2e8f0', borderRadius: 4 }}></div>
@@ -661,38 +754,36 @@ export default function ParentDashboard() {
             onClick={() => navigate('/parent/clinic?tab=wellbeing')}
             style={{
               background: '#ffffff',
-              borderLeft: '4px solid #10b981',
-              borderRadius: 10,
-              padding: '14px 16px',
+              borderRadius: 12,
+              padding: '16px 18px',
               border: '1px solid #e2e8f0',
-              borderLeftWidth: 4,
-              borderLeftColor: '#10b981',
+              borderLeft: '4px solid #10b981',
               cursor: 'pointer',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              minHeight: 110,
+              minHeight: 132,
+              boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
               transition: 'transform 0.15s ease'
             }}
           >
             <div>
-              {/* Line 1: Clinic visits this week (non-alarming, factual) */}
-              <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#0f172a' }}>
-                {summary?.welfare.clinicStatusText || 'No clinic visits recorded this week'}
+              <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.3 }}>
+                {summary?.welfare.clinicStatusText || 'No clinic visits this week ✓'}
               </div>
-              {/* Line 2: Library books status */}
-              <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: 3 }}>
+              <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: 6, fontWeight: 600 }}>
                 Library: {summary?.welfare.libraryStatusText || 'All loans up to date'}
               </div>
             </div>
 
-            {/* Line 3: Conduct Status */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#10b981' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(148, 163, 184, 0.18)', flexWrap: 'nowrap' }}>
+              <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#10b981', whiteSpace: 'nowrap' }}>
                 <i className="fas fa-award" style={{ marginRight: 4 }}></i>
                 {summary?.welfare.conductStatus || 'Good Standing'}
               </span>
-              <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Tap for wellbeing <i className="fas fa-chevron-right"></i></span>
+              <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                Wellbeing <i className="fas fa-chevron-right" style={{ fontSize: '0.62rem' }}></i>
+              </span>
             </div>
           </div>
         )}
@@ -927,7 +1018,7 @@ export default function ParentDashboard() {
           </div>
         </div>
 
-        {/* SECTION 4: Recent Messages (Top 2 merged and sorted) */}
+        {/* SECTION 4: Recent Notices & Circulars */}
         <div style={{
           background: '#ffffff',
           borderRadius: 12,
@@ -937,13 +1028,13 @@ export default function ParentDashboard() {
         }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <i className="fas fa-comments" style={{ color: '#8b5cf6' }}></i>
+              <i className="fas fa-bullhorn" style={{ color: '#8b5cf6' }}></i>
               <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 800, color: '#0f172a' }}>
-                Recent Messages & Notices
+                Recent Notices & Announcements
               </h3>
             </div>
             <Link
-              to="/parent/messages"
+              to="/parent/notices"
               style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--school-primary, #3b82f6)', textDecoration: 'none' }}
             >
               View All <i className="fas fa-arrow-right" style={{ fontSize: '0.65rem' }}></i>
@@ -953,7 +1044,7 @@ export default function ParentDashboard() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {(!summary || summary.messages.length === 0) ? (
               <div style={{ fontSize: '0.85rem', color: '#64748b', padding: '12px 0' }}>
-                No recent messages or circulars.
+                No recent notices or circulars.
               </div>
             ) : (
               summary.messages.map((m) => (
@@ -1064,15 +1155,106 @@ export default function ParentDashboard() {
               </button>
             </div>
 
-            <div style={{ background: '#f8fafc', borderRadius: 8, padding: '12px 14px', marginBottom: 16, border: '1px solid #e2e8f0' }}>
+            <div style={{ background: '#f8fafc', borderRadius: 8, padding: '12px 14px', marginBottom: 14, border: '1px solid #e2e8f0' }}>
               <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
                 {tripData?.tripTitle}
               </div>
               <div style={{ fontSize: '0.78rem', color: '#64748b', display: 'flex', flexDirection: 'column', gap: 4 }}>
                 <div><i className="fas fa-calendar-alt mr-1"></i> Date: <strong>{tripData?.date}</strong></div>
+                <div><i className="fas fa-map-marker-alt mr-1"></i> Destination: {tripData?.destination}</div>
                 <div><i className="fas fa-bus mr-1"></i> Transport: {tripData?.transport}</div>
                 <div><i className="fas fa-tag mr-1"></i> Cost: {tripData?.costCovered}</div>
               </div>
+              <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid #e2e8f0', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {tripData?.blankFormUrl && !tripData.blankFormUrl.includes('cdn.acadex.app') ? (
+                  <a
+                    href={tripData.blankFormUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      padding: '6px 10px',
+                      borderRadius: 6,
+                      background: '#eff6ff',
+                      color: '#2563eb',
+                      border: '1px solid #bfdbfe',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5
+                    }}
+                  >
+                    <i className="fas fa-file-download"></i> Download Blank Form
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTripModalOpen(false);
+                      navigate('/parent/approvals');
+                    }}
+                    style={{
+                      padding: '6px 10px',
+                      borderRadius: 6,
+                      background: '#eff6ff',
+                      color: '#2563eb',
+                      border: '1px solid #bfdbfe',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5
+                    }}
+                  >
+                    <i className="fas fa-print"></i> Print Blank Consent Form
+                  </button>
+                )}
+
+                <label style={{
+                  padding: '6px 10px',
+                  borderRadius: 6,
+                  background: '#f0fdf4',
+                  color: '#15803d',
+                  border: '1px solid #86efac',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  cursor: uploadingTripForm ? 'wait' : 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5
+                }}>
+                  <i className={uploadingTripForm ? 'fas fa-spinner fa-spin' : 'fas fa-file-upload'}></i>
+                  {uploadingTripForm ? 'Uploading...' : tripSignedFormUrl ? 'Signed Form Attached ✓' : 'Upload Signed Form'}
+                  <input
+                    type="file"
+                    accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                    onChange={handleUploadDashboardTripForm}
+                    style={{ display: 'none' }}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div style={{ marginBottom: 14 }}>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: 4 }}>
+                Digital Signature (Type Full Legal Name)
+              </label>
+              <input
+                type="text"
+                value={tripSignature}
+                onChange={e => setTripSignature(e.target.value)}
+                placeholder="Type your full legal name"
+                style={{
+                  width: '100%',
+                  padding: '8px 12px',
+                  borderRadius: 8,
+                  border: '1px solid #cbd5e1',
+                  fontSize: '0.85rem',
+                  fontWeight: 600
+                }}
+              />
             </div>
 
             <div style={{
@@ -1082,7 +1264,7 @@ export default function ParentDashboard() {
               padding: '10px 12px',
               fontSize: '0.78rem',
               color: '#166534',
-              marginBottom: 20,
+              marginBottom: 18,
               lineHeight: 1.4
             }}>
               <i className="fas fa-shield-alt" style={{ marginRight: 6 }}></i>
@@ -1092,7 +1274,10 @@ export default function ParentDashboard() {
             <div style={{ display: 'flex', gap: 10 }}>
               <button
                 type="button"
-                onClick={() => setTripModalOpen(false)}
+                onClick={() => {
+                  setTripModalOpen(false);
+                  navigate('/parent/approvals');
+                }}
                 style={{
                   flex: 1,
                   padding: '10px 14px',

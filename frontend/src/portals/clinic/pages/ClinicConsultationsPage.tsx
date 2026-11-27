@@ -208,7 +208,7 @@ export default function ClinicConsultationsPage() {
   }, [dirSearch]);
 
   return (
-    <div className="portal-container" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '16px 12px', maxWidth: '1400px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       {/* Page Header */}
       <div className="portal-page-header" style={{ marginBottom: 20 }}>
         <h1 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -221,7 +221,7 @@ export default function ClinicConsultationsPage() {
       </div>
 
       {/* Tabs */}
-      <div className="portal-tabs" style={{ display: 'flex', gap: 8, borderBottom: '1px solid #e2e8f0', marginBottom: 20 }}>
+      <div className="portal-tabs portal-scroll-tabs" style={{ borderBottom: '1px solid #e2e8f0', marginBottom: 20, paddingBottom: 4 }}>
         <button
           onClick={() => handleTabChange('queue')}
           style={{
@@ -790,7 +790,7 @@ export default function ClinicConsultationsPage() {
 
       {/* TAB 3: ICD-10 Diagnostic Catalog */}
       {activeTab === 'icd10' && (
-        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 24 }}>
+        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: '20px 16px' }}>
           <h2 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#1e293b', marginBottom: 8 }}>ICD-10 Diagnostic & Parent Translation Index</h2>
           <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 20 }}>
             Standard medical codes are automatically mapped to plain-language parent notifications so that no clinical jargon leaks to parents.

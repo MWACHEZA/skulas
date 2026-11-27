@@ -3,6 +3,12 @@ import prisma from '../lib/prisma';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
 import { logSecurityEvent } from '../lib/security-logger';
 import { WeightingService } from '../services/weighting.service';
+import {
+  isTertiarySchool,
+  getAcademicReleaseConfig,
+  buildSubjectReleaseKey,
+  buildTertiaryCourseKey
+} from '../utils/academicMode';
 
 const router = Router();
 
@@ -194,6 +200,44 @@ router.put('/grid-update', requireAuth, requireRole('TEACHER', 'SCHOOL_ADMIN'), 
     });
 
     await prisma.$transaction(ops);
+
+    // Ensure release tracking defaults to hidden until explicitly released
+    try {
+      const schoolRec = await prisma.school.findUnique({
+        where: { id: schoolId },
+        select: { type: true, levels: true, settings: true }
+      });
+      if (schoolRec) {
+        const settingsJson = (schoolRec.settings as Record<string, any>) || {};
+        const releaseCfg = getAcademicReleaseConfig(settingsJson);
+        const isTertiary = isTertiarySchool(schoolRec);
+        let dirty = false;
+
+        if (isTertiary) {
+          const tKey = buildTertiaryCourseKey(String(subjectId), String(term), String(year));
+          if (!releaseCfg.tertiaryCourseMarks[tKey]) {
+            releaseCfg.tertiaryCourseMarks[tKey] = { released: false };
+            dirty = true;
+          }
+        } else {
+          const sKey = buildSubjectReleaseKey(classId || 'all', String(subjectId), String(term), String(year));
+          if (!releaseCfg.subjectMarks[sKey]) {
+            releaseCfg.subjectMarks[sKey] = { subjectTeacherReleased: false, classTeacherReleased: false };
+            dirty = true;
+          }
+        }
+
+        if (dirty) {
+          await prisma.school.update({
+            where: { id: schoolId },
+            data: { settings: { ...settingsJson, academicRelease: releaseCfg } as any }
+          });
+        }
+      }
+    } catch {
+      // Non-blocking
+    }
+
     res.json({ success: true, count: updates.length, message: `${updates.length} records updated in grid` });
   } catch (error: any) {
     res.status(500).json({ error: 'Failed to update marks grid: ' + error.message });

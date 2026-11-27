@@ -127,6 +127,25 @@ export const PAGE_REGISTRY: PageDefinition[] = [
     searchKeywords: ['qr cards', 'id badges', 'printable cards', 'barcodes', 'student id', 'staff id', 'photo cards', 'qr']
   },
   {
+    id: 'admin-alumni',
+    label: 'Alumni Network & Directory',
+    route: '/admin/alumni',
+    group: 'PEOPLE_ENROLLMENT',
+    icon: 'fas fa-user-graduate',
+    permissionKey: PERMISSIONS.PEOPLE_ALUMNI_VIEW,
+    portalVisibility: ['admin'],
+    tabs: [
+      { id: 'directory', label: 'Directory' },
+      { id: 'stories', label: 'News & Stories' },
+      { id: 'events', label: 'Events' },
+      { id: 'mentorship', label: 'Mentorship' },
+      { id: 'careers', label: 'Careers' },
+      { id: 'giving', label: 'Giving' },
+      { id: 'chapters', label: 'Groups & Chapters' }
+    ],
+    searchKeywords: ['alumni', 'graduates', 'reunions', 'former students', 'donations', 'endowment', 'giving']
+  },
+  {
     id: 'admin-finance-overview',
     label: 'Finance Overview',
     route: '/admin/finance/overview',
@@ -173,19 +192,18 @@ export const PAGE_REGISTRY: PageDefinition[] = [
   },
   {
     id: 'admin-finance-wallets',
-    label: 'Wallets & Tuckshop',
+    label: 'Tuckshop & Canteen',
     route: '/admin/finance/wallets',
     group: 'FINANCE_BILLING',
-    icon: 'fas fa-wallet',
+    icon: 'fas fa-cash-register',
     module: 'tuckshop',
     permissionKey: PERMISSIONS.FINANCE_FEES_BILLING,
     portalVisibility: ['admin'],
     tabs: [
       { id: 'sales', label: 'Tuckshop Sales' },
-      { id: 'inventory', label: 'Store Inventory' },
-      { id: 'topups', label: 'Wallet Top-ups' }
+      { id: 'inventory', label: 'Store Inventory' }
     ],
-    searchKeywords: ['canteen', 'tuckshop', 'pocket money', 'groceries', 'pos']
+    searchKeywords: ['canteen', 'tuckshop', 'groceries', 'pos', 'card', 'cash']
   },
   {
     id: 'admin-academics-setup',
@@ -198,9 +216,12 @@ export const PAGE_REGISTRY: PageDefinition[] = [
     tabs: [
       { id: 'subjects', label: 'Subjects' },
       { id: 'classes', label: 'Classes & Streams' },
-      { id: 'grading', label: 'Grading Scales' }
+      { id: 'enrolments', label: 'Enrolments & Modules' },
+      { id: 'lifecycle', label: 'Transfers & Promotions' },
+      { id: 'grading', label: 'Grading Scales' },
+      { id: 'academic-year', label: 'Academic Calendar' }
     ],
-    searchKeywords: ['curriculum', 'subjects', 'classes', 'streams', 'grading settings']
+    searchKeywords: ['curriculum', 'subjects', 'classes', 'streams', 'enrolments', 'transfer', 'promotion', 'graduation', 'grading settings', 'academic calendar', 'terms', 'semesters']
   },
   {
     id: 'admin-departments',
@@ -414,12 +435,13 @@ export const PAGE_REGISTRY: PageDefinition[] = [
     portalVisibility: ['admin'],
     tabs: [
       { id: 'stock', label: 'Stock Dashboard' },
+      { id: 'requirements', label: 'Requirements Checklist' },
       { id: 'kits', label: 'Kits Builder' },
       { id: 'issue', label: 'Issue Uniform' },
       { id: 'alerts', label: 'Low Stock Alerts' },
       { id: 'reports', label: 'Sales & Ledger' }
     ],
-    searchKeywords: ['uniforms', 'blazers', 'kits', 'stationery', 'stock inventory', 'issuance', 'ledger']
+    searchKeywords: ['uniforms', 'blazers', 'kits', 'stationery', 'stock inventory', 'issuance', 'ledger', 'requirements checklist', 'dress code']
   },
   {
     id: 'admin-communication',
@@ -430,11 +452,30 @@ export const PAGE_REGISTRY: PageDefinition[] = [
     permissionKey: PERMISSIONS.COMMUNICATION_ANNOUNCEMENTS,
     portalVisibility: ['admin'],
     tabs: [
-      { id: 'messages', label: 'Messages Inbox' },
       { id: 'announcements', label: 'Announcements Sent' },
       { id: 'approvals', label: 'Pending Approvals' }
     ],
-    searchKeywords: ['messages', 'broadcasts', 'circulars', 'approvals', 'consent forms', 'inbox']
+    searchKeywords: ['broadcasts', 'circulars', 'approvals', 'consent forms', 'announcements']
+  },
+  {
+    id: 'admin-public-gallery',
+    label: 'Public Photo Gallery',
+    route: '/admin/gallery',
+    group: 'COMMUNICATION_PORTAL',
+    icon: 'fas fa-images',
+    permissionKey: PERMISSIONS.COMMUNICATION_ANNOUNCEMENTS,
+    portalVisibility: ['admin'],
+    searchKeywords: ['gallery', 'photos', 'pictures', 'website', 'public', 'albums', 'images']
+  },
+  {
+    id: 'admin-payroll-mode',
+    label: 'Payroll & Payslips',
+    route: '/admin/payroll-mode',
+    group: 'HR_PAYROLL',
+    icon: 'fas fa-money-check-alt',
+    permissionKey: PERMISSIONS.PEOPLE_USERS_MANAGE,
+    portalVisibility: ['admin'],
+    searchKeywords: ['payroll', 'payslips', 'govt', 'nssa', 'paye', 'salary']
   },
   {
     id: 'admin-system',
@@ -615,7 +656,7 @@ export const PAGE_REGISTRY: PageDefinition[] = [
   },
   {
     id: 'bursar-tuckshop',
-    label: 'Wallets & Tuckshop',
+    label: 'Tuckshop & POS',
     route: '/bursar/tuckshop',
     group: 'FINANCE_BILLING',
     icon: 'fas fa-cash-register',
@@ -625,10 +666,9 @@ export const PAGE_REGISTRY: PageDefinition[] = [
     tabs: [
       { id: 'sales', label: 'POS & Sales' },
       { id: 'inventory', label: 'Store Inventory' },
-      { id: 'topups', label: 'Wallet Top-ups' },
       { id: 'cashup', label: 'Till Sessions & Cash-Up' }
     ],
-    searchKeywords: ['tuckshop', 'canteen', 'pos', 'wallets', 'pocket money', 'inventory', 'cashup']
+    searchKeywords: ['tuckshop', 'canteen', 'pos', 'inventory', 'cashup', 'card', 'cash']
   },
   {
     id: 'bursar-payment-plans',
@@ -639,6 +679,26 @@ export const PAGE_REGISTRY: PageDefinition[] = [
     permissionKey: PERMISSIONS.FINANCE_FEES_BILLING,
     portalVisibility: ['bursar'],
     searchKeywords: ['payment agreements', 'installments', 'debt relief']
+  },
+  {
+    id: 'admin-coa',
+    label: 'Chart of Accounts (COA)',
+    route: '/admin/accounts/coa',
+    group: 'FINANCE_BILLING',
+    icon: 'fas fa-sitemap',
+    permissionKey: PERMISSIONS.FINANCE_COA_MANAGE,
+    portalVisibility: ['admin'],
+    searchKeywords: ['coa', 'chart of accounts', 'account codes', 'ledger accounts', 'taxonomy']
+  },
+  {
+    id: 'bursar-coa',
+    label: 'Chart of Accounts (COA)',
+    route: '/bursar/accounts/coa',
+    group: 'FINANCE_BILLING',
+    icon: 'fas fa-sitemap',
+    permissionKey: PERMISSIONS.FINANCE_FEES_VIEW,
+    portalVisibility: ['bursar'],
+    searchKeywords: ['coa', 'chart of accounts', 'account codes', 'ledger accounts', 'taxonomy']
   },
   {
     id: 'admin-gl',
@@ -992,6 +1052,38 @@ export const PAGE_REGISTRY: PageDefinition[] = [
     searchKeywords: ['athletics', 'games', 'matches', 'sports']
   },
   {
+    id: 'teacher-trips',
+    label: 'Trips & Consent Forms',
+    route: '/teacher/trips',
+    group: 'STUDENT_LIFE',
+    icon: 'fas fa-bus-alt',
+    permissionKey: PERMISSIONS.STUDENT_LIFE_TRIPS,
+    portalVisibility: ['teacher'],
+    tabs: [
+      { id: 'all-trips', label: 'All Trips' },
+      { id: 'details', label: 'Trip Roster & Manifest' },
+      { id: 'create', label: 'Create Excursion' }
+    ],
+    searchKeywords: ['trips', 'excursions', 'consent forms', 'field trips', 'parent approvals']
+  },
+  {
+    id: 'teacher-uniforms',
+    label: 'Uniform Requirements & Store',
+    route: '/teacher/uniforms',
+    group: 'STUDENT_LIFE',
+    icon: 'fas fa-tshirt',
+    module: 'uniforms',
+    permissionKey: PERMISSIONS.PEOPLE_UNIFORMS_MANAGE,
+    portalVisibility: ['teacher'],
+    requiredSecondaryRoles: ['Senior Teacher'],
+    tabs: [
+      { id: 'requirements', label: 'Requirements Checklist' },
+      { id: 'stock', label: 'Stock Dashboard' },
+      { id: 'kits', label: 'Kits Builder' }
+    ],
+    searchKeywords: ['uniforms', 'dress code', 'requirements checklist', 'senior teacher']
+  },
+  {
     id: 'teacher-dining',
     label: 'Dining Hall (DH)',
     route: '/teacher/dining-hall',
@@ -1212,7 +1304,6 @@ export const PAGE_REGISTRY: PageDefinition[] = [
     tabs: [
       { id: 'sales', label: 'POS & Sales' },
       { id: 'inventory', label: 'Store Inventory' },
-      { id: 'topups', label: 'Wallet Top-ups' },
       { id: 'cashup', label: 'Till Sessions & Cash-Up' },
       { id: 'reports', label: 'Reports & Analytics' }
     ],
@@ -1536,16 +1627,6 @@ export const PAGE_REGISTRY: PageDefinition[] = [
     permissionKey: PERMISSIONS.HR_LEAVE_APPLY,
     portalVisibility: ['teacher', 'bursar', 'librarian', 'ancillary'],
     searchKeywords: ['awards', 'recognition', 'certificates', 'achievements']
-  },
-  {
-    id: 'admin-messages',
-    label: 'Messages',
-    route: '/admin/messages',
-    group: 'COMMUNICATION_PORTAL',
-    icon: 'fas fa-envelope',
-    permissionKey: PERMISSIONS.COMMUNICATION_MESSAGES,
-    portalVisibility: ['teacher', 'bursar', 'librarian', 'ancillary', 'clinic', 'student', 'parent'],
-    searchKeywords: ['chat', 'inbox', 'messages', 'communication']
   },
   {
     id: 'admin-helpdesk',

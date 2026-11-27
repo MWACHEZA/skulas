@@ -94,7 +94,7 @@ export default function StudentStudyMaterial() {
                 <h3 style={{ margin: 0, fontWeight: 900, color: '#1e293b' }}><i className="fas fa-folder-open text-warning mr-2" style={{ marginRight: 8, color: '#ecc94b' }}></i>Subject Folders</h3>
                 <span style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 700 }}>Total folders: {subjects.length}</span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '24px' }}>
+              <div className="study-material-folder-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 150px), 1fr))', gap: '16px' }}>
                 {subjects.map(s => {
                   const fileCount = (groupedMaterials[s.id] || []).length;
                   return (
@@ -269,6 +269,29 @@ export default function StudentStudyMaterial() {
           </div>
         </div>
       )}
+    
+      <style>{`
+        @media (max-width: 640px) {
+          .study-material-folder-grid {
+            grid-template-columns: repeat(2, 1fr) !important;
+            gap: 10px !important;
+          }
+          .study-material-folder-grid .folder-item {
+            padding: 16px 12px !important;
+            gap: 8px !important;
+            border-radius: 12px !important;
+          }
+          .study-material-folder-grid .folder-item i {
+            font-size: 2.2rem !important;
+          }
+          .study-material-folder-grid .folder-item div:nth-child(2) {
+            font-size: 0.82rem !important;
+          }
+          .study-material-folder-grid .folder-item div:nth-child(3) {
+            font-size: 0.72rem !important;
+          }
+        }
+      `}</style>
     </>
   );
 }

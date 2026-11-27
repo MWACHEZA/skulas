@@ -102,7 +102,7 @@ export default function Clubs() {
               </p>
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '30px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 270px), 1fr))', gap: '30px' }}>
               {filteredClubs.map(club => {
                 const logoUrl = club.icon
                   ? `${api.defaults.baseURL}/api/storage/media/${code}/${club.icon}`

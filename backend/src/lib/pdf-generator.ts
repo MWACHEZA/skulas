@@ -1,5 +1,7 @@
 import PDFDocument from 'pdfkit';
 import { Response } from 'express';
+import path from 'path';
+import fs from 'fs';
 
 interface ReportData {
   student: {
@@ -7,14 +9,16 @@ interface ReportData {
     studentId: string;
     class?: {
       name: string;
-      level: string;
+      level?: string;
     };
   };
   grades: Array<{
-    subject: { name: string; code: string };
+    subject: { name: string; code?: string; credits?: number };
     score: number;
     grade: string;
+    gradePoint?: number;
     teacherComment?: string;
+    credits?: number;
   }>;
   attendance: {
     present: number;
@@ -25,132 +29,361 @@ interface ReportData {
     name: string;
     address?: string;
     email?: string;
+    phone?: string;
     logo?: string;
     type?: string;
+    levels?: string[];
+    motto?: string;
     branding?: {
       primaryColor?: string;
+      logo?: string;
     };
   };
   term: string;
   year: string;
+  isTertiary?: boolean;
+  isCumulativeTranscript?: boolean;
+  classTeacherComment?: string | null;
+  principalComment?: string | null;
+  globalComment?: string | null;
+  classPosition?: number | null;
+  totalClassStudents?: number | null;
+  gpa?: number | null;
+  totalCredits?: number | null;
+  classification?: string | null;
+  signatureUrl?: string | null;
+}
+
+const STORAGE_ROOT = path.join(__dirname, '../../storage');
+
+function resolveLocalImagePath(rawPath?: string | null): string | null {
+  if (!rawPath || typeof rawPath !== 'string') return null;
+  if (rawPath.startsWith('http://') || rawPath.startsWith('https://')) return null;
+
+  const cleaned = rawPath
+    .replace(/^\/api\/storage\/media\/global\//, '')
+    .replace(/^\/api\/storage\/file\//, '')
+    .replace(/^\/storage\//, '')
+    .replace(/^\/+/, '');
+
+  const candidates = [
+    path.join(STORAGE_ROOT, cleaned),
+    path.join(STORAGE_ROOT, 'global', cleaned),
+    path.join(__dirname, '../../', cleaned),
+  ];
+
+  for (const cand of candidates) {
+    try {
+      const normalized = path.normalize(cand);
+      if (!normalized.startsWith(path.normalize(STORAGE_ROOT)) && !normalized.startsWith(path.normalize(path.join(__dirname, '../../')))) {
+        continue;
+      }
+      if (fs.existsSync(normalized) && fs.statSync(normalized).isFile()) {
+        const ext = path.extname(normalized).toLowerCase();
+        if (['.png', '.jpg', '.jpeg'].includes(ext)) {
+          return normalized;
+        }
+      }
+    } catch {
+      // Ignore unreadable path
+    }
+  }
+  return null;
+}
+
+function calcGpaPoint(score: number): number {
+  if (score >= 75) return 4.0;
+  if (score >= 70) return 3.5;
+  if (score >= 65) return 3.0;
+  if (score >= 60) return 2.5;
+  if (score >= 55) return 2.0;
+  if (score >= 50) return 1.5;
+  if (score >= 40) return 1.0;
+  return 0.0;
 }
 
 export async function generateAcademicReportPDF(data: ReportData, res: Response) {
-  const doc = new PDFDocument({ margin: 50, size: 'A4' });
-  
-  const isMedical = data.school.type?.toLowerCase().includes('nursing') || 
-                    data.school.type?.toLowerCase().includes('medical');
+  const doc = new PDFDocument({ margin: 45, size: 'A4' });
 
-  const primaryColor = data.school.branding?.primaryColor || '#3182ce';
-  const secondaryColor = '#4a5568';
+  const schoolTypeLower = (data.school.type || '').toLowerCase();
+  const isMedical = schoolTypeLower.includes('nursing') || schoolTypeLower.includes('medical');
+  const isTertiary =
+    typeof data.isTertiary === 'boolean'
+      ? data.isTertiary
+      : /tertiary|university|varsity|college|poly|seminary|nursing|medical|vocational|technical/.test(schoolTypeLower);
 
-  // Set response headers
+  const primaryColor = data.school.branding?.primaryColor || '#1e3a8a';
+  const secondaryColor = '#475569';
+
+  const docSlug = isTertiary ? 'Transcript' : 'Report';
+  const safeStudentId = (data.student.studentId || 'Student').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const safeTerm = (data.term || 'Period').replace(/[^a-zA-Z0-9_-]/g, '_');
+
   res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename=Report_${data.student.studentId}_${data.term}.pdf`);
+  res.setHeader('Content-Disposition', `attachment; filename=${safeStudentId}_${docSlug}_${safeTerm}_${data.year}.pdf`);
 
   doc.pipe(res);
 
-  // --- Header ---
-  // If logo exists, we would draw it here. For now, a placeholder header.
-  doc.rect(0, 0, doc.page.width, 100).fill(primaryColor);
-  
-  doc.fillColor('#ffffff')
-     .fontSize(24)
-     .font('Helvetica-Bold')
-     .text(data.school.name.toUpperCase(), 50, 30);
-  
-  doc.fontSize(10)
-     .font('Helvetica')
-     .text(data.school.address || 'Academic Excellence Registry', 50, 60);
+  // --- Header Banner ---
+  doc.rect(0, 0, doc.page.width, 96).fill(primaryColor);
 
-  doc.fontSize(16)
-     .font('Helvetica-Bold')
-     .text(isMedical ? 'COMPETENCY ASSESSMENT REPORT' : 'OFFICIAL ACADEMIC REPORT', 50, 120, { align: 'center' });
-
-  doc.moveDown(2);
-
-  // --- Student Info Grid ---
-  const startY = 160;
-  doc.fillColor(secondaryColor).fontSize(10).font('Helvetica-Bold').text('STUDENT INFORMATION', 50, startY);
-  doc.rect(50, startY + 15, 500, 1).fill('#e2e8f0');
-
-  const gridY = startY + 30;
-  doc.fillColor('#000000').font('Helvetica-Bold').text('Name:', 50, gridY);
-  doc.font('Helvetica').text(data.student.name, 120, gridY);
-
-  doc.font('Helvetica-Bold').text(isMedical ? 'Cohort:' : 'Class:', 300, gridY);
-  doc.font('Helvetica').text(data.student.class?.name || 'N/A', 380, gridY);
-
-  doc.font('Helvetica-Bold').text('ID:', 50, gridY + 20);
-  doc.font('Helvetica').text(data.student.studentId, 120, gridY + 20);
-
-  doc.font('Helvetica-Bold').text('Academic Period:', 300, gridY + 20);
-  doc.font('Helvetica').text(`${data.term} ${data.year}`, 400, gridY + 20);
-
-  doc.moveDown(4);
-
-  // --- Grades Table ---
-  const tableTop = 260;
-  doc.fillColor(primaryColor).font('Helvetica-Bold').fontSize(12).text(isMedical ? 'MODULE PERFORMANCE' : 'SUBJECT PERFORMANCE', 50, tableTop);
-  
-  // Table Header
-  const headerY = tableTop + 25;
-  doc.rect(50, headerY, 500, 20).fill(primaryColor);
-  doc.fillColor('#ffffff').fontSize(10);
-  doc.text(isMedical ? 'Module Name' : 'Subject Name', 60, headerY + 5);
-  doc.text('Score', 300, headerY + 5);
-  doc.text(isMedical ? 'Competency' : 'Grade', 380, headerY + 5);
-  doc.text('Performance', 460, headerY + 5);
-
-  let currentY = headerY + 20;
-
-  data.grades.forEach((g, index) => {
-    // Zebra striping
-    if (index % 2 === 1) {
-      doc.rect(50, currentY, 500, 20).fill('#f7fafc');
+  const logoPath = resolveLocalImagePath(data.school.logo || data.school.branding?.logo);
+  let textStartX = 45;
+  if (logoPath) {
+    try {
+      doc.image(logoPath, 45, 18, { fit: [60, 60] });
+      textStartX = 118;
+    } catch {
+      textStartX = 45;
     }
-    
-    doc.fillColor('#000000').font('Helvetica');
-    doc.text(g.subject.name, 60, currentY + 5);
-    doc.text(`${g.score}%`, 300, currentY + 5);
-    doc.font('Helvetica-Bold').text(g.grade, 380, currentY + 5);
-    
-    const status = g.score >= 80 ? 'EXCELLENT' : g.score >= 60 ? 'GOOD' : 'ACHIEVED';
-    doc.fontSize(8).text(status, 460, currentY + 5, { width: 80 });
-    
-    doc.fontSize(10);
-    currentY += 20;
-  });
+  }
 
-  // --- Attendance & Summary ---
-  doc.moveDown(4);
-  const summaryY = doc.y;
-  
-  doc.fillColor(primaryColor).font('Helvetica-Bold').fontSize(12).text('ATTENDANCE RECORD', 50, summaryY);
-  doc.fillColor('#000000').font('Helvetica').fontSize(10).text(`Total Sessions: ${data.attendance.present + data.attendance.absent}`, 50, summaryY + 20);
-  doc.text(`Presence Rate: ${data.attendance.rate}%`, 50, summaryY + 35);
+  doc
+    .fillColor('#ffffff')
+    .fontSize(20)
+    .font('Helvetica-Bold')
+    .text((data.school.name || 'ACADEMIC INSTITUTION').toUpperCase(), textStartX, 24, { width: 430 });
 
-  // --- Comments ---
-  doc.moveDown(3);
-  doc.fillColor(primaryColor).font('Helvetica-Bold').fontSize(12).text('GENERAL COMMENTS', 50);
-  doc.rect(50, doc.y + 5, 500, 60).stroke('#e2e8f0');
-  doc.fillColor('#4a5568').font('Helvetica-Oblique').fontSize(9).text(
-    isMedical 
-    ? "Trainee has demonstrated satisfactory clinical proficiency and professional conduct during this rotation period. Theoretical knowledge is well-applied in practical modules."
-    : "The student has shown steady progress this term. Continued focus on core subjects will ensure excellent results in final examinations.",
-    60, doc.y + 15, { width: 480 }
+  const subHeaderParts = [data.school.address, data.school.phone, data.school.email].filter(Boolean);
+  doc
+    .fontSize(9.5)
+    .font('Helvetica')
+    .fillColor('#e2e8f0')
+    .text(subHeaderParts.join('  •  ') || 'Academic Excellence Registry', textStartX, 52, { width: 430 });
+
+  if (data.school.motto) {
+    doc.fontSize(8.5).font('Helvetica-Oblique').text(`"${data.school.motto}"`, textStartX, 68, { width: 430 });
+  }
+
+  // --- Title ---
+  const docTitle = isTertiary
+    ? data.isCumulativeTranscript
+      ? 'OFFICIAL CUMULATIVE ACADEMIC TRANSCRIPT'
+      : 'OFFICIAL ACADEMIC TRANSCRIPT'
+    : isMedical
+      ? 'COMPETENCY ASSESSMENT REPORT'
+      : 'OFFICIAL TERM REPORT CARD';
+
+  doc
+    .fillColor(primaryColor)
+    .fontSize(14.5)
+    .font('Helvetica-Bold')
+    .text(docTitle, 45, 112, { align: 'center', width: doc.page.width - 90 });
+
+  // --- Student Info Box ---
+  const infoTop = 138;
+  doc.roundedRect(45, infoTop, doc.page.width - 90, 66, 6).fillAndStroke('#f8fafc', '#e2e8f0');
+
+  doc.fillColor(secondaryColor).fontSize(8.5).font('Helvetica-Bold');
+  doc.text(isTertiary ? 'STUDENT / CANDIDATE NAME' : 'STUDENT NAME', 58, infoTop + 10);
+  doc.text('REGISTRATION / STUDENT ID', 260, infoTop + 10);
+  doc.text(isTertiary ? 'PROGRAMME / COHORT' : 'CLASS / FORM', 415, infoTop + 10);
+
+  doc.fillColor('#0f172a').fontSize(10).font('Helvetica-Bold');
+  doc.text(data.student.name || 'N/A', 58, infoTop + 22, { width: 190 });
+  doc.text(data.student.studentId || 'N/A', 260, infoTop + 22, { width: 145 });
+  doc.text(data.student.class?.name || 'Assigned Program', 415, infoTop + 22, { width: 130 });
+
+  doc.fillColor(secondaryColor).fontSize(8.5).font('Helvetica-Bold');
+  doc.text(isTertiary ? 'ACADEMIC SESSION / SEMESTER' : 'TERM & ACADEMIC YEAR', 58, infoTop + 40);
+  doc.text('DATE ISSUED', 260, infoTop + 40);
+  doc.text(isTertiary ? 'CUMULATIVE GPA' : 'TERM AVERAGE', 415, infoTop + 40);
+
+  const avgScore =
+    data.grades.length > 0
+      ? Math.round(data.grades.reduce((acc, g) => acc + (Number(g.score) || 0), 0) / data.grades.length)
+      : 0;
+
+  let computedGpa = data.gpa;
+  if (isTertiary && (computedGpa === undefined || computedGpa === null)) {
+    let totalPts = 0;
+    let totalCr = 0;
+    for (const g of data.grades) {
+      const cr = Number(g.credits ?? g.subject?.credits ?? 3) || 3;
+      const pts = typeof g.gradePoint === 'number' ? g.gradePoint : calcGpaPoint(Number(g.score) || 0);
+      totalPts += pts * cr;
+      totalCr += cr;
+    }
+    computedGpa = totalCr > 0 ? Math.round((totalPts / totalCr) * 100) / 100 : 0;
+  }
+
+  doc.fillColor('#0f172a').fontSize(9.5).font('Helvetica');
+  doc.text(`${data.term} • ${data.year}`, 58, infoTop + 51);
+  doc.text(new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }), 260, infoTop + 51);
+  doc.font('Helvetica-Bold').fillColor(primaryColor);
+  doc.text(
+    isTertiary ? `${(computedGpa ?? 0).toFixed(2)} / 4.00 (${avgScore}%)` : `${avgScore}%`,
+    415,
+    infoTop + 51
   );
 
-  // --- Footer / Signatures ---
-  const footerY = doc.page.height - 100;
-  doc.rect(50, footerY, 150, 1).fill('#cbd5e0');
-  doc.rect(350, footerY, 150, 1).fill('#cbd5e0');
-  
-  doc.fillColor('#000000').font('Helvetica').fontSize(9);
-  doc.text('Class Teacher / Supervisor', 50, footerY + 5, { width: 150, align: 'center' });
-  doc.text('Principal / Head of Institution', 350, footerY + 5, { width: 150, align: 'center' });
+  // --- Grades / Transcript Table ---
+  const tableTop = 220;
+  doc
+    .fillColor(primaryColor)
+    .font('Helvetica-Bold')
+    .fontSize(11)
+    .text(isTertiary ? 'COURSE RESULTS & ACADEMIC TRANSCRIPT LEDGER' : 'SUBJECT PERFORMANCE BREAKDOWN', 45, tableTop);
 
-  doc.fontSize(8).fillColor('#a0aec0').text(`Generated by Acadex Portal on ${new Date().toLocaleDateString()} · Verification Code: ${Math.random().toString(36).substring(7).toUpperCase()}`, 0, doc.page.height - 30, { align: 'center' });
+  const headerY = tableTop + 18;
+  const tableWidth = doc.page.width - 90;
+  doc.rect(45, headerY, tableWidth, 22).fill(primaryColor);
+  doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(8.5);
+
+  if (isTertiary) {
+    doc.text('COURSE / MODULE', 53, headerY + 7);
+    doc.text('CREDITS', 255, headerY + 7, { width: 48, align: 'center' });
+    doc.text('MARK', 308, headerY + 7, { width: 45, align: 'center' });
+    doc.text('GRADE', 358, headerY + 7, { width: 52, align: 'center' });
+    doc.text('PTS', 415, headerY + 7, { width: 35, align: 'center' });
+    doc.text('REMARKS', 456, headerY + 7, { width: 90 });
+  } else {
+    doc.text('SUBJECT', 53, headerY + 7);
+    doc.text('MARK (%)', 260, headerY + 7, { width: 55, align: 'center' });
+    doc.text('GRADE', 320, headerY + 7, { width: 50, align: 'center' });
+    doc.text('TEACHER REMARKS', 378, headerY + 7, { width: 165 });
+  }
+
+  let currentY = headerY + 22;
+
+  if (data.grades.length === 0) {
+    doc.rect(45, currentY, tableWidth, 32).fill('#f8fafc');
+    doc
+      .fillColor('#64748b')
+      .font('Helvetica-Oblique')
+      .fontSize(9.5)
+      .text(
+        isTertiary
+          ? 'No course grades recorded on this transcript period yet.'
+          : 'No released subject grades for this term.',
+        45,
+        currentY + 11,
+        { width: tableWidth, align: 'center' }
+      );
+    currentY += 34;
+  } else {
+    data.grades.forEach((g, index) => {
+      if (currentY > doc.page.height - 170) {
+        doc.addPage();
+        currentY = 45;
+      }
+
+      if (index % 2 === 1) {
+        doc.rect(45, currentY, tableWidth, 22).fill('#f8fafc');
+      } else {
+        doc.rect(45, currentY, tableWidth, 22).fill('#ffffff');
+      }
+
+      const subjectLabel = g.subject?.code ? `${g.subject.code} — ${g.subject.name}` : g.subject?.name || 'Subject';
+      const scoreVal = Number(g.score) || 0;
+      const remarkText = (g.teacherComment || (scoreVal >= 75 ? 'Distinction' : scoreVal >= 50 ? 'Satisfactory' : 'Needs Review')).slice(0, 42);
+
+      doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(8.8);
+      if (isTertiary) {
+        const cr = Number(g.credits ?? g.subject?.credits ?? 3) || 3;
+        const pts = typeof g.gradePoint === 'number' ? g.gradePoint : calcGpaPoint(scoreVal);
+        doc.text(subjectLabel, 53, currentY + 6, { width: 198, ellipsis: true });
+        doc.font('Helvetica').text(String(cr), 255, currentY + 6, { width: 48, align: 'center' });
+        doc.font('Helvetica-Bold').text(`${scoreVal}%`, 308, currentY + 6, { width: 45, align: 'center' });
+        doc.text(g.grade || 'Pass', 358, currentY + 6, { width: 52, align: 'center' });
+        doc.font('Helvetica').text(pts.toFixed(1), 415, currentY + 6, { width: 35, align: 'center' });
+        doc.fillColor('#475569').fontSize(8).text(remarkText, 456, currentY + 7, { width: 90, ellipsis: true });
+      } else {
+        doc.text(subjectLabel, 53, currentY + 6, { width: 202, ellipsis: true });
+        doc.text(`${scoreVal}%`, 260, currentY + 6, { width: 55, align: 'center' });
+        doc.text(g.grade || '—', 320, currentY + 6, { width: 50, align: 'center' });
+        doc.fillColor('#475569').font('Helvetica').fontSize(8.2).text(remarkText, 378, currentY + 6, { width: 165, ellipsis: true });
+      }
+
+      doc.rect(45, currentY + 22, tableWidth, 0.5).fill('#e2e8f0');
+      currentY += 22;
+    });
+  }
+
+  // --- Summary Strip ---
+  currentY += 14;
+  if (currentY > doc.page.height - 180) {
+    doc.addPage();
+    currentY = 45;
+  }
+
+  doc.roundedRect(45, currentY, tableWidth, 42, 6).fillAndStroke('#eff6ff', '#bfdbfe');
+  doc.fillColor('#1e3a8a').font('Helvetica-Bold').fontSize(8.5);
+  if (isTertiary) {
+    const crTotal = data.totalCredits ?? data.grades.reduce((acc, g) => acc + (Number(g.credits ?? g.subject?.credits ?? 3) || 3), 0);
+    doc.text(`COURSES: ${data.grades.length}`, 60, currentY + 15);
+    doc.text(`CREDITS EARNED: ${crTotal}`, 165, currentY + 15);
+    doc.text(`GPA: ${(computedGpa ?? 0).toFixed(2)} / 4.00`, 305, currentY + 15);
+    doc.text(`CLASSIFICATION: ${data.classification || (avgScore >= 75 ? 'DISTINCTION' : avgScore >= 65 ? 'MERIT' : avgScore >= 50 ? 'PASS' : 'PENDING')}`, 405, currentY + 15, { width: 140 });
+  } else {
+    doc.text(`SUBJECTS: ${data.grades.length}`, 60, currentY + 15);
+    doc.text(`OVERALL AVERAGE: ${avgScore}%`, 165, currentY + 15);
+    const posStr = data.classPosition
+      ? `${data.classPosition}${data.totalClassStudents ? ` / ${data.totalClassStudents}` : ''}`
+      : '—';
+    doc.text(`CLASS STANDING: ${posStr}`, 305, currentY + 15);
+    doc.text(`ATTENDANCE: ${data.attendance?.rate ?? 100}%`, 440, currentY + 15);
+  }
+  currentY += 56;
+
+  // --- Remarks Section ---
+  if (isTertiary) {
+    const regNote =
+      data.globalComment ||
+      data.principalComment ||
+      'Certified true record of academic performance issued by the Office of the Registrar & Academic Board.';
+    doc.fillColor(primaryColor).font('Helvetica-Bold').fontSize(10).text("REGISTRAR'S / ACADEMIC BOARD CERTIFICATION", 45, currentY);
+    doc.roundedRect(45, currentY + 14, tableWidth, 48, 6).stroke('#cbd5e1');
+    doc.fillColor('#334155').font('Helvetica-Oblique').fontSize(9).text(regNote, 55, currentY + 24, { width: tableWidth - 20 });
+    currentY += 72;
+  } else {
+    const ctComment = data.classTeacherComment || data.globalComment || 'Steady academic progress and good classroom participation throughout the term.';
+    const headComment = data.principalComment || 'Commendable effort and conduct. Encouraged to maintain focus in upcoming assessments.';
+
+    doc.fillColor(primaryColor).font('Helvetica-Bold').fontSize(9.5).text("CLASS TEACHER'S REMARKS", 45, currentY);
+    doc.roundedRect(45, currentY + 13, tableWidth / 2 - 8, 52, 6).stroke('#cbd5e1');
+    doc.fillColor('#334155').font('Helvetica-Oblique').fontSize(8.5).text(`"${ctComment}"`, 53, currentY + 21, { width: tableWidth / 2 - 24 });
+
+    doc.fillColor(primaryColor).font('Helvetica-Bold').fontSize(9.5).text("PRINCIPAL / HEAD'S REMARKS", 45 + tableWidth / 2 + 8, currentY);
+    doc.roundedRect(45 + tableWidth / 2 + 8, currentY + 13, tableWidth / 2 - 8, 52, 6).stroke('#cbd5e1');
+    doc.fillColor('#334155').font('Helvetica-Oblique').fontSize(8.5).text(`"${headComment}"`, 45 + tableWidth / 2 + 16, currentY + 21, { width: tableWidth / 2 - 24 });
+
+    currentY += 76;
+  }
+
+  // --- Footer / Signatures ---
+  const footerY = Math.max(currentY + 20, doc.page.height - 95);
+  if (footerY > doc.page.height - 50) {
+    doc.addPage();
+  }
+  const sigY = doc.page.height - 95;
+
+  const sigImgPath = resolveLocalImagePath(data.signatureUrl);
+  if (sigImgPath) {
+    try {
+      doc.image(sigImgPath, 385, sigY - 38, { fit: [110, 34] });
+    } catch {
+      // Ignore signature draw failure
+    }
+  }
+
+  doc.rect(55, sigY, 150, 1).fill('#94a3b8');
+  doc.rect(365, sigY, 160, 1).fill('#94a3b8');
+
+  doc.fillColor('#1e293b').font('Helvetica-Bold').fontSize(8.5);
+  doc.text(isTertiary ? 'Dean / Head of Department' : 'Class Teacher Signature', 55, sigY + 6, { width: 150, align: 'center' });
+  doc.text(isTertiary ? 'Academic Registrar & Official Seal' : 'Principal / Head of Institution', 365, sigY + 6, { width: 160, align: 'center' });
+
+  doc
+    .fontSize(7.5)
+    .font('Helvetica')
+    .fillColor('#94a3b8')
+    .text(
+      `Acadex Official Document • Generated ${new Date().toLocaleDateString()} • Valid only without alteration`,
+      45,
+      doc.page.height - 32,
+      { align: 'center', width: doc.page.width - 90 }
+    );
 
   doc.end();
 }

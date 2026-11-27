@@ -13,8 +13,9 @@
   background: rgba(var(--school-primary-rgb), 0.05);
   font-family: 'Poppins', sans-serif;
   margin: 0;
-  padding: 40px 0;
+  padding: clamp(14px, 3.5vw, 36px) 12px 60px;
   min-height: 100vh;
+  box-sizing: border-box;
 }
 
 .register-container {
@@ -57,21 +58,27 @@
   background: #f8faff;
   border-bottom: 1px solid #e8ecf5;
   overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  flex-wrap: nowrap;
+}
+.steps-bar::-webkit-scrollbar {
+  display: none;
 }
 
 .step-item {
   flex: 1;
-  min-width: 80px;
+  min-width: 58px;
   text-align: center;
-  padding: 14px 4px;
-  font-size: 0.75rem;
+  padding: 10px 2px;
+  font-size: 0.72rem;
   font-weight: 600;
   color: #9aacca;
   border-bottom: 3px solid transparent;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   transition: all 0.3s;
 }
 
@@ -343,14 +350,36 @@
   text-decoration: none;
 }
 
-@media (max-width: 580px) {
+@media (max-width: 768px) {
+  .register-page-wrapper {
+    padding: 10px 8px 60px;
+  }
+  .register-header {
+    padding: 18px 14px 16px;
+  }
+  .register-header h2 {
+    font-size: 1.25rem;
+  }
   .form-body {
-    padding: 20px 16px;
+    padding: 18px 14px;
+  }
+  .register-footer {
+    padding: 14px 14px 20px;
   }
   .form-row {
     grid-template-columns: 1fr;
   }
+  .step-item {
+    flex: 0 0 auto;
+    min-width: 64px;
+    padding: 8px 12px;
+    font-size: 0.72rem;
+  }
   .step-item span {
-    display: none;
+    display: inline-block;
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
+    max-width: none;
   }
 }

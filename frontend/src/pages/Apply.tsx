@@ -162,9 +162,9 @@ export default function Apply() {
 
   return (
     <div className="register-page-wrapper">
-      <div className="register-container">
+      <div className="register-container apply-page-container" style={{ paddingBottom: 60 }}>
         <div className="register-header">
-          <img src="/images/logo.png" alt="Logo" />
+          <div style={{ width: 52, height: 52, borderRadius: '50%', background: 'rgba(255,255,255,0.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 10px', fontSize: '1.4rem', color: '#fff' }}><i className="fas fa-graduation-cap"></i></div>
           <h2>Entrance Application</h2>
           <p>2026 Academic Year Intake - Enrollment Portal</p>
         </div>
@@ -235,9 +235,9 @@ export default function Apply() {
                   return (
                     <div style={{ 
                       display: 'grid', 
-                      gridTemplateColumns: isGridDense ? 'repeat(auto-fill, minmax(105px, 1fr))' : 'repeat(3, 1fr)', 
-                      gap: 10, 
-                      marginTop: 15 
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 82px), 1fr))', 
+                      gap: 8, 
+                      marginTop: 14 
                     }}>
                       {admissionTypes.map(type => {
                         const isSelected = (isUniversity ? formData.entryCategory : formData.appType) === type;
@@ -245,8 +245,8 @@ export default function Apply() {
                           <button key={type} type="button" 
                             className={`btn-prev ${isSelected ? 'active' : ''}`} 
                             style={{ 
-                              padding: '12px 6px',
-                              fontSize: '0.85rem',
+                              padding: '10px 4px',
+                              fontSize: '0.82rem',
                               background: isSelected ? '#eff6ff' : 'white', 
                               borderColor: isSelected ? 'var(--school-primary, #0056b3)' : '#c0d0ea',
                               display: 'flex',
@@ -464,7 +464,7 @@ export default function Apply() {
                 {!isUniversity && formData.appType === 'Form 1' && (
                   <div style={{ background: '#f8fafc', padding: 20, borderRadius: 12, border: '1px solid #e2e8f0', marginBottom: 20 }}>
                     <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: 15, fontWeight: 600 }}>Grade 7 Final Results (Units)</p>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 15 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: 12 }}>
                       {[
                         { label: 'Mathematics', name: 'maths' },
                         { label: 'English', name: 'english' },

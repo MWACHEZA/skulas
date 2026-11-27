@@ -37,7 +37,7 @@ function Hero() {
         backgroundSize: 'cover', 
         backgroundPosition: 'center',
         position: 'relative',
-        padding: '120px 0 100px 0',
+        padding: 'clamp(56px, 8vw, 110px) 0 clamp(56px, 8vw, 90px) 0',
         color: 'white',
         textAlign: 'center'
       }}
@@ -50,30 +50,30 @@ function Hero() {
       }}></div>
       <div className="container" style={{ position: 'relative', zIndex: 2 }}>
         <div className="hero-content" style={{ maxWidth: '800px', margin: '0 auto' }}>
-          <h1 id="hero-title" style={{ color: heroTitleColor, fontSize: '3rem', fontWeight: 800, marginBottom: '20px', lineHeight: 1.2 }}>{heroTitle}</h1>
+          <h1 id="hero-title" style={{ color: heroTitleColor, fontSize: 'clamp(1.85rem, 6vw, 3rem)', fontWeight: 800, marginBottom: '16px', lineHeight: 1.2 }}>{heroTitle}</h1>
           {motto && <p className="school-motto" id="school-motto" style={{ fontSize: '1.25rem', fontStyle: 'italic', marginBottom: '20px', color: '#93c5fd' }}>"{motto}"</p>}
           <p id="hero-subtitle" style={{ fontSize: '1.1rem', marginBottom: '40px', opacity: 0.9, lineHeight: 1.6 }}>
             {websiteSettings?.bannerSubTitleOne || content?.heroSubtitle || 'Nurturing minds, building character, and inspiring excellence.'}
           </p>
 
-          <div className="stats-container" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '20px', marginBottom: '50px' }}>
-            <div className="stat-item" style={{ background: 'rgba(255,255,255,0.1)', padding: '20px', borderRadius: '12px', backdropFilter: 'blur(8px)' }}>
-              <div className="stat-number" style={{ fontSize: '2rem', fontWeight: 800 }}>
+          <div className="stats-container" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 'clamp(8px, 2.5vw, 20px)', marginBottom: '36px' }}>
+            <div className="stat-item" style={{ background: 'rgba(255,255,255,0.12)', padding: 'clamp(12px, 2.5vw, 20px) clamp(8px, 2vw, 16px)', borderRadius: '12px', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.15)' }}>
+              <div className="stat-number" style={{ fontSize: 'clamp(1.35rem, 4.5vw, 2rem)', fontWeight: 800, lineHeight: 1.2 }}>
                 {yearsOfExcellence}
               </div>
-              <div className="stat-label" style={{ fontSize: '0.85rem', opacity: 0.8 }}>Years of Excellence</div>
+              <div className="stat-label" style={{ fontSize: 'clamp(0.72rem, 2.2vw, 0.85rem)', opacity: 0.9, marginTop: '4px', lineHeight: 1.25 }}>Years of Excellence</div>
             </div>
-            <div className="stat-item" style={{ background: 'rgba(255,255,255,0.1)', padding: '20px', borderRadius: '12px', backdropFilter: 'blur(8px)' }}>
-              <div className="stat-number" style={{ fontSize: '2rem', fontWeight: 800 }}>
+            <div className="stat-item" style={{ background: 'rgba(255,255,255,0.12)', padding: 'clamp(12px, 2.5vw, 20px) clamp(8px, 2vw, 16px)', borderRadius: '12px', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.15)' }}>
+              <div className="stat-number" style={{ fontSize: 'clamp(1.35rem, 4.5vw, 2rem)', fontWeight: 800, lineHeight: 1.2 }}>
                 {school?.sportsCount !== undefined ? school.sportsCount : (content?.statSports || '8+')}
               </div>
-              <div className="stat-label" style={{ fontSize: '0.85rem', opacity: 0.8 }}>Sports Teams</div>
+              <div className="stat-label" style={{ fontSize: 'clamp(0.72rem, 2.2vw, 0.85rem)', opacity: 0.9, marginTop: '4px', lineHeight: 1.25 }}>Sports Teams</div>
             </div>
-            <div className="stat-item" style={{ background: 'rgba(255,255,255,0.1)', padding: '20px', borderRadius: '12px', backdropFilter: 'blur(8px)' }}>
-              <div className="stat-number" style={{ fontSize: '2rem', fontWeight: 800 }}>
+            <div className="stat-item" style={{ background: 'rgba(255,255,255,0.12)', padding: 'clamp(12px, 2.5vw, 20px) clamp(8px, 2vw, 16px)', borderRadius: '12px', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.15)' }}>
+              <div className="stat-number" style={{ fontSize: 'clamp(1.35rem, 4.5vw, 2rem)', fontWeight: 800, lineHeight: 1.2 }}>
                 {school?.clubsCount !== undefined ? school.clubsCount : (content?.statClubs || '12+')}
               </div>
-              <div className="stat-label" style={{ fontSize: '0.85rem', opacity: 0.8 }}>Registered Student Clubs</div>
+              <div className="stat-label" style={{ fontSize: 'clamp(0.72rem, 2.2vw, 0.85rem)', opacity: 0.9, marginTop: '4px', lineHeight: 1.25 }}>Registered Student Clubs</div>
             </div>
           </div>
 
@@ -99,7 +99,7 @@ function Hero() {
             </div>
           )}
 
-          <div className="hero-buttons" style={{ display: 'flex', gap: '15px', justifyContent: 'center' }}>
+          <div className="hero-buttons" style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link to={`${base}/about`} className="btn btn-primary" style={{ padding: '12px 30px', background: '#3b82f6', color: 'white', borderRadius: '8px', fontWeight: 600, textDecoration: 'none' }}>Learn More</Link>
             <Link to={`${base}/contact`} className="btn btn-secondary" style={{ padding: '12px 30px', background: 'transparent', color: 'white', border: '2px solid white', borderRadius: '8px', fontWeight: 600, textDecoration: 'none' }}>Contact Us</Link>
           </div>
@@ -231,7 +231,7 @@ function PortalsSection() {
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '30px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '24px' }}>
           {portalCards.map((p, idx) => (
             <div 
               key={idx}
@@ -542,7 +542,7 @@ function NewsHighlights() {
   return (
     <section className="news-highlights" style={{ padding: '80px 0', backgroundColor: '#f8fafc' }}>
       <div className="container">
-        <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
+        <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '32px' }}>
           <h2 style={{ fontSize: '2.25rem', color: '#1e293b', fontWeight: 700 }}>Latest News &amp; Bulletins</h2>
           <Link to={`${base}/news`} className="view-all" style={{ color: '#3b82f6', textDecoration: 'none', fontWeight: 600 }}>View All Articles &rarr;</Link>
         </div>

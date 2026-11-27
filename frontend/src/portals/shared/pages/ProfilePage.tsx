@@ -330,6 +330,19 @@ export default function ProfilePage() {
           #printable-digital-pass, #printable-digital-pass * {
             visibility: visible;
           }
+          .profile-nav-tabs::-webkit-scrollbar {
+            display: none;
+          }
+          .profile-nav-tabs button {
+            flex-shrink: 0 !important;
+            white-space: nowrap !important;
+          }
+          @media (max-width: 640px) {
+            .profile-nav-tabs button {
+              padding: 10px 14px !important;
+              font-size: 0.85rem !important;
+            }
+          }
           #printable-digital-pass {
             position: absolute;
             left: 50%;
@@ -345,13 +358,14 @@ export default function ProfilePage() {
       <div 
         style={{
           background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%)',
-          borderRadius: '24px',
-          padding: '32px 36px',
+          borderRadius: '20px',
+          padding: '24px 20px',
           color: '#ffffff',
           marginBottom: '28px',
           position: 'relative',
           overflow: 'hidden',
-          boxShadow: '0 12px 30px rgba(0,0,0,0.12)'
+          boxShadow: '0 12px 30px rgba(0,0,0,0.12)',
+          boxSizing: 'border-box'
         }}
       >
         <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '24px' }}>
@@ -481,7 +495,7 @@ export default function ProfilePage() {
           </div>
 
           {/* Quick Actions */}
-          <div style={{ display: 'flex', gap: '10px' }}>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', width: '100%' }}>
             <button
               onClick={() => setEditingSection('personal')}
               style={{
@@ -494,8 +508,11 @@ export default function ProfilePage() {
                 fontSize: '0.88rem',
                 display: 'inline-flex',
                 alignItems: 'center',
+                justifyContent: 'center',
                 gap: '8px',
-                cursor: 'pointer'
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                flex: '1 1 min(100%, 140px)'
               }}
             >
               <i className="fas fa-user-edit"></i>
@@ -514,9 +531,12 @@ export default function ProfilePage() {
                 fontSize: '0.88rem',
                 display: 'inline-flex',
                 alignItems: 'center',
+                justifyContent: 'center',
                 gap: '8px',
                 cursor: 'pointer',
-                boxShadow: '0 4px 12px rgba(2, 132, 199, 0.35)'
+                boxShadow: '0 4px 12px rgba(2, 132, 199, 0.35)',
+                whiteSpace: 'nowrap',
+                flex: '1 1 min(100%, 140px)'
               }}
             >
               <i className="fas fa-id-card"></i>
@@ -534,6 +554,8 @@ export default function ProfilePage() {
           borderBottom: '2px solid #e2e8f0',
           marginBottom: '24px',
           overflowX: 'auto',
+          WebkitOverflowScrolling: 'touch',
+          flexWrap: 'nowrap',
           paddingBottom: '2px'
         }}
       >
@@ -551,7 +573,9 @@ export default function ProfilePage() {
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            marginBottom: '-2px'
+            marginBottom: '-2px',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-user-check"></i>
@@ -573,7 +597,9 @@ export default function ProfilePage() {
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              marginBottom: '-2px'
+              marginBottom: '-2px',
+              whiteSpace: 'nowrap',
+              flexShrink: 0
             }}
           >
             <i className="fas fa-briefcase"></i>
@@ -596,7 +622,9 @@ export default function ProfilePage() {
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              marginBottom: '-2px'
+              marginBottom: '-2px',
+              whiteSpace: 'nowrap',
+              flexShrink: 0
             }}
           >
             <i className="fas fa-money-check-alt"></i>
@@ -618,7 +646,9 @@ export default function ProfilePage() {
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            marginBottom: '-2px'
+            marginBottom: '-2px',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-id-badge"></i>
@@ -639,7 +669,9 @@ export default function ProfilePage() {
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            marginBottom: '-2px'
+            marginBottom: '-2px',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-award"></i>
@@ -660,7 +692,9 @@ export default function ProfilePage() {
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            marginBottom: '-2px'
+            marginBottom: '-2px',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-shield-alt"></i>
@@ -672,8 +706,8 @@ export default function ProfilePage() {
       {activeTab === 'overview' && (
         <div style={{ display: 'grid', gap: '24px' }}>
           {/* Personal Information Card */}
-          <div className="portal-card" style={{ padding: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+          <div className="portal-card" style={{ padding: '20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '20px' }}>
               <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <i className="fas fa-user-circle" style={{ color: '#0284c7' }}></i>
                 Personal & Biographical Record
@@ -687,7 +721,7 @@ export default function ProfilePage() {
               </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '16px' }}>
               <InfoCardItem label="Legal Name" value={pData?.name} icon="fas fa-user" />
               <InfoCardItem label="Staff ID / Admission #" value={staffId} icon="fas fa-id-badge" />
               <InfoCardItem label="Gender" value={pData?.student?.gender || pData?.metadata?.gender || 'Not Specified'} icon="fas fa-venus-mars" />
@@ -711,8 +745,8 @@ export default function ProfilePage() {
           </div>
 
           {/* Contact Details Card */}
-          <div className="portal-card" style={{ padding: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+          <div className="portal-card" style={{ padding: '20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '20px' }}>
               <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <i className="fas fa-address-book" style={{ color: '#059669' }}></i>
                 Official Contact & Location
@@ -735,8 +769,8 @@ export default function ProfilePage() {
           </div>
 
           {/* Emergency Contact Card */}
-          <div className="portal-card" style={{ padding: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+          <div className="portal-card" style={{ padding: '20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '20px' }}>
               <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <i className="fas fa-ambulance" style={{ color: '#dc2626' }}></i>
                 Emergency Contact & Next of Kin
@@ -853,10 +887,10 @@ export default function ProfilePage() {
       {/* TAB 3: HR & DUAL PAYROLL BANKING (USD & ZIG) */}
       {activeTab === 'payroll' && (
         <div style={{ display: 'grid', gap: '24px' }}>
-          <div className="portal-card" style={{ padding: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-              <div>
-                <h3 style={{ margin: '0 0 4px 0', fontSize: '1.2rem', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div className="portal-card" style={{ padding: '20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
+              <div style={{ flex: '1 1 min(100%, 260px)', minWidth: 0 }}>
+                <h3 style={{ margin: '0 0 4px 0', fontSize: '1.2rem', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                   <i className="fas fa-university" style={{ color: '#0284c7' }}></i>
                   Dual Currency Payroll Accounts (USD & ZiG)
                 </h3>
@@ -873,14 +907,15 @@ export default function ProfilePage() {
                   padding: '10px 18px',
                   borderRadius: '12px',
                   fontWeight: 800,
-                  fontSize: '0.85rem'
+                  fontSize: '0.85rem',
+                  whiteSpace: 'nowrap'
                 }}
               >
                 <i className="fas fa-edit mr-2"></i>Update Banking Details
               </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '20px' }}>
               {/* USD Account Card */}
               <div style={{ padding: '20px', background: '#f0f9ff', borderRadius: '16px', border: '1px solid #bae6fd' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
@@ -1171,8 +1206,8 @@ export default function ProfilePage() {
             </h3>
 
             {pData?.gateLogs?.length > 0 ? (
-              <div style={{ overflowX: 'auto' }}>
-                <PaginatedTable className="portal-table" style={{ width: '100%' }}>
+              <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 540 }}>
                   <thead>
                     <tr>
                       <th>Time</th>
@@ -1293,7 +1328,7 @@ export default function ProfilePage() {
               });
             }}>
               <div className="portal-modal-body" style={{ display: 'grid', gap: '16px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '16px' }}>
                   <div>
                     <label className="portal-label">Full Legal Name *</label>
                     <input name="name" className="portal-input" defaultValue={pData?.name} required />
@@ -1459,7 +1494,7 @@ export default function ProfilePage() {
                   <h4 style={{ margin: '0 0 12px 0', fontSize: '0.9rem', fontWeight: 800, color: '#0f172a' }}>
                     Employment Status & Blood Group
                   </h4>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '12px' }}>
                     <div>
                       <label className="portal-label">Designation / Title</label>
                       <input 
@@ -1498,7 +1533,7 @@ export default function ProfilePage() {
                   <h4 style={{ margin: '0 0 12px 0', fontSize: '0.9rem', fontWeight: 900, color: '#0369a1' }}>
                     USD Banking Account
                   </h4>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '12px' }}>
                     <div>
                       <label className="portal-label">Bank Name</label>
                       <input 

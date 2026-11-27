@@ -8,9 +8,14 @@ const prisma_1 = __importDefault(require("../lib/prisma"));
 const auth_1 = require("../middleware/auth");
 const audit_1 = require("../utils/audit");
 const router = (0, express_1.Router)();
-// All routes here require authentication and SCHOOL_ADMIN or SUPER_ADMIN role
+// All routes here require authentication; mutating routes require SCHOOL_ADMIN or SUPER_ADMIN role
 router.use((req, res, next) => (0, auth_1.requireAuth)(req, res, next));
-router.use((req, res, next) => (0, auth_1.requireRole)('SCHOOL_ADMIN', 'SUPER_ADMIN')(req, res, next));
+router.use((req, res, next) => {
+    if (req.method === 'GET' && req.path.startsWith('/announcements')) {
+        return next();
+    }
+    return (0, auth_1.requireRole)('SCHOOL_ADMIN', 'SUPER_ADMIN')(req, res, next);
+});
 /**
  * @route   PATCH /api/admin/branding
  * @desc    Update school branding (colors, logo)

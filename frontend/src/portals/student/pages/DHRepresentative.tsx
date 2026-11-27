@@ -268,8 +268,85 @@ export default function DHRepresentative() {
 
   return (
     <div className="portal-container" style={{ paddingBottom: '60px' }}>
+      <style>{`
+        .dh-kpi-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+          gap: 18px;
+          margin-bottom: 28px;
+        }
+        .dh-tabs-row {
+          display: flex;
+          gap: 10px;
+          border-bottom: 2px solid #e2e8f0;
+          margin-bottom: 24px;
+          overflow-x: auto;
+          padding-bottom: 2px;
+          scrollbar-width: none;
+          -webkit-overflow-scrolling: touch;
+          flex-wrap: nowrap !important;
+        }
+        .dh-tabs-row::-webkit-scrollbar {
+          display: none;
+        }
+        .dh-tabs-row button {
+          flex-shrink: 0;
+          white-space: nowrap;
+        }
+        .dh-day-pills {
+          display: flex;
+          gap: 8px;
+          overflow-x: auto;
+          padding-bottom: 14px;
+          margin-bottom: 20px;
+          scrollbar-width: none;
+          -webkit-overflow-scrolling: touch;
+          flex-wrap: nowrap !important;
+        }
+        .dh-day-pills::-webkit-scrollbar {
+          display: none;
+        }
+        .dh-day-pills button {
+          flex-shrink: 0;
+          white-space: nowrap;
+        }
+        @media (max-width: 640px) {
+          .dh-hero-banner {
+            padding: 18px 16px !important;
+          }
+          .dh-hero-title {
+            font-size: 1.45rem !important;
+          }
+          .dh-kpi-grid {
+            grid-template-columns: repeat(2, 1fr) !important;
+            gap: 10px !important;
+            margin-bottom: 18px !important;
+          }
+          .dh-kpi-card {
+            padding: 12px 14px !important;
+            gap: 10px !important;
+          }
+          .dh-kpi-icon {
+            width: 36px !important;
+            height: 36px !important;
+            font-size: 1rem !important;
+            border-radius: 10px !important;
+          }
+          .dh-kpi-title {
+            font-size: 0.7rem !important;
+          }
+          .dh-kpi-val {
+            font-size: 0.95rem !important;
+          }
+          .dh-meal-grid {
+            grid-template-columns: 1fr !important;
+            gap: 16px !important;
+          }
+        }
+      `}</style>
       {/* Hero Dining Hall Banner */}
       <div 
+        className="dh-hero-banner"
         style={{
           background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%)',
           borderRadius: '24px',
@@ -288,7 +365,7 @@ export default function DHRepresentative() {
               <span>{currentMealPeriod.name}</span>
               <span style={{ opacity: 0.7 }}>• {currentMealPeriod.time}</span>
             </div>
-            <h1 style={{ margin: '0 0 8px 0', fontSize: '2.1rem', fontWeight: 900, letterSpacing: '-0.02em', color: '#fff' }}>
+            <h1 className="dh-hero-title" style={{ margin: '0 0 8px 0', fontSize: '2.1rem', fontWeight: 900, letterSpacing: '-0.02em', color: '#fff' }}>
               Campus Dining Hall & Canteen
             </h1>
             <p style={{ margin: 0, color: '#94a3b8', fontSize: '1rem', maxWidth: '600px', lineHeight: 1.5 }}>
@@ -360,68 +437,52 @@ export default function DHRepresentative() {
       </div>
 
       {/* 4 Executive KPI Cards */}
-      <div 
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: '18px',
-          marginBottom: '28px'
-        }}
-      >
-        <div className="portal-card" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#dbeafe', color: '#1d4ed8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.25rem' }}>
+      <div className="dh-kpi-grid">
+        <div className="portal-card dh-kpi-card" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div className="dh-kpi-icon" style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#dbeafe', color: '#1d4ed8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.25rem', flexShrink: 0 }}>
             <i className="fas fa-clock"></i>
           </div>
           <div>
-            <div style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Current Service</div>
-            <div style={{ fontSize: '1.2rem', fontWeight: 900, color: '#0f172a' }}>{currentMealPeriod.name.split(' ')[0]}</div>
+            <div className="dh-kpi-title" style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Current Service</div>
+            <div className="dh-kpi-val" style={{ fontSize: '1.2rem', fontWeight: 900, color: '#0f172a' }}>{currentMealPeriod.name.split(' ')[0]}</div>
           </div>
         </div>
 
-        <div className="portal-card" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#ecfdf5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.25rem' }}>
+        <div className="portal-card dh-kpi-card" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div className="dh-kpi-icon" style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#ecfdf5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.25rem', flexShrink: 0 }}>
             <i className="fas fa-shield-alt"></i>
           </div>
           <div>
-            <div style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Hygiene Status</div>
-            <div style={{ fontSize: '1.2rem', fontWeight: 900, color: '#059669' }}>Grade A+ Certified</div>
+            <div className="dh-kpi-title" style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Hygiene Status</div>
+            <div className="dh-kpi-val" style={{ fontSize: '1.2rem', fontWeight: 900, color: '#059669' }}>Grade A+ Certified</div>
           </div>
         </div>
 
-        <div className="portal-card" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#fef3c7', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.25rem' }}>
+        <div className="portal-card dh-kpi-card" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div className="dh-kpi-icon" style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#fef3c7', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.25rem', flexShrink: 0 }}>
             <i className="fas fa-star"></i>
           </div>
           <div>
-            <div style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Student Rating</div>
-            <div style={{ fontSize: '1.2rem', fontWeight: 900, color: '#0f172a' }}>
+            <div className="dh-kpi-title" style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Student Rating</div>
+            <div className="dh-kpi-val" style={{ fontSize: '1.2rem', fontWeight: 900, color: '#0f172a' }}>
               {reports.length > 0 ? (reports.reduce((acc, r) => acc + r.rating, 0) / reports.length).toFixed(1) : '4.8'} / 5.0 ★
             </div>
           </div>
         </div>
 
-        <div className="portal-card" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#ede9fe', color: '#7c3aed', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.25rem' }}>
+        <div className="portal-card dh-kpi-card" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div className="dh-kpi-icon" style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#ede9fe', color: '#7c3aed', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.25rem', flexShrink: 0 }}>
             <i className="fas fa-heartbeat"></i>
           </div>
           <div>
-            <div style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Dietary Profile</div>
-            <div style={{ fontSize: '1.2rem', fontWeight: 900, color: '#0f172a' }}>Nut-Free Campus</div>
+            <div className="dh-kpi-title" style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Dietary Profile</div>
+            <div className="dh-kpi-val" style={{ fontSize: '1.2rem', fontWeight: 900, color: '#0f172a' }}>Nut-Free Campus</div>
           </div>
         </div>
       </div>
 
       {/* Main Tab Navigation */}
-      <div 
-        style={{
-          display: 'flex',
-          gap: '10px',
-          borderBottom: '2px solid #e2e8f0',
-          marginBottom: '24px',
-          overflowX: 'auto',
-          paddingBottom: '2px'
-        }}
-      >
+      <div className="dh-tabs-row">
         <button
           onClick={() => setActiveTab('today')}
           style={{
@@ -517,15 +578,7 @@ export default function DHRepresentative() {
           {activeTab === 'today' && (
             <div>
               {/* Day selector pills */}
-              <div 
-                style={{ 
-                  display: 'flex', 
-                  gap: '8px', 
-                  overflowX: 'auto', 
-                  paddingBottom: '14px', 
-                  marginBottom: '20px' 
-                }}
-              >
+              <div className="dh-day-pills">
                 {daysList.map(d => (
                   <button
                     key={d.key}
@@ -549,14 +602,7 @@ export default function DHRepresentative() {
               </div>
 
               {/* 3 Meal Cards: Breakfast, Lunch, Dinner */}
-              <div 
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-                  gap: '24px',
-                  marginBottom: '32px'
-                }}
-              >
+              <div className="dh-meal-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '20px', marginBottom: '32px' }}>
                 {todayCards.map((meal, idx) => (
                   <div
                     key={idx}

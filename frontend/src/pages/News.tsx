@@ -59,21 +59,21 @@ export default function News() {
   const bannerImage = settings?.newsBanner || settings?.bannerImage;
   const bannerUrl = getPublicMediaUrl(bannerImage, (schoolCode || (school as any)?.code || '').toUpperCase(), settings?.updatedAt);
   const bannerStyle = bannerUrl 
-    ? { backgroundImage: `linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6)), url(${bannerUrl})`, backgroundSize: 'cover', backgroundPosition: 'center', padding: '80px 0', color: 'white', textAlign: 'center' as const }
-    : { background: 'linear-gradient(135deg, var(--school-primary, #1e3a8a) 0%, var(--school-accent, #3b82f6) 100%)', padding: '80px 0', color: 'white', textAlign: 'center' as const };
+    ? { backgroundImage: `linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6)), url(${bannerUrl})`, backgroundSize: 'cover', backgroundPosition: 'center', padding: 'clamp(36px, 6vw, 70px) 16px', color: 'white', textAlign: 'center' as const }
+    : { background: 'linear-gradient(135deg, var(--school-primary, #1e3a8a) 0%, var(--school-accent, #3b82f6) 100%)', padding: 'clamp(36px, 6vw, 70px) 16px', color: 'white', textAlign: 'center' as const };
 
   return (
     <>
       <section className="page-banner" style={bannerStyle}>
         <div className="container">
-          <h1 id="hero-title" style={{ fontSize: '2.5rem', fontWeight: 700, marginBottom: '15px', color: 'var(--banner-title-color, white)' }}>School News & Updates</h1>
-          <p id="hero-subtitle" style={{ fontSize: '1.1rem', maxWidth: '700px', margin: '0 auto', opacity: 0.9 }}>Stay informed about the latest happenings at <span className="acadex-school-name">{schoolName}</span></p>
+          <h1 id="hero-title" style={{ fontSize: 'clamp(1.6rem, 5vw, 2.3rem)', fontWeight: 700, marginBottom: '10px', color: 'var(--banner-title-color, white)' }}>School News & Updates</h1>
+          <p id="hero-subtitle" style={{ fontSize: 'clamp(0.92rem, 2.8vw, 1.05rem)', maxWidth: '650px', margin: '0 auto', opacity: 0.9 }}>Stay informed about the latest happenings at <span className="acadex-school-name">{schoolName}</span></p>
         </div>
       </section>
 
-      <section className="news-section" style={{ padding: '60px 20px' }}>
+      <section className="news-section" style={{ padding: 'clamp(24px, 5vw, 50px) 16px' }}>
         <div className="container">
-          <div className="news-filters" style={{ marginBottom: 40, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <div className="news-filters" style={{ marginBottom: 24, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {dynamicCategories.map(f => (
               <button 
                 key={f}
@@ -91,10 +91,10 @@ export default function News() {
               <SkeletonLoader type="card" count={4} />
             </div>
           ) : (
-            <div className="news-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: 30 }}>
+            <div className="news-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 270px), 1fr))', gap: 30 }}>
               {filteredContent.length === 0 ? (
-                <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: 80, background: '#f8fafc', borderRadius: 12 }}>
-                  <i className="far fa-newspaper fa-4x" style={{ color: '#cbd5e1', marginBottom: 20 }}></i>
+                <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: '40px 16px', background: '#f8fafc', borderRadius: 12 }}>
+                  <i className="far fa-newspaper fa-3x" style={{ color: '#cbd5e1', marginBottom: 14, display: 'inline-block' }}></i>
                   <p style={{ color: '#64748b' }}>No news or announcements found in this category.</p>
                 </div>
               ) : (

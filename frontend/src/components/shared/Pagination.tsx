@@ -1,62 +1,30 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState } from 'react';
 
 export interface PaginationProps {
   currentPage: number;
-  totalItems: number;
-  pageSize: number;
+  totalItems?: number;
+  pageSize?: number;
+  totalPages?: number;
   onPageChange: (page: number) => void;
   onPageSizeChange?: (size: number) => void;
   pageSizeOptions?: number[];
   itemLabel?: string;
 }
 
-export function usePagination<T>(items: T[] = [], initialPageSize = 10) {
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(initialPageSize);
-
-  const safeItems = Array.isArray(items) ? items : [];
-  const totalItems = safeItems.length;
-  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-
-  useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [totalItems, pageSize, totalPages, currentPage]);
-
-  const paginatedItems = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return safeItems.slice(start, start + pageSize);
-  }, [safeItems, currentPage, pageSize]);
-
-  const handlePageSizeChange = (newSize: number) => {
-    setPageSize(newSize);
-    setCurrentPage(1);
-  };
-
-  return {
-    currentPage,
-    setCurrentPage,
-    pageSize,
-    setPageSize: handlePageSizeChange,
-    totalItems,
-    totalPages,
-    paginatedItems
-  };
-}
-
 export const Pagination: React.FC<PaginationProps> = ({
   currentPage,
-  totalItems,
-  pageSize,
+  totalItems: propTotalItems,
+  pageSize = 10,
+  totalPages: propTotalPages,
   onPageChange,
   onPageSizeChange,
   pageSizeOptions = [10, 12, 20, 50, 100],
   itemLabel = 'entries'
 }) => {
-  if (totalItems <= 0) return null;
+  const totalItems = propTotalItems ?? (propTotalPages ? propTotalPages * pageSize : 0);
+  if (totalItems <= 0 && (!propTotalPages || propTotalPages <= 0)) return null;
 
-  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const totalPages = propTotalPages ?? Math.max(1, Math.ceil(totalItems / pageSize));
   const safeCurrent = Math.min(Math.max(1, currentPage), totalPages);
   const startItem = (safeCurrent - 1) * pageSize + 1;
   const endItem = Math.min(safeCurrent * pageSize, totalItems);
@@ -249,6 +217,7 @@ function isSingleColSpanPlaceholderRow(row: React.ReactNode): boolean {
 }
 
 export interface PaginatedTableProps extends React.TableHTMLAttributes<HTMLTableElement> {
+  defaultPageSize?: number;
   initialPageSize?: number;
   itemLabel?: string;
 }
@@ -256,13 +225,28 @@ export interface PaginatedTableProps extends React.TableHTMLAttributes<HTMLTable
 export const PaginatedTable: React.FC<PaginatedTableProps> = ({
   children,
   initialPageSize = 10,
+  defaultPageSize,
   itemLabel = 'entries',
   ...tableProps
 }) => {
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(initialPageSize);
+  const [pageSize, setPageSize] = useState(defaultPageSize || initialPageSize);
 
-  let totalItems = 0;
+  const childArray = React.Children.toArray(children);
+  const tbodyChild = childArray.find(
+    (child) =>
+      React.isValidElement(child) &&
+      (child.type === 'tbody' || (typeof child.type === 'string' && child.type.toLowerCase() === 'tbody'))
+  );
+
+  const tbodyRows = React.isValidElement(tbodyChild)
+    ? React.Children.toArray((tbodyChild.props as { children?: React.ReactNode }).children)
+    : [];
+  const isPlaceholder =
+    tbodyRows.length === 0 || (tbodyRows.length === 1 && isSingleColSpanPlaceholderRow(tbodyRows[0]));
+  const totalItems = isPlaceholder ? 0 : tbodyRows.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safeCurrent = Math.min(Math.max(1, currentPage), totalPages);
 
   const processedChildren = React.Children.map(children, (child) => {
     if (!React.isValidElement(child)) return child;
@@ -270,37 +254,19 @@ export const PaginatedTable: React.FC<PaginatedTableProps> = ({
       child.type === 'tbody' ||
       (typeof child.type === 'string' && child.type.toLowerCase() === 'tbody');
 
-    if (!isTbody) return child;
+    if (!isTbody || isPlaceholder) return child;
 
-    const tbodyProps = child.props as { children?: React.ReactNode };
-    const rows = React.Children.toArray(tbodyProps.children);
+    const start = (safeCurrent - 1) * pageSize;
+    const slicedRows = tbodyRows.slice(start, start + pageSize);
 
-    if (rows.length === 0 || (rows.length === 1 && isSingleColSpanPlaceholderRow(rows[0]))) {
-      totalItems = 0;
-      return child;
-    }
-
-    totalItems = rows.length;
-    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-    const safePage = Math.min(Math.max(1, currentPage), totalPages);
-    const start = (safePage - 1) * pageSize;
-    const slicedRows = rows.slice(start, start + pageSize);
-
-    return React.cloneElement(child as React.ReactElement<any>, {}, slicedRows);
+    return React.cloneElement(child as React.ReactElement<{ children?: React.ReactNode }>, {}, slicedRows);
   });
-
-  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-  const safeCurrent = Math.min(Math.max(1, currentPage), totalPages);
-
-  useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [totalItems, pageSize, totalPages, currentPage]);
 
   return (
     <>
-      <table {...tableProps}>{processedChildren}</table>
+      <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+        <table {...tableProps}>{processedChildren}</table>
+      </div>
       {totalItems > 0 && (
         <Pagination
           currentPage={safeCurrent}

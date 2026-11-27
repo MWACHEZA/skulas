@@ -120,7 +120,7 @@ export default function Departments() {
         </div>
       </div>
 
-      <div className="container" style={{ padding: '60px 0' }}>
+      <div className="container" style={{ padding: 'clamp(32px, 6vw, 60px) 15px' }}>
         {loading ? (
           <div style={{ padding: '24px 0' }}>
             <SkeletonLoader type="card" count={4} />
@@ -146,26 +146,26 @@ export default function Departments() {
                   background: 'white', 
                   borderRadius: '16px', 
                   boxShadow: '0 4px 20px rgba(0,0,0,0.05)', 
-                  padding: '40px', 
-                  marginBottom: '50px',
+                  padding: 'clamp(18px, 4vw, 40px)', 
+                  marginBottom: 'clamp(24px, 5vw, 50px)',
                   border: '1px solid #f1f5f9',
                   transition: 'transform 0.3s ease',
                   position: 'relative'
                 }}
               >
-                <div className="dept-header" style={{ display: 'flex', alignItems: 'center', gap: '20px', marginBottom: '35px', borderBottom: '2px solid #f1f5f9', paddingBottom: '20px' }}>
+                <div className="dept-header" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '14px', marginBottom: '24px', borderBottom: '2px solid #f1f5f9', paddingBottom: '16px' }}>
                   <div className="dept-icon" style={{ width: '60px', height: '60px', borderRadius: '12px', background: '#eff6ff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', color: '#3b82f6' }}>
                     <i className={index % 3 === 0 ? "fas fa-flask" : index % 3 === 1 ? "fas fa-book-reader" : "fas fa-laptop-code"}></i>
                   </div>
                   <div className="dept-title">
-                    <h2 style={{ fontSize: '1.8rem', color: '#1e293b', margin: 0, fontWeight: 700 }}>{dept.name}</h2>
+                    <h2 style={{ fontSize: 'clamp(1.3rem, 4vw, 1.8rem)', color: '#1e293b', margin: 0, fontWeight: 700 }}>{dept.name}</h2>
                     <p style={{ color: '#64748b', margin: '5px 0 0 0', fontSize: '1rem' }}>Academic Department & Faculty</p>
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '40px', alignItems: 'start' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 'clamp(20px, 4vw, 40px)', alignItems: 'start' }}>
                   {/* Left Column: Staff Hierarchy */}
-                  <div className="staff-hierarchy" style={{ background: '#f8fafc', padding: '30px', borderRadius: '12px' }}>
+                  <div className="staff-hierarchy" style={{ background: '#f8fafc', padding: 'clamp(16px, 3vw, 30px)', borderRadius: '12px', minWidth: 0 }}>
                     <h3 style={{ fontSize: '1.25rem', color: '#0f172a', marginBottom: '20px', fontWeight: 600, borderBottom: '1px solid #e2e8f0', paddingBottom: '10px' }}>
                       Staff Hierarchy
                     </h3>
@@ -282,7 +282,7 @@ export default function Departments() {
                   {/* Right Column: Services, Facilities, Pictures */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '30px' }}>
                     {/* Services & Facilities */}
-                    <div className="services-list" style={{ background: '#f8fafc', padding: '30px', borderRadius: '12px' }}>
+                    <div className="services-list" style={{ background: '#f8fafc', padding: 'clamp(16px, 3vw, 30px)', borderRadius: '12px', minWidth: 0 }}>
                       <h3 style={{ fontSize: '1.25rem', color: '#0f172a', marginBottom: '20px', fontWeight: 600, borderBottom: '1px solid #e2e8f0', paddingBottom: '10px' }}>
                         Services &amp; Facilities
                       </h3>

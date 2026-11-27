@@ -138,11 +138,11 @@ export default function FinancialReportsPage() {
     : arAgingQuery.data?.rows || [];
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1280px', margin: '0 auto' }}>
+    <div style={{ padding: '16px 0', maxWidth: '1280px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       {/* Page Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-        <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 'bold', margin: 0, color: '#1e293b' }}>Financial Reports Suite</h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px', flexWrap: 'wrap', gap: '14px' }}>
+        <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+          <h1 style={{ fontSize: 'clamp(1.25rem, 4vw, 1.5rem)', fontWeight: 'bold', margin: 0, color: '#1e293b' }}>Financial Reports Suite</h1>
           <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '14px' }}>
             Authoritative general ledger financial statements powered by double-entry integrity engine
           </p>
@@ -154,8 +154,7 @@ export default function FinancialReportsPage() {
             }}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: '8px',
-              padding: '10px 18px', backgroundColor: '#0f172a', color: '#fff',
-              borderRadius: '6px', border: 'none', fontWeight: 600, cursor: 'pointer', fontSize: '14px'
+              padding: '10px 16px', backgroundColor: '#0f172a', color: '#fff', borderRadius: '6px', border: 'none', fontWeight: 600, cursor: 'pointer', fontSize: '13px', whiteSpace: 'nowrap'
             }}
           >
             <Download size={16} /> Export for Accountant (CSV)
@@ -164,7 +163,7 @@ export default function FinancialReportsPage() {
       </div>
 
       {/* Report Switcher Tabs */}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', borderBottom: '1px solid #e2e8f0', paddingBottom: '10px', overflowX: 'auto', WebkitOverflowScrolling: 'touch', flexWrap: 'nowrap' }}>
         {[
           { id: 'TRIAL_BALANCE', label: 'Trial Balance' },
           { id: 'INCOME_STATEMENT', label: 'Profit & Loss (P&L)' },
@@ -183,14 +182,7 @@ export default function FinancialReportsPage() {
             key={tab.id}
             onClick={() => setActiveReport(tab.id as any)}
             style={{
-              padding: '10px 18px',
-              borderRadius: '6px',
-              border: 'none',
-              backgroundColor: activeReport === tab.id ? '#2563eb' : '#f1f5f9',
-              color: activeReport === tab.id ? '#fff' : '#475569',
-              fontWeight: 600,
-              cursor: 'pointer',
-              fontSize: '14px'
+              padding: '8px 14px', borderRadius: '6px', border: 'none', backgroundColor: activeReport === tab.id ? '#2563eb' : '#f1f5f9', color: activeReport === tab.id ? '#fff' : '#475569', fontWeight: 600, cursor: 'pointer', fontSize: '13px', whiteSpace: 'nowrap', flexShrink: 0
             }}
           >
             {tab.label}
@@ -203,7 +195,7 @@ export default function FinancialReportsPage() {
       {/* ───────────────────────────────────────────────────────────── */}
       {activeReport === 'TRIAL_BALANCE' && (
         <div>
-          <div style={{ display: 'flex', gap: '16px', alignItems: 'center', marginBottom: '20px', backgroundColor: '#fff', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+          <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '20px', backgroundColor: '#fff', padding: '14px 16px', borderRadius: '8px', border: '1px solid #e2e8f0', flexWrap: 'wrap' }}>
             <label style={{ fontSize: '14px', fontWeight: 600, color: '#475569' }}>Accounting Period:</label>
             <input
               type="month"
@@ -226,13 +218,13 @@ export default function FinancialReportsPage() {
             )}
           </div>
 
-          <div style={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+          <div style={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
             {trialBalanceQuery.isLoading ? (
               <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>Generating Trial Balance...</div>
             ) : !trialBalanceQuery.data?.lines?.length ? (
               <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>No journal lines recorded for this period.</div>
             ) : (
-              <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px', textAlign: 'left' }}>
+              <PaginatedTable style={{ width: '100%', minWidth: 620, borderCollapse: 'collapse', fontSize: '14px', textAlign: 'left' }}>
                 <thead>
                   <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontWeight: 600 }}>
                     <th style={{ padding: '12px 16px' }}>Code</th>
@@ -288,7 +280,7 @@ export default function FinancialReportsPage() {
       {/* ───────────────────────────────────────────────────────────── */}
       {activeReport === 'INCOME_STATEMENT' && (
         <div>
-          <div style={{ display: 'flex', gap: '16px', alignItems: 'center', marginBottom: '20px', backgroundColor: '#fff', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+          <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '20px', backgroundColor: '#fff', padding: '14px 16px', borderRadius: '8px', border: '1px solid #e2e8f0', flexWrap: 'wrap' }}>
             <label style={{ fontSize: '14px', fontWeight: 600 }}>From:</label>
             <input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)} style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #cbd5e1' }} />
             <label style={{ fontSize: '14px', fontWeight: 600 }}>To:</label>
@@ -301,7 +293,7 @@ export default function FinancialReportsPage() {
           {incomeStatementQuery.isLoading ? (
             <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>Generating Statement of Comprehensive Income...</div>
           ) : incomeStatementQuery.data && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '20px' }}>
               {/* Income Section */}
               <div style={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', padding: '20px' }}>
                 <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: '#16a34a', margin: '0 0 16px', borderBottom: '2px solid #dcfce7', paddingBottom: '8px' }}>OPERATING REVENUE</h3>
@@ -333,7 +325,7 @@ export default function FinancialReportsPage() {
               </div>
 
               {/* Net Surplus Banner */}
-              <div style={{ gridColumn: 'span 2', backgroundColor: incomeStatementQuery.data.netProfit >= 0 ? '#f0fdf4' : '#fef2f2', border: `1px solid ${incomeStatementQuery.data.netProfit >= 0 ? '#bbf7d0' : '#fecaca'}`, borderRadius: '8px', padding: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ gridColumn: '1 / -1', flexWrap: 'wrap', gap: '12px', backgroundColor: incomeStatementQuery.data.netProfit >= 0 ? '#f0fdf4' : '#fef2f2', border: `1px solid ${incomeStatementQuery.data.netProfit >= 0 ? '#bbf7d0' : '#fecaca'}`, borderRadius: '8px', padding: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
                   <h4 style={{ margin: 0, fontSize: '18px', color: incomeStatementQuery.data.netProfit >= 0 ? '#166534' : '#991b1b' }}>
                     {incomeStatementQuery.data.netProfit >= 0 ? 'Net Operating Surplus' : 'Net Operating Deficit'}
@@ -354,7 +346,7 @@ export default function FinancialReportsPage() {
       {/* ───────────────────────────────────────────────────────────── */}
       {activeReport === 'BALANCE_SHEET' && (
         <div>
-          <div style={{ display: 'flex', gap: '16px', alignItems: 'center', marginBottom: '20px', backgroundColor: '#fff', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+          <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '20px', backgroundColor: '#fff', padding: '14px 16px', borderRadius: '8px', border: '1px solid #e2e8f0', flexWrap: 'wrap' }}>
             <label style={{ fontSize: '14px', fontWeight: 600 }}>As of Date:</label>
             <input type="date" value={toDate} onChange={e => setToDate(e.target.value)} style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #cbd5e1' }} />
             <button onClick={() => balanceSheetQuery.refetch()} style={{ padding: '6px 14px', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: '#fff', cursor: 'pointer' }}>
@@ -371,7 +363,7 @@ export default function FinancialReportsPage() {
           {balanceSheetQuery.isLoading ? (
             <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>Generating Statement of Financial Position...</div>
           ) : balanceSheetQuery.data && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '20px' }}>
               <div style={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', padding: '20px' }}>
                 <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: '#1e40af', margin: '0 0 16px', borderBottom: '2px solid #dbeafe', paddingBottom: '8px' }}>ASSETS</h3>
                 {balanceSheetQuery.data.assets.map((a: any) => (
@@ -425,7 +417,7 @@ export default function FinancialReportsPage() {
       {/* ───────────────────────────────────────────────────────────── */}
       {activeReport === 'AR_AGING' && (
         <div>
-          <div style={{ display: 'flex', gap: '16px', alignItems: 'center', marginBottom: '20px', backgroundColor: '#fff', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+          <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '20px', backgroundColor: '#fff', padding: '14px 16px', borderRadius: '8px', border: '1px solid #e2e8f0', flexWrap: 'wrap' }}>
             <label style={{ fontSize: '14px', fontWeight: 600 }}>As of Date:</label>
             <input type="date" value={toDate} onChange={e => setToDate(e.target.value)} style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #cbd5e1' }} />
             <button onClick={() => arAgingQuery.refetch()} style={{ padding: '6px 14px', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: '#fff', cursor: 'pointer' }}>
@@ -454,13 +446,13 @@ export default function FinancialReportsPage() {
             </button>
           </div>
 
-          <div style={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+          <div style={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
             {arAgingQuery.isLoading ? (
               <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>Generating Accounts Receivable Aging...</div>
             ) : arRows.length === 0 ? (
               <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>No outstanding student fee balances.</div>
             ) : (
-              <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px', textAlign: 'left' }}>
+              <PaginatedTable style={{ width: '100%', minWidth: 620, borderCollapse: 'collapse', fontSize: '14px', textAlign: 'left' }}>
                 <thead>
                   <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontWeight: 600 }}>
                     <th style={{ padding: '12px 16px' }}>Student Name</th>
@@ -496,7 +488,7 @@ export default function FinancialReportsPage() {
       {/* ───────────────────────────────────────────────────────────── */}
       {activeReport === 'VAT_REPORT' && (
         <div>
-          <div style={{ display: 'flex', gap: '16px', alignItems: 'center', marginBottom: '20px', backgroundColor: '#fff', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+          <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '20px', backgroundColor: '#fff', padding: '14px 16px', borderRadius: '8px', border: '1px solid #e2e8f0', flexWrap: 'wrap' }}>
             <label style={{ fontSize: '14px', fontWeight: 600 }}>From:</label>
             <input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)} style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #cbd5e1' }} />
             <label style={{ fontSize: '14px', fontWeight: 600 }}>To:</label>
@@ -511,7 +503,7 @@ export default function FinancialReportsPage() {
           ) : vatQuery.data && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               {/* Summary Cards */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
                 <div style={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', padding: '18px' }}>
                   <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>STANDARD-RATED SALES (15%)</div>
                   <div style={{ fontSize: '24px', fontWeight: 800, color: '#0f172a', marginTop: '4px' }}>
@@ -546,11 +538,11 @@ export default function FinancialReportsPage() {
               </div>
 
               {/* Transactions Table */}
-              <div style={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+              <div style={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
                 <div style={{ padding: '16px', borderBottom: '1px solid #e2e8f0', backgroundColor: '#f8fafc', fontWeight: 600 }}>
                   Recent VAT Journal Allocations
                 </div>
-                <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px', textAlign: 'left' }}>
+                <PaginatedTable style={{ width: '100%', minWidth: 620, borderCollapse: 'collapse', fontSize: '14px', textAlign: 'left' }}>
                   <thead>
                     <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569' }}>
                       <th style={{ padding: '12px 16px' }}>Date</th>
@@ -589,7 +581,7 @@ export default function FinancialReportsPage() {
       {/* ───────────────────────────────────────────────────────────── */}
       {activeReport === 'CASH_FLOW' && (
         <div>
-          <div style={{ display: 'flex', gap: '16px', alignItems: 'center', marginBottom: '20px', backgroundColor: '#fff', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+          <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '20px', backgroundColor: '#fff', padding: '14px 16px', borderRadius: '8px', border: '1px solid #e2e8f0', flexWrap: 'wrap' }}>
             <label style={{ fontSize: '14px', fontWeight: 600 }}>From:</label>
             <input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)} style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #cbd5e1' }} />
             <label style={{ fontSize: '14px', fontWeight: 600 }}>To:</label>
@@ -664,7 +656,7 @@ export default function FinancialReportsPage() {
       {/* ───────────────────────────────────────────────────────────── */}
       {activeReport === 'BUDGET_VS_ACTUAL' && (
         <div>
-          <div style={{ display: 'flex', gap: '16px', alignItems: 'center', marginBottom: '20px', backgroundColor: '#fff', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+          <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '20px', backgroundColor: '#fff', padding: '14px 16px', borderRadius: '8px', border: '1px solid #e2e8f0', flexWrap: 'wrap' }}>
             <label style={{ fontSize: '14px', fontWeight: 600 }}>Fiscal Year:</label>
             <input
               type="number"
@@ -688,7 +680,7 @@ export default function FinancialReportsPage() {
             </button>
           </div>
 
-          <div style={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+          <div style={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
             {budgetVsActualQuery.isLoading ? (
               <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>Comparing Budgets vs Actual Expenditure...</div>
             ) : !budgetVsActualQuery.data?.rows?.length ? (
@@ -696,7 +688,7 @@ export default function FinancialReportsPage() {
                 No budget targets configured for {budgetYear} ({budgetTerm}). Configure budgets in Bursar Budgets section.
               </div>
             ) : (
-              <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px', textAlign: 'left' }}>
+              <PaginatedTable style={{ width: '100%', minWidth: 620, borderCollapse: 'collapse', fontSize: '14px', textAlign: 'left' }}>
                 <thead>
                   <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontWeight: 600 }}>
                     <th style={{ padding: '12px 16px' }}>Code</th>
@@ -752,7 +744,7 @@ export default function FinancialReportsPage() {
             <select
               value={selectedAccountId}
               onChange={e => setSelectedAccountId(e.target.value)}
-              style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', minWidth: '280px', fontSize: '14px' }}
+              style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', minWidth: 'min(100%, 260px)', maxWidth: '100%', fontSize: '14px' }}
             >
               <option value="">— Select an Account to Inspect —</option>
               {coaQuery.data?.map((a: any) => (
@@ -780,7 +772,7 @@ export default function FinancialReportsPage() {
           ) : glQuery.isLoading ? (
             <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>Loading General Ledger Lines...</div>
           ) : glQuery.data && (
-            <div style={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+            <div style={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
               <div style={{ padding: '16px', borderBottom: '1px solid #e2e8f0', backgroundColor: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
                   <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 'bold', color: '#0f172a' }}>
@@ -799,7 +791,7 @@ export default function FinancialReportsPage() {
               {glQuery.data.entries.length === 0 ? (
                 <div style={{ padding: '30px', textAlign: 'center', color: '#64748b' }}>No transactions recorded for this account in the selected date range.</div>
               ) : (
-                <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px', textAlign: 'left' }}>
+                <PaginatedTable style={{ width: '100%', minWidth: 620, borderCollapse: 'collapse', fontSize: '14px', textAlign: 'left' }}>
                   <thead>
                     <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontWeight: 600 }}>
                       <th style={{ padding: '12px 16px' }}>Date</th>
@@ -840,7 +832,7 @@ export default function FinancialReportsPage() {
       {/* ───────────────────────────────────────────────────────────── */}
       {activeReport === 'DAILY_COLLECTION' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
             <div style={{ backgroundColor: '#fff', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
               <div style={{ fontSize: '13px', color: '#64748b' }}>Cash Collected</div>
               <div style={{ fontSize: '24px', fontWeight: 800, color: '#16a34a', marginTop: '4px' }}>$3,850.00</div>
@@ -863,12 +855,12 @@ export default function FinancialReportsPage() {
             </div>
           </div>
 
-          <div style={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+          <div style={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
             <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>Daily Transaction Ledger Breakdown</h3>
               <span style={{ fontSize: '13px', color: '#64748b' }}>Audited against Document Sequences</span>
             </div>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px', textAlign: 'left' }}>
+            <table style={{ width: '100%', minWidth: 600, borderCollapse: 'collapse', fontSize: '14px', textAlign: 'left' }}>
               <thead>
                 <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontWeight: 600 }}>
                   <th style={{ padding: '12px 16px' }}>Receipt No</th>
@@ -925,7 +917,7 @@ export default function FinancialReportsPage() {
             </span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '16px' }}>
             <div style={{ backgroundColor: '#fff', padding: '20px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
               <div style={{ fontSize: '13px', color: '#64748b' }}>Total Term Invoiced</div>
               <div style={{ fontSize: '26px', fontWeight: 800, color: '#0f172a', margin: '6px 0' }}>$248,500.00</div>
@@ -961,7 +953,7 @@ export default function FinancialReportsPage() {
               </span>
             </div>
 
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px', textAlign: 'left' }}>
+            <table style={{ width: '100%', minWidth: 600, borderCollapse: 'collapse', fontSize: '14px', textAlign: 'left' }}>
               <thead>
                 <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontWeight: 600 }}>
                   <th style={{ padding: '12px 16px' }}>Classification Account</th>
@@ -1023,7 +1015,7 @@ export default function FinancialReportsPage() {
               </span>
             </div>
 
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px', textAlign: 'left' }}>
+            <table style={{ width: '100%', minWidth: 600, borderCollapse: 'collapse', fontSize: '14px', textAlign: 'left' }}>
               <thead>
                 <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontWeight: 600 }}>
                   <th style={{ padding: '12px 16px' }}>Student & Cohort</th>

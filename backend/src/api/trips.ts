@@ -1,9 +1,40 @@
 import { Router, Response } from 'express';
 import prisma from '../lib/prisma';
-import { requireAuth, AuthRequest } from '../middleware/auth';
+import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
+import { BursarService } from '../services/bursar.service';
 import { NotificationService } from '../services/notifications';
+import { reportUpload } from '../middleware/upload';
 
 const router = Router();
+
+function extractSignedFormUrl(notes?: string | null): { cleanNotes: string | null; signedFormUrl: string | null } {
+  if (!notes) return { cleanNotes: null, signedFormUrl: null };
+  const match = notes.match(/\[SignedForm:\s*([^\]]+)\]/);
+  if (!match) return { cleanNotes: notes, signedFormUrl: null };
+  const signedFormUrl = match[1].trim();
+  const cleanNotes = notes.replace(/\[SignedForm:\s*[^\]]+\]\s*/g, '').trim() || null;
+  return { cleanNotes, signedFormUrl };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 0. Upload Consent Form Document (Admin/Teacher blank form OR Parent signed form)
+// ─────────────────────────────────────────────────────────────────────────────
+router.post('/upload-document', requireAuth, reportUpload.single('file'), async (req: AuthRequest, res: Response) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ success: false, error: 'No file uploaded' });
+    }
+    const categoryPath = (req as any).uploadCategoryPath || 'global/academic/reports';
+    const fileUrl = `/storage/${categoryPath}/${req.file.filename}`;
+    res.json({
+      success: true,
+      fileUrl,
+      fileName: req.file.originalname
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
 
 // Helper to extract schoolId
 function getSchoolId(req: AuthRequest): string {
@@ -113,10 +144,9 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
                 classId: true,
                 guardianName: true,
                 phone: true,
-                schoolClass: { select: { id: true, name: true } },
-                clinicPatients: {
-                  select: { id: true, allergies: true, chronicConditions: true, bloodGroup: true },
-                  take: 1
+                class: { select: { id: true, name: true } },
+                healthProfile: {
+                  select: { id: true, allergies: true, chronicConditions: true, bloodGroup: true }
                 }
               }
             }
@@ -154,7 +184,6 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
     const [disciplineRecords, invoices] = await Promise.all([
       prisma.disciplineRecord.findMany({
         where: {
-          schoolId,
           studentId: { in: studentIds },
           status: { in: ['PENDING', 'UNDER_INVESTIGATION', 'GUILTY'] }
         },
@@ -164,9 +193,9 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
         where: {
           schoolId,
           studentId: { in: studentIds },
-          status: { in: ['PENDING', 'PARTIAL'] }
+          status: { in: ['PENDING', 'PARTIAL', 'posted', 'partial'] }
         },
-        select: { studentId: true, balance: true }
+        select: { studentId: true, totalAmount: true }
       })
     ]);
 
@@ -178,16 +207,22 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
 
     const arrearsMap = new Map<string, number>();
     for (const inv of invoices) {
-      arrearsMap.set(inv.studentId, (arrearsMap.get(inv.studentId) || 0) + (inv.balance || 0));
+      arrearsMap.set(inv.studentId, (arrearsMap.get(inv.studentId) || 0) + (inv.totalAmount || 0));
     }
 
     const roster = consents.map((consent: any) => {
       const studentDisc = disciplineMap.get(consent.studentId) || [];
       const balance = arrearsMap.get(consent.studentId) || 0;
-      const clinicPatient = consent.student?.clinicPatients?.[0];
+      const clinicPatient = consent.student?.healthProfile;
+      const { cleanNotes, signedFormUrl } = extractSignedFormUrl(consent.notes);
 
       return {
         ...consent,
+        student: consent.student
+          ? { ...consent.student, schoolClass: consent.student.class || null }
+          : consent.student,
+        notes: cleanNotes,
+        signedFormUrl,
         hasDisciplineIssue: studentDisc.length > 0,
         disciplineCasesCount: studentDisc.length,
         feeBalance: balance,
@@ -348,18 +383,22 @@ router.post('/:id/publish', requireAuth, async (req: AuthRequest, res: Response)
 
     // Resolve target students
     let targetStudents: any[] = [];
+    const activeStatusFilter = { notIn: ['EXPELLED', 'TRANSFERRED', 'GRADUATED', 'WITHDRAWN', 'archived'] };
     if (studentIds && Array.isArray(studentIds) && studentIds.length > 0) {
       targetStudents = await prisma.student.findMany({
         where: { schoolId, id: { in: studentIds } },
-        select: { id: true, name: true, phone: true, guardianName: true, parents: { select: { parentId: true } } }
+        select: { id: true, name: true, phone: true, guardianName: true, parents: { select: { parentId: true, parent: { select: { userId: true } } } } }
       });
     } else if (classIds && Array.isArray(classIds) && classIds.length > 0) {
       targetStudents = await prisma.student.findMany({
-        where: { schoolId, classId: { in: classIds }, status: 'Enrolled' },
-        select: { id: true, name: true, phone: true, guardianName: true, parents: { select: { parentId: true } } }
+        where: { schoolId, classId: { in: classIds }, status: activeStatusFilter },
+        select: { id: true, name: true, phone: true, guardianName: true, parents: { select: { parentId: true, parent: { select: { userId: true } } } } }
       });
     } else {
-      return res.status(400).json({ success: false, error: 'Please specify classIds or studentIds to publish this trip' });
+      targetStudents = await prisma.student.findMany({
+        where: { schoolId, status: activeStatusFilter },
+        select: { id: true, name: true, phone: true, guardianName: true, parents: { select: { parentId: true, parent: { select: { userId: true } } } } }
+      });
     }
 
     if (targetStudents.length === 0) {
@@ -372,7 +411,7 @@ router.post('/:id/publish', requireAuth, async (req: AuthRequest, res: Response)
       : 'the trip date';
 
     for (const student of targetStudents) {
-      const parentId = student.parents?.[0]?.parentId || null;
+      const parentId = student.parents?.[0]?.parent?.userId || student.parents?.[0]?.parentId || null;
       await (prisma as any).tripConsent.upsert({
         where: {
           tripId_studentId: {
@@ -813,6 +852,121 @@ router.post('/:id/sync-attendance', requireAuth, async (req: AuthRequest, res: R
       success: true,
       message: `Synchronized ${recordsUpdated} student attendance records to "On School Trip".`,
       count: recordsUpdated
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 11. Delete Trip (Drafts / Unpaid Trips)
+// ─────────────────────────────────────────────────────────────────────────────
+router.delete('/:id', requireAuth, requireRole('SCHOOL_ADMIN'), async (req: AuthRequest, res: Response) => {
+  try {
+    const schoolId = getSchoolId(req);
+    const id = req.params.id as string;
+
+    const trip = await (prisma as any).schoolTrip.findFirst({
+      where: { id, schoolId },
+      include: {
+        consents: {
+          select: { id: true, paymentStatus: true }
+        }
+      }
+    });
+
+    if (!trip) {
+      return res.status(404).json({ success: false, error: 'Trip not found' });
+    }
+
+    const hasPaidConsents = (trip.consents || []).some((c: any) => c.paymentStatus === 'paid');
+    if (hasPaidConsents) {
+      return res.status(400).json({
+        success: false,
+        error: 'Cannot delete a trip with paid learner consents. Cancel or refund payments first.'
+      });
+    }
+
+    await prisma.$transaction([
+      (prisma as any).tripConsent.deleteMany({ where: { tripId: id, schoolId } }),
+      (prisma as any).schoolTrip.delete({ where: { id } })
+    ]);
+
+    res.json({ success: true, message: `Trip "${trip.title}" deleted successfully.` });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 12. Record Trip Payment (Synced with BursarService Invoice, Receipt & GL)
+// ─────────────────────────────────────────────────────────────────────────────
+router.post('/:id/consents/:consentId/pay', requireAuth, requireRole('SCHOOL_ADMIN', 'BURSAR'), async (req: AuthRequest, res: Response) => {
+  try {
+    const schoolId = getSchoolId(req);
+    const { id, consentId } = req.params;
+    const { paymentMethod = 'cash_usd' } = req.body;
+
+    const consent = await (prisma as any).tripConsent.findFirst({
+      where: { id: consentId, tripId: id, schoolId },
+      include: { trip: true }
+    });
+
+    if (!consent) {
+      return res.status(404).json({ success: false, error: 'Trip consent record not found' });
+    }
+    if (consent.trip.cost <= 0) {
+      return res.status(400).json({ success: false, error: 'This trip has no fee to pay' });
+    }
+    if (consent.paymentStatus === 'paid') {
+      return res.status(400).json({ success: false, error: 'This trip fee is already paid' });
+    }
+
+    let invoiceId = consent.invoiceId;
+    if (!invoiceId) {
+      const invRes = await BursarService.createStudentInvoice({
+        schoolId,
+        studentId: consent.studentId,
+        idempotencyKey: `trip_${consent.id}`,
+        sourceModule: 'trips',
+        sourceId: consent.id,
+        dueDate: consent.trip.date,
+        currency: consent.trip.currency || 'USD',
+        items: [
+          {
+            billingItemCode: 'TRIP',
+            description: `Excursion / School Trip Fee – ${consent.trip.title}`,
+            quantity: 1,
+            unitPrice: consent.trip.cost,
+            totalAmount: consent.trip.cost,
+            revenueAccountCode: '4031'
+          }
+        ]
+      });
+      invoiceId = invRes.invoice.id;
+      await (prisma as any).tripConsent.update({
+        where: { id: consent.id },
+        data: { invoiceId }
+      });
+    }
+
+    const payRes = await BursarService.receivePayment({
+      schoolId,
+      studentId: consent.studentId,
+      amount: consent.trip.cost,
+      paymentCurrency: consent.trip.currency || 'USD',
+      invoiceCurrency: consent.trip.currency || 'USD',
+      paymentMethod: paymentMethod || 'cash_usd',
+      allocateStrategy: 'specific_invoice',
+      specificInvoiceId: invoiceId,
+      idempotencyKey: `trip_pay_${consent.id}_${Date.now()}`,
+      receivedBy: req.user?.id
+    });
+
+    res.json({
+      success: true,
+      message: 'Trip payment recorded and posted to General Ledger.',
+      receipt: payRes.receipt
     });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });

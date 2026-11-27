@@ -266,7 +266,7 @@ export default function FarmManagement() {
   }, [activeTab, filteredLivestock, filteredCrops, filteredInventory]);
 
   return (
-    <div className="portal-container" style={{ padding: '28px', maxWidth: '1440px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '16px 0', maxWidth: '1440px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       {/* Modern Header Banner */}
       <div style={{
         background: 'linear-gradient(135deg, #064e3b 0%, #047857 50%, #059669 100%)',
@@ -303,7 +303,7 @@ export default function FarmManagement() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
           <ExportButton
             data={exportData as any}
             filename={`farm_${activeTab}_report`}
@@ -329,6 +329,7 @@ export default function FarmManagement() {
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
+                whiteSpace: 'nowrap',
                 boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
               }}
             >
@@ -340,7 +341,7 @@ export default function FarmManagement() {
       </div>
 
       {/* KPI Summary Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '18px', marginBottom: '28px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '18px', marginBottom: '28px' }}>
         <div style={{
           background: '#ffffff',
           borderRadius: '16px',
@@ -446,7 +447,7 @@ export default function FarmManagement() {
         gap: '16px'
       }}>
         {/* Navigation Tabs */}
-        <div style={{ display: 'flex', gap: '8px', background: '#f1f5f9', padding: '4px', borderRadius: '12px' }}>
+        <div style={{ display: 'flex', gap: '8px', background: '#f1f5f9', padding: '4px', borderRadius: '12px', overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%', flexWrap: 'nowrap' }}>
           <button
             onClick={() => setActiveTab('livestock')}
             style={{
@@ -459,6 +460,8 @@ export default function FarmManagement() {
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
               background: activeTab === 'livestock' ? '#ffffff' : 'transparent',
               color: activeTab === 'livestock' ? '#064e3b' : '#64748b',
               boxShadow: activeTab === 'livestock' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
@@ -479,6 +482,8 @@ export default function FarmManagement() {
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
               background: activeTab === 'crops' ? '#ffffff' : 'transparent',
               color: activeTab === 'crops' ? '#064e3b' : '#64748b',
               boxShadow: activeTab === 'crops' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
@@ -499,6 +504,8 @@ export default function FarmManagement() {
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
               background: activeTab === 'inventory' ? '#ffffff' : 'transparent',
               color: activeTab === 'inventory' ? '#064e3b' : '#64748b',
               boxShadow: activeTab === 'inventory' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
@@ -510,7 +517,7 @@ export default function FarmManagement() {
         </div>
 
         {/* Live Search-As-You-Type */}
-        <div style={{ minWidth: '320px', flex: '1', maxWidth: '450px' }}>
+        <div style={{ flex: '1 1 min(100%, 240px)', minWidth: 0, maxWidth: '100%' }}>
           <SearchInput
             placeholder={`Search ${activeTab}...`}
             value={searchQuery}
@@ -529,20 +536,20 @@ export default function FarmManagement() {
           {/* LIVESTOCK TAB */}
           {activeTab === 'livestock' && (
             <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-              <div style={{ padding: '20px 24px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ padding: '20px 24px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                 <div>
                   <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>Active Livestock Batches</h3>
                   <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.85rem' }}>
                     Tracking flock population, mortality metrics, and production readiness
                   </p>
                 </div>
-                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748b' }}>
+                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748b', whiteSpace: 'nowrap' }}>
                   {filteredLivestock.length} {filteredLivestock.length === 1 ? 'batch' : 'batches'}
                 </span>
               </div>
 
-              <div className="table-responsive">
-                <PaginatedTable className="management-table" style={{ width: '100%' }}>
+              <div className="table-responsive" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                <PaginatedTable className="management-table" style={{ width: '100%', minWidth: '640px' }}>
                   <thead>
                     <tr>
                       <th style={{ padding: '14px 24px' }}>Batch Name / Type</th>
@@ -623,14 +630,14 @@ export default function FarmManagement() {
           {/* CROPS TAB */}
           {activeTab === 'crops' && (
             <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-              <div style={{ padding: '20px 24px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ padding: '20px 24px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                 <div>
                   <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>Crop Cycle & Field Sectors</h3>
                   <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.85rem' }}>
                     Sowing schedules, sector allotments, and projected harvesting milestones
                   </p>
                 </div>
-                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748b' }}>
+                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748b', whiteSpace: 'nowrap' }}>
                   {filteredCrops.length} {filteredCrops.length === 1 ? 'cycle' : 'cycles'}
                 </span>
               </div>
@@ -703,20 +710,20 @@ export default function FarmManagement() {
           {/* INVENTORY TAB */}
           {activeTab === 'inventory' && (
             <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-              <div style={{ padding: '20px 24px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ padding: '20px 24px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                 <div>
                   <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>Farm Inventory & Equipment</h3>
                   <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.85rem' }}>
                     Agri-chemicals, animal feed reserves, tools, and farming implements
                   </p>
                 </div>
-                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748b' }}>
+                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748b', whiteSpace: 'nowrap' }}>
                   {filteredInventory.length} {filteredInventory.length === 1 ? 'item' : 'items'}
                 </span>
               </div>
 
-              <div className="table-responsive">
-                <PaginatedTable className="management-table" style={{ width: '100%' }}>
+              <div className="table-responsive" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                <PaginatedTable className="management-table" style={{ width: '100%', minWidth: '560px' }}>
                   <thead>
                     <tr>
                       <th style={{ padding: '14px 24px' }}>Item Name</th>
@@ -789,8 +796,8 @@ export default function FarmManagement() {
               <button onClick={() => setShowBatchModal(false)} style={{ background: 'none', border: 'none', fontSize: '1.4rem', color: '#64748b', cursor: 'pointer' }}>&times;</button>
             </div>
             <form onSubmit={handleAddBatch}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '20px' }}>
-                <div style={{ gridColumn: 'span 2' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '14px', marginBottom: '20px' }}>
+                <div style={{ gridColumn: '1 / -1' }}>
                   <label style={{ display: 'block', fontWeight: 700, fontSize: '0.8rem', color: '#334155', marginBottom: '6px' }}>Batch Name / Identifier *</label>
                   <input 
                     type="text" className="portal-input" style={{ width: '100%' }} required
@@ -855,8 +862,8 @@ export default function FarmManagement() {
               <button onClick={() => setShowCropModal(false)} style={{ background: 'none', border: 'none', fontSize: '1.4rem', color: '#64748b', cursor: 'pointer' }}>&times;</button>
             </div>
             <form onSubmit={handleAddCrop}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '20px' }}>
-                <div style={{ gridColumn: 'span 2' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '14px', marginBottom: '20px' }}>
+                <div style={{ gridColumn: '1 / -1' }}>
                   <label style={{ display: 'block', fontWeight: 700, fontSize: '0.8rem', color: '#334155', marginBottom: '6px' }}>Crop Identifier *</label>
                   <input 
                     type="text" className="portal-input" style={{ width: '100%' }} required
@@ -915,8 +922,8 @@ export default function FarmManagement() {
               <button onClick={() => setShowInventoryModal(false)} style={{ background: 'none', border: 'none', fontSize: '1.4rem', color: '#64748b', cursor: 'pointer' }}>&times;</button>
             </div>
             <form onSubmit={handleAddInventory}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '20px' }}>
-                <div style={{ gridColumn: 'span 2' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '14px', marginBottom: '20px' }}>
+                <div style={{ gridColumn: '1 / -1' }}>
                   <label style={{ display: 'block', fontWeight: 700, fontSize: '0.8rem', color: '#334155', marginBottom: '6px' }}>Item Name *</label>
                   <input 
                     type="text" className="portal-input" style={{ width: '100%' }} required
@@ -945,7 +952,7 @@ export default function FarmManagement() {
                     placeholder="e.g. 25 Bags, 8 Units"
                   />
                 </div>
-                <div style={{ gridColumn: 'span 2' }}>
+                <div style={{ gridColumn: '1 / -1' }}>
                   <label style={{ display: 'block', fontWeight: 700, fontSize: '0.8rem', color: '#334155', marginBottom: '6px' }}>Condition / Stock Status</label>
                   <select 
                     className="portal-select" style={{ width: '100%' }}

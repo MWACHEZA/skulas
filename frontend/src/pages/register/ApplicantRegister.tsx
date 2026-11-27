@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
+import TurnstileWidget from '../../components/shared/TurnstileWidget';
+import { PolicyConsentCheckbox } from '../../components/shared';
 import '../../styles/registration.css';
 
 export default function ApplicantRegister() {
@@ -9,6 +11,11 @@ export default function ApplicantRegister() {
   const { showToast } = useToast();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [parentalConsent, setParentalConsent] = useState(false);
+  const [parentGuardianName, setParentGuardianName] = useState('');
   const [applicationId, setApplicationId] = useState('');
   const [formData, setFormData] = useState({
     schoolCode: '',
@@ -97,16 +104,46 @@ export default function ApplicantRegister() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    let applicantAge: number | null = null;
+    if (formData.dob) {
+      const b = new Date(formData.dob);
+      if (!isNaN(b.getTime())) {
+        const t = new Date();
+        applicantAge = t.getFullYear() - b.getFullYear();
+        const m = t.getMonth() - b.getMonth();
+        if (m < 0 || (m === 0 && t.getDate() < b.getDate())) applicantAge--;
+      }
+    }
+    const isApplicantMinor = applicantAge !== null && applicantAge < 18;
+    if (applicantAge !== null && applicantAge < 13 && !parentalConsent) {
+      showToast('Applications for candidates under 13 must include verified parental or legal guardian consent.', 'warning');
+      return;
+    }
+    if (isApplicantMinor && !parentalConsent) {
+      showToast('Parental or legal guardian consent is required for applicant minors under 18.', 'warning');
+      return;
+    }
+    if (!termsAccepted) {
+      showToast('You must accept the Terms of Service and Admissions Policy to apply.', 'warning');
+      return;
+    }
+    if (!turnstileToken) { showToast('Please complete the security verification challenge.', 'warning'); return; }
     setLoading(true);
     try {
       const { data } = await api.post('/api/auth/register-application', {
         ...formData,
-        applicantName: `${formData.firstName} ${formData.lastName}`
+        applicantName: `${formData.firstName} ${formData.lastName}`,
+        turnstileToken,
+        termsAccepted: true,
+        parentalConsent: (formData.dob && (new Date().getFullYear() - new Date(formData.dob).getFullYear()) < 18) ? parentalConsent : true,
+        parentGuardianName
       });
       setApplicationId(data.applicationId);
       showToast('Application submitted successfully!', 'success');
       setStep(6); // Success step
     } catch (err: any) {
+      setTurnstileToken('');
+      setTurnstileResetKey(k => k + 1);
       showToast(err.response?.data?.error || 'Submission failed', 'error');
     } finally {
       setLoading(false);
@@ -179,9 +216,9 @@ export default function ApplicantRegister() {
                   return (
                     <div style={{ 
                       display: 'grid', 
-                      gridTemplateColumns: isGridDense ? 'repeat(auto-fill, minmax(110px, 1fr))' : '1fr 1fr 1fr', 
-                      gap: 10, 
-                      marginTop: 15 
+                      gridTemplateColumns: isGridDense ? 'repeat(auto-fill, minmax(min(100%, 95px), 1fr))' : 'repeat(auto-fill, minmax(min(100%, 105px), 1fr))', 
+                      gap: 8, 
+                      marginTop: 14 
                     }}>
                       {admissionTypes.map(type => (
                         <button 
@@ -189,7 +226,7 @@ export default function ApplicantRegister() {
                           type="button" 
                           className={`btn-prev ${formData.appType === type ? 'active' : ''}`} 
                           style={{ 
-                            padding: '12px 6px',
+                            padding: '10px 4px',
                             background: formData.appType === type ? '#eff6ff' : 'white', 
                             borderColor: formData.appType === type ? 'var(--school-primary)' : '#c0d0ea',
                             display: 'flex',
@@ -236,6 +273,21 @@ export default function ApplicantRegister() {
                   <label>Physical Address *</label>
                   <textarea name="address" rows={2} placeholder="Home address for registration" value={formData.address} onChange={handleInputChange} required></textarea>
                 </div>
+<PolicyConsentCheckbox
+                  checked={termsAccepted}
+                  onChange={setTermsAccepted}
+                  isMinor={Boolean(formData.dob && (new Date().getFullYear() - new Date(formData.dob).getFullYear()) < 18)}
+                  parentalConsentChecked={parentalConsent}
+                  onParentalConsentChange={setParentalConsent}
+                  parentName={parentGuardianName}
+                  onParentNameChange={setParentGuardianName}
+                  customTermsText={
+                    <>
+                      I confirm that I have read and agree to the <Link to="/terms" target="_blank" rel="noopener noreferrer" style={{ color: '#2563eb', textDecoration: 'underline', fontWeight: 600 }}>Terms of Service &amp; Admissions Regulations</Link> and <Link to="/privacy-policy" target="_blank" rel="noopener noreferrer" style={{ color: '#2563eb', textDecoration: 'underline', fontWeight: 600 }}>Privacy Policy</Link>.
+                    </>
+                  }
+                />
+                <TurnstileWidget onVerify={setTurnstileToken} resetKey={turnstileResetKey} />
                 <div className="btn-row">
                   <button type="button" className="btn-prev" onClick={prevStep}>Back</button>
                   <button type="button" className="btn-next" onClick={nextStep}>Next</button>

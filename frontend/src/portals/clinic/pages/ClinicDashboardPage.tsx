@@ -64,7 +64,7 @@ export default function ClinicDashboardPage() {
       </div>
 
       {/* KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 24 }}>
+      <div className="portal-mobile-stats-grid" style={{ marginBottom: 24 }}>
         <div style={{ background: '#fff', borderRadius: 10, padding: 18, border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600 }}>Active In-Clinic</span>
@@ -106,7 +106,7 @@ export default function ClinicDashboardPage() {
 
       {/* Level 1 Navigation Tabs */}
       <div
-        className="portal-tabs"
+        className="portal-tabs portal-scroll-tabs"
         style={{
           display: 'flex',
           gap: 8,
@@ -114,7 +114,9 @@ export default function ClinicDashboardPage() {
           marginBottom: 20,
           background: '#fff',
           padding: '8px 12px 0 12px',
-          borderRadius: '8px 8px 0 0'
+          borderRadius: '8px 8px 0 0',
+          overflowX: 'auto',
+          overscrollBehaviorX: 'contain'
         }}
       >
         <button
@@ -130,7 +132,9 @@ export default function ClinicDashboardPage() {
             borderBottom: activeTab === 'active-patients' ? '3px solid #10b981' : '3px solid transparent',
             display: 'flex',
             alignItems: 'center',
-            gap: 8
+            gap: 8,
+            flexShrink: 0,
+            whiteSpace: 'nowrap'
           }}
         >
           <i className="fas fa-users" />
@@ -150,7 +154,9 @@ export default function ClinicDashboardPage() {
             borderBottom: activeTab === 'triage-queue' ? '3px solid #10b981' : '3px solid transparent',
             display: 'flex',
             alignItems: 'center',
-            gap: 8
+            gap: 8,
+            flexShrink: 0,
+            whiteSpace: 'nowrap'
           }}
         >
           <i className="fas fa-clock" />
@@ -170,7 +176,9 @@ export default function ClinicDashboardPage() {
             borderBottom: activeTab === 'today-consults' ? '3px solid #10b981' : '3px solid transparent',
             display: 'flex',
             alignItems: 'center',
-            gap: 8
+            gap: 8,
+            flexShrink: 0,
+            whiteSpace: 'nowrap'
           }}
         >
           <i className="fas fa-user-md" />
@@ -190,7 +198,9 @@ export default function ClinicDashboardPage() {
             borderBottom: activeTab === 'critical-alerts' ? '3px solid #ef4444' : '3px solid transparent',
             display: 'flex',
             alignItems: 'center',
-            gap: 8
+            gap: 8,
+            flexShrink: 0,
+            whiteSpace: 'nowrap'
           }}
         >
           <i className="fas fa-exclamation-triangle" />
@@ -210,7 +220,9 @@ export default function ClinicDashboardPage() {
             borderBottom: activeTab === 'low-stock' ? '3px solid #f59e0b' : '3px solid transparent',
             display: 'flex',
             alignItems: 'center',
-            gap: 8
+            gap: 8,
+            flexShrink: 0,
+            whiteSpace: 'nowrap'
           }}
         >
           <i className="fas fa-pills" />
@@ -234,8 +246,12 @@ export default function ClinicDashboardPage() {
                   <div>No patients currently admitted to sick bay beds.</div>
                 </div>
               ) : (
-                <div style={{ overflowX: 'auto' }}>
-                  <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
+                <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+                  <div className="portal-table-scroll-hint">
+                    <span><i className="fas fa-arrows-alt-h mr-1" /> Swipe horizontally to view full table details</span>
+                    <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Scroll ➔</span>
+                  </div>
+                  <PaginatedTable style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
                     <thead>
                       <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', color: '#475569' }}>
                         <th style={{ padding: '10px 12px' }}>Bed Number</th>
@@ -275,8 +291,12 @@ export default function ClinicDashboardPage() {
                   <div>Triage queue is clear. No waiting patients.</div>
                 </div>
               ) : (
-                <div style={{ overflowX: 'auto' }}>
-                  <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
+                <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+                  <div className="portal-table-scroll-hint">
+                    <span><i className="fas fa-arrows-alt-h mr-1" /> Swipe horizontally to view full table details</span>
+                    <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Scroll ➔</span>
+                  </div>
+                  <PaginatedTable style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
                     <thead>
                       <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', color: '#475569' }}>
                         <th style={{ padding: '10px 12px' }}>Episode Code</th>
@@ -324,8 +344,12 @@ export default function ClinicDashboardPage() {
                   <div>No patients in the active consult queue.</div>
                 </div>
               ) : (
-                <div style={{ overflowX: 'auto' }}>
-                  <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
+                <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+                  <div className="portal-table-scroll-hint">
+                    <span><i className="fas fa-arrows-alt-h mr-1" /> Swipe horizontally to view full table details</span>
+                    <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Scroll ➔</span>
+                  </div>
+                  <PaginatedTable style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
                     <thead>
                       <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', color: '#475569' }}>
                         <th style={{ padding: '10px 12px' }}>Episode Code</th>
@@ -403,8 +427,12 @@ export default function ClinicDashboardPage() {
                   <div>All pharmacy medication inventories are above safety reorder thresholds.</div>
                 </div>
               ) : (
-                <div style={{ overflowX: 'auto' }}>
-                  <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
+                <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+                  <div className="portal-table-scroll-hint">
+                    <span><i className="fas fa-arrows-alt-h mr-1" /> Swipe horizontally to view full table details</span>
+                    <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Scroll ➔</span>
+                  </div>
+                  <PaginatedTable style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
                     <thead>
                       <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', color: '#475569' }}>
                         <th style={{ padding: '10px 12px' }}>Medication Name</th>

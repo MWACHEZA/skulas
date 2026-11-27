@@ -40,7 +40,7 @@ export default function MarketingFooter() {
               <Link to="/features" style={{ color: 'var(--gray-400)', textDecoration: 'none' }}>Platform Capabilities</Link>
               <Link to="/pricing" style={{ color: 'var(--gray-400)', textDecoration: 'none' }}>$2/Student Pricing</Link>
               <Link to="/contact" style={{ color: 'var(--gray-400)', textDecoration: 'none' }}>Enterprise Inquiries</Link>
-              <Link to="/register/school" style={{ color: 'var(--gray-400)', textDecoration: 'none' }}>Register New Institution</Link>
+              <Link to="/request-trial" style={{ color: 'var(--gray-400)', textDecoration: 'none' }}>Request 14-Day Trial</Link>
               <Link to="/acadex/login" style={{ color: 'var(--gray-400)', textDecoration: 'none' }}>Platform Administration</Link>
             </div>
           </div>

@@ -238,7 +238,54 @@ export default function Library() {
       </div>
 
       {/* Tabs Switcher */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 20, overflowX: 'auto', paddingBottom: 6, borderBottom: '1px solid #e2e8f0' }}>
+      <style>{`
+        .library-nav-tabs {
+          display: flex;
+          gap: 8px;
+          margin-bottom: 20px;
+          overflow-x: auto;
+          padding-bottom: 6px;
+          border-bottom: 1px solid #e2e8f0;
+          scrollbar-width: none;
+          -webkit-overflow-scrolling: touch;
+          flex-wrap: nowrap !important;
+        }
+        .library-nav-tabs::-webkit-scrollbar {
+          display: none;
+        }
+        .library-nav-tabs button {
+          flex-shrink: 0;
+          white-space: nowrap;
+        }
+        .library-category-tabs {
+          display: flex;
+          gap: 8px;
+          margin-bottom: 24px;
+          overflow-x: auto;
+          padding-bottom: 8px;
+          scrollbar-width: none;
+          -webkit-overflow-scrolling: touch;
+          flex-wrap: nowrap !important;
+        }
+        .library-category-tabs::-webkit-scrollbar {
+          display: none;
+        }
+        .library-category-tabs button {
+          flex-shrink: 0;
+          white-space: nowrap;
+        }
+        @media (max-width: 640px) {
+          .library-book-card-body {
+            padding: 14px !important;
+            gap: 12px !important;
+          }
+          .library-book-thumb {
+            width: 72px !important;
+            height: 104px !important;
+          }
+        }
+      `}</style>
+      <div className="library-nav-tabs">
         {isStaff && (
           <>
             <button 
@@ -366,7 +413,7 @@ export default function Library() {
           </div>
 
           {/* Categories Tab Bar */}
-          <div style={{ display: 'flex', gap: 8, marginBottom: 24, overflowX: 'auto', paddingBottom: 8 }}>
+          <div className="library-category-tabs">
             {categories.map(c => (
               <button
                 key={c}
@@ -402,8 +449,8 @@ export default function Library() {
                 const catName = book.category?.name || book.categoryName || 'General';
                 return (
                   <div key={book.id} className="portal-card" style={{ display: 'flex', flexDirection: 'column', height: '100%', marginBottom: 0 }}>
-                    <div className="portal-card-body" style={{ display: 'flex', gap: 16, flex: 1, padding: 20 }}>
-                      <div style={{ width: 90, height: 130, background: '#e2e8f0', borderRadius: 8, overflow: 'hidden', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
+                    <div className="portal-card-body library-book-card-body" style={{ display: 'flex', gap: 16, flex: 1, padding: 20 }}>
+                      <div className="library-book-thumb" style={{ width: 90, height: 130, background: '#e2e8f0', borderRadius: 8, overflow: 'hidden', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
                         {book.coverUrl ? (
                           <img src={`/api/storage/${book.coverUrl}`} alt={book.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                         ) : (
@@ -474,7 +521,8 @@ export default function Library() {
                 You have no active book loans. Browse the Resource Catalog to borrow books from the library.
               </div>
             ) : (
-              <PaginatedTable className="portal-table">
+              <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 600 }}>
                 <thead>
                   <tr>
                     <th>Book Title</th>
@@ -530,6 +578,7 @@ export default function Library() {
                   })}
                 </tbody>
               </PaginatedTable>
+              </div>
             )}
           </div>
         </div>
@@ -552,7 +601,8 @@ export default function Library() {
                 You have no pending book holds. When you find a book you want in the Catalog, click "Reserve" to hold it.
               </div>
             ) : (
-              <PaginatedTable className="portal-table">
+              <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 540 }}>
                 <thead>
                   <tr>
                     <th>Book Title</th>
@@ -592,6 +642,7 @@ export default function Library() {
                   ))}
                 </tbody>
               </PaginatedTable>
+              </div>
             )}
           </div>
         </div>

@@ -85,10 +85,10 @@ export default function Contact() {
 
       {/* Main Contact Section */}
       <section style={{ padding: '70px 0', backgroundColor: '#f8fafc' }}>
-        <div className="container" style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: '40px', alignItems: 'start' }}>
+        <div className="container" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 'clamp(24px, 4vw, 40px)', alignItems: 'start' }}>
 
           {/* Left: Contact Info */}
-          <div style={{ background: `linear-gradient(160deg, ${primary} 0%, #1e40af 100%)`, borderRadius: '20px', padding: '40px', color: 'white' }}>
+          <div style={{ background: `linear-gradient(160deg, ${primary} 0%, #1e40af 100%)`, borderRadius: '20px', padding: 'clamp(22px, 4vw, 40px)', color: 'white', minWidth: 0 }}>
             <h2 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '10px' }}>Contact Information</h2>
             <p style={{ opacity: 0.8, fontSize: '0.9rem', marginBottom: '35px', lineHeight: 1.6 }}>
               Have questions about admissions, events, or anything else? Reach out through any of the methods below.
@@ -158,12 +158,12 @@ export default function Contact() {
           </div>
 
           {/* Right: Contact Form */}
-          <div style={{ background: 'white', borderRadius: '20px', padding: '40px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.04)' }}>
+          <div style={{ background: 'white', borderRadius: '20px', padding: 'clamp(22px, 4vw, 40px)', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.04)', minWidth: 0 }}>
             <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0f172a', marginBottom: '8px' }}>Send Us a Message</h2>
             <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: '30px' }}>Fill out the form below and we'll get back to you as soon as possible.</p>
 
             <form id="contactForm" onSubmit={handleFormSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
                 <div>
                   <label htmlFor="name" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>Full Name *</label>
                   <input type="text" id="name" name="name" required
@@ -182,7 +182,7 @@ export default function Contact() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
                 <div>
                   <label htmlFor="phone" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>Phone Number</label>
                   <input type="tel" id="phone" name="phone"

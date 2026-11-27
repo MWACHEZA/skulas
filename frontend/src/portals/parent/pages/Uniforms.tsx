@@ -486,16 +486,23 @@ export default function ParentUniforms() {
             {requirements.length === 0 ? (
               <div style={{ padding: '48px 24px', textAlign: 'center', color: '#64748b' }}>
                 <i className="fas fa-tshirt fa-3x" style={{ color: '#cbd5e1', marginBottom: 12 }}></i>
-                <h4 style={{ margin: '0 0 4px', color: '#1e293b' }}>No Requirements Configured in Database</h4>
+                <h4 style={{ margin: '0 0 4px', color: '#1e293b' }}>No Dress Code Checklist Configured Yet</h4>
                 <p style={{ margin: 0, fontSize: '0.85rem' }}>
-                  The school has not registered any items in the uniform database yet.
+                  The school administration or Senior Teacher has not configured any dress code requirements checklist items yet.
                 </p>
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 {requirements.map((req, idx) => {
                   const isFulfilled = req.status === 'FULFILLED';
-                  const shopMatch = shopItems.find(s => s.id === req.id || s.name.toLowerCase() === req.name.toLowerCase());
+                  const linkedId = (req as { linkedProductId?: string | null }).linkedProductId;
+                  const shopMatch = shopItems.find(
+                    s =>
+                      (linkedId && s.id === linkedId) ||
+                      s.id === req.id ||
+                      s.name.toLowerCase().includes(req.name.toLowerCase()) ||
+                      req.name.toLowerCase().includes(s.name.toLowerCase())
+                  );
 
                   return (
                     <div
@@ -585,7 +592,8 @@ export default function ParentUniforms() {
                               if (shopMatch) {
                                 handleAddToCart(shopMatch);
                               } else {
-                                handleAddToCart({ id: req.id, name: req.name, price: 15.0, stockLevel: 20 });
+                                setActiveTab('store');
+                                showToast('Browse available items in the School Store & Dispensary.', 'info');
                               }
                             }}
                           >

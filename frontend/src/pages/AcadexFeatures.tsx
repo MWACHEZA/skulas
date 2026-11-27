@@ -121,7 +121,7 @@ export default function AcadexFeatures() {
             Acadex replaces 8+ disjointed software products with a unified, role-based multi-tenant operating system — completely vault-isolated for every school at a predictable <strong>$2 per student per month</strong>.
           </p>
           <div style={{ display: 'flex', gap: '16px', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <Link to="/register/school" className="btn-premium btn-primary-premium" style={{ padding: '14px 32px', fontSize: '1rem' }}>
+            <Link to="/request-trial" className="btn-premium btn-primary-premium" style={{ padding: '14px 32px', fontSize: '1rem' }}>
               Start Institutional Onboarding
             </Link>
             <Link to="/pricing" className="btn-premium btn-outline-premium" style={{ padding: '14px 32px', fontSize: '1rem', background: 'rgba(255,255,255,0.03)' }}>
@@ -182,7 +182,7 @@ export default function AcadexFeatures() {
                 {selectedFeature.icon} {selectedFeature.title}
               </h3>
             </div>
-            <Link to="/register/school" className="btn-premium btn-primary-premium" style={{ padding: '10px 20px', fontSize: '0.85rem' }}>
+            <Link to="/request-trial" className="btn-premium btn-primary-premium" style={{ padding: '10px 20px', fontSize: '0.85rem' }}>
               Deploy this portal
             </Link>
           </div>
@@ -268,7 +268,7 @@ export default function AcadexFeatures() {
             Join premier schools and tertiary institutions already running on Acadex for just <strong>$2 per student per month</strong>.
           </p>
           <div style={{ display: 'flex', gap: '16px', justifyContent: 'center' }}>
-            <Link to="/register/school" className="btn-premium btn-primary-premium" style={{ padding: '14px 36px', fontSize: '1rem' }}>
+            <Link to="/request-trial" className="btn-premium btn-primary-premium" style={{ padding: '14px 36px', fontSize: '1rem' }}>
               Start 30-Day Free Trial
             </Link>
             <Link to="/contact" className="btn-premium btn-outline-premium" style={{ padding: '14px 36px', fontSize: '1rem', background: 'rgba(255,255,255,0.03)' }}>

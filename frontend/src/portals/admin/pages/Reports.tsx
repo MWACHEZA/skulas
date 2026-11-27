@@ -30,7 +30,7 @@ export default function AdminReports() {
       <div className="portal-page-header">
         <h1>School Reports & Analytics</h1>
         <p>Manage academic records and administrative insights.</p>
-        <div style={{ marginTop: '15px', display: 'flex', gap: '10px' }}>
+        <div style={{ marginTop: '15px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <button 
             className={activeTab === 'generation' ? 'portal-btn-primary' : 'portal-btn-secondary'}
             onClick={() => setActiveTab('generation')}

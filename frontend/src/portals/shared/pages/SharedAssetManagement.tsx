@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import api from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../context/ToastContext';
@@ -33,9 +33,52 @@ interface Asset {
   bursarApprovedAt?: string;
   adminApprovedAt?: string;
   rejectionReason?: string;
-  incidents?: any[];
-  maintenance?: any[];
+  incidents?: AssetIncidentRecord[];
+  maintenance?: AssetMaintenanceRecord[];
   nextMaintenance?: string;
+}
+
+interface AssetMaintenanceRecord {
+  id?: string;
+  description: string;
+  cost?: number | null;
+  scheduledDate?: string;
+  performedDate?: string;
+  notes?: string | null;
+}
+
+interface AssetIncidentRecord {
+  id?: string;
+  issueType: string;
+  details: string;
+  status: string;
+  resolvedBy?: string | null;
+  fixDetails?: string | null;
+  createdAt?: string;
+  reporter?: { name?: string };
+}
+
+interface CustodianUser {
+  id: string;
+  name: string;
+  email?: string;
+  role?: string;
+  staffId?: string | null;
+  dept?: { name?: string } | null;
+}
+
+function getErrorMessage(err: unknown, fallback: string): string {
+  if (err && typeof err === 'object') {
+    const response = (err as { response?: { data?: { error?: string } } }).response;
+    if (response?.data?.error && typeof response.data.error === 'string') {
+      return response.data.error;
+    }
+    const message = (err as { message?: string }).message;
+    if (typeof message === 'string') {
+      return message;
+    }
+  }
+  return fallback;
 }
 
 export default function SharedAssetManagement() {
@@ -50,6 +93,44 @@ export default function SharedAssetManagement() {
   const isClinic = role === 'CLINIC';
   const isAncillary = role === 'ANCILLARY';
   const isFinancial = isAdmin || isBursar;
+  const secondaryRoles = (user?.secondaryRoles || []).map((r: string) => r.toLowerCase());
+  const userRecord = user as Record<string, unknown> | null | undefined;
+  const userDept = typeof userRecord?.department === 'string' ? userRecord.department : '';
+
+  const isMaintenanceSupervisor = isAdmin || secondaryRoles.some((r: string) =>
+    r.includes('maintenance supervisor') || (r.includes('supervisor') && (r.includes('maintenance') || r.includes('facility') || isAncillary))
+  ) || (isAncillary && secondaryRoles.some((r: string) => r.includes('supervisor')));
+
+  const hasMaintenanceRole = isMaintenanceSupervisor || secondaryRoles.some((r: string) =>
+    r.includes('maintenance') || r.includes('facility') || r.includes('handyman') || r.includes('technician') || r.includes('plumber') || r.includes('electrician') || r.includes('carpenter') || r.includes('grounds')
+  ) || (isAncillary && (userDept.toLowerCase().includes('maintenance') || userDept.toLowerCase().includes('grounds')));
+
+  const defaultDeptName = user?.dept?.name || 
+    userDept || 
+    (isMaintenanceSupervisor ? 'Grounds & Maintenance' : isLibrarian ? 'Library' : isClinic ? 'Clinic' : isAncillary ? 'Grounds & Maintenance' : 'General');
+
+  // Maintenance & Verification Modals State
+  const [isRepairModalOpen, setIsRepairModalOpen] = useState(false);
+  const [repairForm, setRepairForm] = useState({
+    issue: '',
+    fixType: 'IN_HOUSE' as 'IN_HOUSE' | 'EXTERNAL',
+    contractorName: '',
+    contractorContact: '',
+    technicianName: user?.name || '',
+    cost: '',
+    creditAccountCode: '1020',
+    actionTaken: '',
+    resultingCondition: 'good',
+    completionDate: new Date().toISOString().split('T')[0]
+  });
+
+  const [isVerifyModalOpen, setIsVerifyModalOpen] = useState(false);
+  const [verifyForm, setVerifyForm] = useState({
+    finding: 'DAMAGED' as 'DAMAGED' | 'BEYOND_REPAIR' | 'OPERATIONAL',
+    notes: ''
+  });
+
+  const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
 
   const [assets, setAssets] = useState<Asset[]>([]);
   const [loading, setLoading] = useState(true);
@@ -71,7 +152,7 @@ export default function SharedAssetManagement() {
     category: 'Furniture',
     quantity: 1,
     location: '',
-    department: isLibrarian ? 'Library' : isClinic ? 'Clinic' : isAncillary ? 'Ancillary' : 'General',
+    department: defaultDeptName,
     condition: 'good',
     serialNumber: '',
     // Financial / Admin only fields
@@ -86,10 +167,10 @@ export default function SharedAssetManagement() {
 
   // Type-ahead Assigned To State
   const [custodianQuery, setCustodianQuery] = useState('');
-  const [custodianSuggestions, setCustodianSuggestions] = useState<any[]>([]);
+  const [custodianSuggestions, setCustodianSuggestions] = useState<CustodianUser[]>([]);
   const [isSearchingCustodian, setIsSearchingCustodian] = useState(false);
-  const [selectedCustodianUser, setSelectedCustodianUser] = useState<any>(null);
-  const searchTimeoutRef = useRef<any>(null);
+  const [selectedCustodianUser, setSelectedCustodianUser] = useState<CustodianUser | null>(null);
+  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Damage form
   const [damageForm, setDamageForm] = useState({ details: '', issueType: 'DAMAGE' });
@@ -110,7 +191,7 @@ export default function SharedAssetManagement() {
     api.get('/api/uniforms/suppliers')
       .then(res => {
         if (Array.isArray(res.data)) {
-          const names = res.data.map((s: any) => s.companyName || s.name).filter(Boolean);
+          const names = res.data.map((s: { companyName?: string; name?: string }) => s.companyName || s.name).filter(Boolean) as string[];
           setRegisteredSuppliers(names);
         }
       })
@@ -127,11 +208,7 @@ export default function SharedAssetManagement() {
     }));
   }, [registeredSuppliers, assets]);
 
-  useEffect(() => {
-    fetchAssets();
-  }, [departmentFilter, statusFilter]);
-
-  const fetchAssets = async () => {
+  const fetchAssets = useCallback(async () => {
     setLoading(true);
     try {
       let query = `?status=${statusFilter}`;
@@ -140,12 +217,16 @@ export default function SharedAssetManagement() {
       }
       const res = await api.get(`/api/assets${query}`);
       setAssets(Array.isArray(res.data) ? res.data : []);
-    } catch (err) {
+    } catch {
       showToast('Failed to load assets', 'error');
     } finally {
       setLoading(false);
     }
-  };
+  }, [statusFilter, isAdmin, isBursar, departmentFilter, showToast]);
+
+  useEffect(() => {
+    fetchAssets();
+  }, [fetchAssets]);
 
   // Live Type-Ahead for Assigned To
   const handleCustodianSearchChange = (val: string) => {
@@ -164,7 +245,7 @@ export default function SharedAssetManagement() {
       try {
         const res = await api.get(`/api/assets/users-search?q=${encodeURIComponent(val)}`);
         setCustodianSuggestions(Array.isArray(res.data) ? res.data : []);
-      } catch (e) {
+      } catch {
         setCustodianSuggestions([]);
       } finally {
         setIsSearchingCustodian(false);
@@ -172,7 +253,7 @@ export default function SharedAssetManagement() {
     }, 300);
   };
 
-  const handleSelectCustodian = (userItem: any) => {
+  const handleSelectCustodian = (userItem: CustodianUser) => {
     setSelectedCustodianUser(userItem);
     setCustodianQuery(`${userItem.name} (${userItem.role})`);
     setRegisterForm(prev => ({ ...prev, custodianId: userItem.id }));
@@ -188,7 +269,7 @@ export default function SharedAssetManagement() {
 
     setIsSubmitting(true);
     try {
-      const payload: any = {
+      const payload: Record<string, unknown> = {
         name: registerForm.name,
         category: registerForm.category,
         quantity: registerForm.quantity,
@@ -220,8 +301,8 @@ export default function SharedAssetManagement() {
       setIsRegisterModalOpen(false);
       resetRegisterForm();
       fetchAssets();
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to register asset', 'error');
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, 'Failed to register asset'), 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -233,7 +314,7 @@ export default function SharedAssetManagement() {
       category: 'Furniture',
       quantity: 1,
       location: '',
-      department: isLibrarian ? 'Library' : isClinic ? 'Clinic' : isAncillary ? 'Ancillary' : 'General',
+      department: defaultDeptName,
       condition: 'good',
       serialNumber: '',
       supplierName: '',
@@ -261,8 +342,8 @@ export default function SharedAssetManagement() {
       await api.delete(`/api/assets/${id}`);
       showToast(`Asset "${name}" deleted from register`, 'success');
       fetchAssets();
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to delete asset', 'error');
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, 'Failed to delete asset'), 'error');
     }
   };
 
@@ -271,8 +352,8 @@ export default function SharedAssetManagement() {
       const res = await api.post(`/api/assets/${id}/approve-hod`);
       showToast(res.data.message, 'success');
       fetchAssets();
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'HOD Approval failed', 'error');
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, 'HOD Approval failed'), 'error');
     }
   };
 
@@ -308,8 +389,8 @@ export default function SharedAssetManagement() {
       showToast(res.data.message, 'success');
       setBursarModalAsset(null);
       fetchAssets();
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Bursar approval failed', 'error');
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, 'Bursar approval failed'), 'error');
     } finally {
       setIsSubmittingBursarApproval(false);
     }
@@ -320,8 +401,8 @@ export default function SharedAssetManagement() {
       const res = await api.post(`/api/assets/${id}/approve-admin`);
       showToast(res.data.message, 'success');
       fetchAssets();
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Admin Approval failed', 'error');
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, 'Admin Approval failed'), 'error');
     }
   };
 
@@ -334,8 +415,8 @@ export default function SharedAssetManagement() {
       setSelectedAsset(null);
       setRejectionReason('');
       fetchAssets();
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to reject asset', 'error');
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, 'Failed to reject asset'), 'error');
     }
   };
 
@@ -349,8 +430,8 @@ export default function SharedAssetManagement() {
       setSelectedAsset(null);
       setDamageForm({ details: '', issueType: 'DAMAGE' });
       fetchAssets();
-    } catch (err: any) {
-      showToast('Failed to report damage', 'error');
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, 'Failed to report damage'), 'error');
     }
   };
 
@@ -363,8 +444,8 @@ export default function SharedAssetManagement() {
       setIsTransferModalOpen(false);
       setSelectedAsset(null);
       fetchAssets();
-    } catch (err: any) {
-      showToast('Failed to transfer asset', 'error');
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, 'Failed to transfer asset'), 'error');
     }
   };
 
@@ -374,9 +455,80 @@ export default function SharedAssetManagement() {
       await api.post(`/api/assets/${id}/dispose`, { notes: 'Disposed via Asset Register' });
       showToast(`Asset "${name}" marked as disposed`, 'success');
       fetchAssets();
-    } catch (err: any) {
-      showToast('Failed to dispose asset', 'error');
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, 'Failed to dispose asset'), 'error');
     }
+  };
+
+  // Open Repair / Maintenance Modal
+  const handleOpenRepair = (asset: Asset) => {
+    setSelectedAsset(asset);
+    const lastIncident = asset.incidents?.[0];
+    setRepairForm({
+      issue: lastIncident?.details || '',
+      fixType: 'IN_HOUSE',
+      contractorName: '',
+      contractorContact: '',
+      technicianName: user?.name || '',
+      cost: '',
+      creditAccountCode: '1020',
+      actionTaken: '',
+      resultingCondition: 'good',
+      completionDate: new Date().toISOString().split('T')[0]
+    });
+    setIsRepairModalOpen(true);
+  };
+
+  // Submit Repair / Maintenance
+  const handleRepairSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedAsset) return;
+    setIsSubmitting(true);
+    try {
+      await api.post(`/api/assets/${selectedAsset.id}/repair`, repairForm);
+      showToast('Maintenance repair logged successfully. Asset restored to active service.', 'success');
+      setIsRepairModalOpen(false);
+      setSelectedAsset(null);
+      fetchAssets();
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, 'Failed to log maintenance repair'), 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Open Damage Verification Modal
+  const handleOpenVerify = (asset: Asset) => {
+    setSelectedAsset(asset);
+    setVerifyForm({
+      finding: asset.condition === 'damaged' ? 'DAMAGED' : 'OPERATIONAL',
+      notes: ''
+    });
+    setIsVerifyModalOpen(true);
+  };
+
+  // Submit Damage Verification
+  const handleVerifySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedAsset) return;
+    setIsSubmitting(true);
+    try {
+      await api.post(`/api/assets/${selectedAsset.id}/verify-damage`, verifyForm);
+      showToast(`Asset verification recorded: ${verifyForm.finding}`, 'success');
+      setIsVerifyModalOpen(false);
+      setSelectedAsset(null);
+      fetchAssets();
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, 'Failed to verify asset damage'), 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Open History Modal
+  const handleOpenHistory = (asset: Asset) => {
+    setSelectedAsset(asset);
+    setIsHistoryModalOpen(true);
   };
 
   // Filtered Assets by search
@@ -398,12 +550,22 @@ export default function SharedAssetManagement() {
   const activeCount = assets.filter(a => a.status === 'ACTIVE').length;
   const pendingCount = assets.filter(a => a.status === 'PENDING_APPROVAL').length;
   const damagedCount = assets.filter(a => a.condition === 'damaged' || a.status === 'DAMAGED').length;
+  const needsInspectionCount = assets.filter(a =>
+    a.condition === 'pending_inspection' ||
+    (a.incidents || []).some(i => i.status === 'PENDING' || i.status === 'PENDING_VERIFICATION')
+  ).length;
+
+  const totalRepairCost = assets.reduce((sum, a) => {
+    const assetMaintSum = (a.maintenance || []).reduce((mSum: number, m) => mSum + (Number(m.cost) || 0), 0);
+    return sum + assetMaintSum;
+  }, 0);
+
   const totalValuation = isFinancial
     ? assets.reduce((sum, a) => sum + ((a.purchasePrice || 0) * (a.quantity || 1)), 0)
     : null;
 
   return (
-    <div className="portal-container animate-in fade-in duration-300" style={{ maxWidth: 1400, margin: '0 auto', padding: '24px 20px' }}>
+    <div className="portal-container animate-in fade-in duration-300" style={{ maxWidth: 1400, margin: '0 auto', padding: '16px 0', width: '100%', boxSizing: 'border-box' }}>
       
       {/* PAGE HEADER */}
       <div style={{
@@ -416,24 +578,30 @@ export default function SharedAssetManagement() {
         paddingBottom: 20,
         borderBottom: '1px solid #e2e8f0'
       }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <h1 style={{ margin: 0, fontSize: '1.85rem', fontWeight: 900, color: '#0f172a' }}>
+        <div style={{ minWidth: 0, maxWidth: '100%', flex: '1 1 min(100%, 260px)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h1 style={{ margin: 0, fontSize: '1.65rem', fontWeight: 900, color: '#0f172a' }}>
               {isLibrarian ? 'Library Asset Management' : isClinic ? 'Clinic Equipment & Asset Register' : isAncillary ? 'Ancillary & Grounds Asset Register' : 'School-Wide Asset Management'}
             </h1>
             <span style={{
-              background: '#eff6ff',
-              color: '#1d4ed8',
-              border: '1px solid #bfdbfe',
-              padding: '2px 10px',
+              background: isMaintenanceSupervisor ? '#fef3c7' : '#eff6ff',
+              color: isMaintenanceSupervisor ? '#b45309' : '#1d4ed8',
+              border: isMaintenanceSupervisor ? '1px solid #fde68a' : '1px solid #bfdbfe',
+              padding: '4px 12px',
               borderRadius: 20,
               fontSize: '0.75rem',
-              fontWeight: 800
+              fontWeight: 800,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              maxWidth: '100%',
+              flexWrap: 'wrap'
             }}>
-              ROLE: {role}
+              {isMaintenanceSupervisor && <i className="fas fa-tools"></i>}
+              <span>ROLE: {role}{isMaintenanceSupervisor && ' • MAINTENANCE SUPERVISOR'}</span>
             </span>
           </div>
-          <p style={{ margin: '4px 0 0 0', color: '#64748b', fontSize: '0.9rem' }}>
+          <p style={{ margin: '6px 0 0 0', color: '#64748b', fontSize: '0.9rem' }}>
             Unified institutional property ledger with bulk entry, type-ahead custodian assignment, and multi-tier approval.
           </p>
         </div>
@@ -495,12 +663,7 @@ export default function SharedAssetManagement() {
       </div>
 
       {/* STATS OVERVIEW CARDS */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-        gap: 16,
-        marginBottom: 24
-      }}>
+      <div className="portal-mobile-stats-grid">
         <div style={{ background: '#ffffff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 18 }}>
           <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Visible Assets</div>
           <div style={{ fontSize: '1.8rem', fontWeight: 900, color: '#0f172a', margin: '4px 0' }}>{totalCount}</div>
@@ -520,10 +683,26 @@ export default function SharedAssetManagement() {
         </div>
 
         <div style={{ background: '#ffffff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 18 }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Damaged / Faulty</div>
-          <div style={{ fontSize: '1.8rem', fontWeight: 900, color: '#dc2626', margin: '4px 0' }}>{damagedCount}</div>
-          <div style={{ fontSize: '0.75rem', color: '#b91c1c' }}>Reported issues</div>
+          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Needs Inspection</div>
+          <div style={{ fontSize: '1.8rem', fontWeight: 900, color: '#d97706', margin: '4px 0' }}>{needsInspectionCount}</div>
+          <div style={{ fontSize: '0.75rem', color: '#b45309' }}>Awaiting verification</div>
         </div>
+
+        <div style={{ background: '#ffffff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 18 }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Verified Damaged</div>
+          <div style={{ fontSize: '1.8rem', fontWeight: 900, color: '#dc2626', margin: '4px 0' }}>{damagedCount}</div>
+          <div style={{ fontSize: '0.75rem', color: '#b91c1c' }}>Confirmed broken/repair</div>
+        </div>
+
+        {hasMaintenanceRole && (
+          <div style={{ background: '#ffffff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 18 }}>
+            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Total Repair Spend</div>
+            <div style={{ fontSize: '1.8rem', fontWeight: 900, color: '#047857', margin: '4px 0' }}>
+              ${Number(totalRepairCost || 0).toLocaleString()}
+            </div>
+            <div style={{ fontSize: '0.75rem', color: '#065f46' }}>In-house & external repairs</div>
+          </div>
+        )}
 
         {isFinancial && (
           <div style={{ background: '#ffffff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 18 }}>
@@ -549,7 +728,7 @@ export default function SharedAssetManagement() {
         gap: 12,
         marginBottom: 20
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 260 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '1 1 min(100%, 240px)', minWidth: 0 }}>
           <div style={{ width: '100%', maxWidth: 380 }}>
             <SearchInput
               value={searchQuery}
@@ -559,9 +738,9 @@ export default function SharedAssetManagement() {
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <div className="portal-mobile-filter-row" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           {/* Department Filter (Only for Admin / Bursar who have full school visibility) */}
-          {(isAdmin || isBursar) && (
+          {(isAdmin || isBursar || isMaintenanceSupervisor) && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#64748b' }}>Department:</span>
               <select
@@ -631,8 +810,12 @@ export default function SharedAssetManagement() {
 
       {/* ASSET MANAGEMENT TABLE */}
       <div className="portal-card" style={{ padding: 0, overflow: 'hidden' }}>
-        <div className="table-responsive">
-          <table className="management-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <div className="table-responsive" style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+          <div className="portal-table-scroll-hint">
+            <span><i className="fas fa-arrows-alt-h mr-1" /> Swipe horizontally to view condition, status & actions</span>
+            <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Scroll ➔</span>
+          </div>
+          <table className="management-table" style={{ width: '100%', minWidth: 940, borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
                 <th style={{ padding: '14px 18px', textAlign: 'left', fontWeight: 800, color: '#475569', fontSize: '0.8rem' }}>Asset No.</th>
@@ -677,7 +860,7 @@ export default function SharedAssetManagement() {
                           fontSize: '0.8rem',
                           border: '1px solid #e2e8f0'
                         }}>
-                          {asset.assetNumber || asset.id.slice(0, 10)}
+                          {asset.assetNumber || 'AST-PENDING'}
                         </span>
                       </td>
 
@@ -702,23 +885,40 @@ export default function SharedAssetManagement() {
 
                       {/* 4. Condition */}
                       <td style={{ padding: '14px 18px' }}>
-                        <span style={{
-                          padding: '3px 8px',
-                          borderRadius: 9999,
-                          fontSize: '0.75rem',
-                          fontWeight: 800,
-                          textTransform: 'capitalize',
-                          background:
-                            asset.condition === 'good' ? '#ecfdf5' :
-                            asset.condition === 'fair' ? '#fefce8' :
-                            asset.condition === 'damaged' ? '#fee2e2' : '#f1f5f9',
-                          color:
-                            asset.condition === 'good' ? '#065f46' :
-                            asset.condition === 'fair' ? '#854d0e' :
-                            asset.condition === 'damaged' ? '#991b1b' : '#475569'
-                        }}>
-                          ● {asset.condition}
-                        </span>
+                        {asset.condition === 'pending_inspection' ? (
+                          <span style={{
+                            padding: '3px 8px',
+                            borderRadius: 9999,
+                            fontSize: '0.75rem',
+                            fontWeight: 800,
+                            background: '#fef3c7',
+                            color: '#b45309',
+                            border: '1px solid #fde68a',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4
+                          }} title="Fault reported - pending maintenance inspection">
+                            <i className="fas fa-search"></i> Needs Inspection
+                          </span>
+                        ) : (
+                          <span style={{
+                            padding: '3px 8px',
+                            borderRadius: 9999,
+                            fontSize: '0.75rem',
+                            fontWeight: 800,
+                            textTransform: 'capitalize',
+                            background:
+                              asset.condition === 'good' ? '#ecfdf5' :
+                              asset.condition === 'fair' ? '#fefce8' :
+                              asset.condition === 'damaged' ? '#fee2e2' : '#f1f5f9',
+                            color:
+                              asset.condition === 'good' ? '#065f46' :
+                              asset.condition === 'fair' ? '#854d0e' :
+                              asset.condition === 'damaged' ? '#991b1b' : '#475569'
+                          }}>
+                            ● {asset.condition}
+                          </span>
+                        )}
                       </td>
 
                       {/* 5. Status */}
@@ -739,8 +939,19 @@ export default function SharedAssetManagement() {
                           </div>
                         ) : (
                           <span style={{
-                            background: asset.status === 'ACTIVE' ? '#eff6ff' : asset.status === 'DISPOSED' ? '#f1f5f9' : '#fee2e2',
-                            color: asset.status === 'ACTIVE' ? '#1d4ed8' : asset.status === 'DISPOSED' ? '#64748b' : '#dc2626',
+                            background:
+                              asset.status === 'ACTIVE' ? '#eff6ff' :
+                              asset.status === 'DISPOSED' ? '#f1f5f9' :
+                              asset.status === 'BEYOND_REPAIR' ? '#fdf2f8' :
+                              asset.status === 'UNDER_MAINTENANCE' ? '#fef3c7' : '#fee2e2',
+                            color:
+                              asset.status === 'ACTIVE' ? '#1d4ed8' :
+                              asset.status === 'DISPOSED' ? '#64748b' :
+                              asset.status === 'BEYOND_REPAIR' ? '#9d174d' :
+                              asset.status === 'UNDER_MAINTENANCE' ? '#b45309' : '#dc2626',
+                            border:
+                              asset.status === 'BEYOND_REPAIR' ? '1px solid #fbcfe8' :
+                              asset.status === 'UNDER_MAINTENANCE' ? '1px solid #fde68a' : 'none',
                             padding: '2px 8px',
                             borderRadius: 4,
                             fontSize: '0.75rem',
@@ -831,6 +1042,70 @@ export default function SharedAssetManagement() {
                             </>
                           ) : (
                             <>
+                              {/* Maintenance: Log Repair (In-House or External) */}
+                              {hasMaintenanceRole && asset.status !== 'DISPOSED' && (
+                                <button
+                                  onClick={() => handleOpenRepair(asset)}
+                                  style={{
+                                    background: '#ecfdf5',
+                                    color: '#047857',
+                                    border: '1px solid #a7f3d0',
+                                    padding: '4px 9px',
+                                    borderRadius: 6,
+                                    fontWeight: 800,
+                                    fontSize: '0.75rem',
+                                    cursor: 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: 4
+                                  }}
+                                  title="Log Maintenance / Repair (In-House or External Party)"
+                                >
+                                  <i className="fas fa-tools"></i> Fix
+                                </button>
+                              )}
+
+                              {/* Maintenance: Verify Damage / Inspection */}
+                              {hasMaintenanceRole && asset.status !== 'DISPOSED' && (
+                                <button
+                                  onClick={() => handleOpenVerify(asset)}
+                                  style={{
+                                    background: asset.condition === 'pending_inspection' ? '#fef3c7' : '#eff6ff',
+                                    color: asset.condition === 'pending_inspection' ? '#b45309' : '#1d4ed8',
+                                    border: asset.condition === 'pending_inspection' ? '1px solid #fde68a' : '1px solid #bfdbfe',
+                                    padding: '4px 9px',
+                                    borderRadius: 6,
+                                    fontWeight: 800,
+                                    fontSize: '0.75rem',
+                                    cursor: 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: 4
+                                  }}
+                                  title="Verify whether asset is broken, beyond repair, or operational"
+                                >
+                                  <i className="fas fa-clipboard-check"></i> {asset.condition === 'pending_inspection' ? 'Verify' : 'Inspect'}
+                                </button>
+                              )}
+
+                              {/* History of Repairs & Incidents */}
+                              <button
+                                onClick={() => handleOpenHistory(asset)}
+                                style={{
+                                  background: '#f8fafc',
+                                  color: '#475569',
+                                  border: '1px solid #cbd5e1',
+                                  padding: '4px 8px',
+                                  borderRadius: 6,
+                                  fontWeight: 700,
+                                  fontSize: '0.75rem',
+                                  cursor: 'pointer'
+                                }}
+                                title="View Repairs & Fault History"
+                              >
+                                <i className="fas fa-history"></i>
+                              </button>
+
                               {/* Damage / Fault Reporting (All roles) */}
                               <button
                                 onClick={() => { setSelectedAsset(asset); setIsDamageModalOpen(true); }}
@@ -941,7 +1216,7 @@ export default function SharedAssetManagement() {
                   1. General Asset Details
                 </h4>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 14 }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 800, color: '#334155', marginBottom: 4 }}>
                       Asset Name <span style={{ color: '#dc2626' }}>*</span>
@@ -978,7 +1253,7 @@ export default function SharedAssetManagement() {
                 </div>
 
                 {/* Bulk Entry Quantity Support */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14, marginTop: 14 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 14, marginTop: 14 }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 800, color: '#334155', marginBottom: 4 }}>
                       Quantity (Bulk Entry Support) <span style={{ color: '#dc2626' }}>*</span>
@@ -1216,7 +1491,7 @@ export default function SharedAssetManagement() {
                           >
                             <div>
                               <div style={{ fontWeight: 800, fontSize: '0.85rem', color: '#1e293b' }}>{u.name}</div>
-                              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{u.email} • Staff ID: {u.staffId}</div>
+                              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{u.email}{u.staffId ? ' • Staff ID: ' + u.staffId : ''}</div>
                             </div>
                             <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#2563eb', background: '#eff6ff', padding: '2px 6px', borderRadius: 4 }}>
                               {u.role}
@@ -1464,12 +1739,12 @@ export default function SharedAssetManagement() {
               <h4 style={{ margin: '0 0 10px 0', fontSize: '0.85rem', fontWeight: 800, color: '#334155', textTransform: 'uppercase' }}>Department Distribution</h4>
               <div style={{ maxHeight: 180, overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: 8, marginBottom: 20 }}>
                 {Object.entries(
-                  assets.reduce((acc: any, a) => {
+                  assets.reduce<Record<string, number>>((acc, a) => {
                     const dept = a.department || 'General';
                     acc[dept] = (acc[dept] || 0) + 1;
                     return acc;
                   }, {})
-                ).map(([deptName, count]: any) => (
+                ).map(([deptName, count]) => (
                   <div key={deptName} style={{ padding: '8px 14px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontWeight: 700, color: '#334155', fontSize: '0.85rem' }}>{deptName}</span>
                     <span style={{ fontWeight: 800, color: '#2563eb', fontSize: '0.85rem' }}>{count} units</span>
@@ -1646,6 +1921,508 @@ export default function SharedAssetManagement() {
           </div>
         </div>
       )}
+
+      {/* ========================================================================= */}
+      {/* MODAL 6: LOG REPAIR / MAINTENANCE (IN-HOUSE OR EXTERNAL CONTRACTOR)      */}
+      {/* ========================================================================= */}
+      {isRepairModalOpen && selectedAsset && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(15, 23, 42, 0.65)',
+          backdropFilter: 'blur(4px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 9999,
+          padding: 20
+        }}>
+          <div style={{
+            background: '#ffffff',
+            borderRadius: 16,
+            width: '100%',
+            maxWidth: 560,
+            boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)',
+            maxHeight: '90vh',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden'
+          }}>
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', background: '#ecfdf5', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 900, color: '#065f46', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <i className="fas fa-tools"></i> Log Asset Maintenance & Repair
+              </h3>
+              <button onClick={() => setIsRepairModalOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.25rem', color: '#065f46', cursor: 'pointer' }}>&times;</button>
+            </div>
+
+            <form onSubmit={handleRepairSubmit} style={{ padding: 22, overflowY: 'auto' }}>
+              {/* Asset Snapshot */}
+              <div style={{ background: '#f8fafc', padding: 12, borderRadius: 10, border: '1px solid #e2e8f0', marginBottom: 16 }}>
+                <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.95rem' }}>{selectedAsset.name} ({selectedAsset.assetNumber})</div>
+                <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: 3 }}>
+                  Dept: <strong>{selectedAsset.department || 'General'}</strong> • Location: <strong>{selectedAsset.location || 'Campus'}</strong> • Current: <span style={{ textTransform: 'capitalize' }}>{selectedAsset.condition}</span>
+                </div>
+              </div>
+
+              {/* What was wrong / Issue */}
+              <div style={{ marginBottom: 14 }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 800, color: '#334155', marginBottom: 4 }}>
+                  What was wrong / Issue Description <span style={{ color: '#dc2626' }}>*</span>
+                </label>
+                <textarea
+                  rows={2}
+                  required
+                  placeholder="State the fault, breakdown, or defect that was identified..."
+                  value={repairForm.issue}
+                  onChange={(e) => setRepairForm({ ...repairForm, issue: e.target.value })}
+                  style={{ width: '100%', padding: '8px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+                />
+              </div>
+
+              {/* Fix Performed By (In-House vs External) */}
+              <div style={{ marginBottom: 14 }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 800, color: '#334155', marginBottom: 6 }}>
+                  Who Fixed It? <span style={{ color: '#dc2626' }}>*</span>
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+                  <label style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '8px 12px',
+                    borderRadius: 8,
+                    border: repairForm.fixType === 'IN_HOUSE' ? '2px solid #059669' : '1px solid #cbd5e1',
+                    background: repairForm.fixType === 'IN_HOUSE' ? '#ecfdf5' : '#ffffff',
+                    cursor: 'pointer',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    color: repairForm.fixType === 'IN_HOUSE' ? '#065f46' : '#475569'
+                  }}>
+                    <input
+                      type="radio"
+                      name="fixType"
+                      checked={repairForm.fixType === 'IN_HOUSE'}
+                      onChange={() => setRepairForm({ ...repairForm, fixType: 'IN_HOUSE' })}
+                    />
+                    🛠️ In-House Staff
+                  </label>
+
+                  <label style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '8px 12px',
+                    borderRadius: 8,
+                    border: repairForm.fixType === 'EXTERNAL' ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                    background: repairForm.fixType === 'EXTERNAL' ? '#eff6ff' : '#ffffff',
+                    cursor: 'pointer',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    color: repairForm.fixType === 'EXTERNAL' ? '#1e40af' : '#475569'
+                  }}>
+                    <input
+                      type="radio"
+                      name="fixType"
+                      checked={repairForm.fixType === 'EXTERNAL'}
+                      onChange={() => setRepairForm({ ...repairForm, fixType: 'EXTERNAL' })}
+                    />
+                    🏢 External Contractor
+                  </label>
+                </div>
+
+                {repairForm.fixType === 'IN_HOUSE' ? (
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: 3 }}>Staff / Technician Name</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. John Moyo (Handyman)"
+                      value={repairForm.technicianName}
+                      onChange={(e) => setRepairForm({ ...repairForm, technicianName: e.target.value })}
+                      style={{ width: '100%', padding: '8px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+                    />
+                  </div>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: 3 }}>Contractor / Company Name *</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Apex Welding Services"
+                        value={repairForm.contractorName}
+                        onChange={(e) => setRepairForm({ ...repairForm, contractorName: e.target.value })}
+                        style={{ width: '100%', padding: '8px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: 3 }}>Contact / Invoice Ref #</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. 0771234567 / INV-9921"
+                        value={repairForm.contractorContact}
+                        onChange={(e) => setRepairForm({ ...repairForm, contractorContact: e.target.value })}
+                        style={{ width: '100%', padding: '8px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Cost & Completion Date */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 800, color: '#334155', marginBottom: 4 }}>
+                    Cost of the Fix ($)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="0.00"
+                    value={repairForm.cost}
+                    onChange={(e) => setRepairForm({ ...repairForm, cost: e.target.value })}
+                    style={{ width: '100%', padding: '8px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.85rem', fontWeight: 700 }}
+                  />
+                  <span style={{ fontSize: '0.7rem', color: '#64748b' }}>Parts, labor, or contractor fee</span>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 800, color: '#334155', marginBottom: 4 }}>
+                    Date Completed
+                  </label>
+                  <input
+                    type="date"
+                    value={repairForm.completionDate}
+                    onChange={(e) => setRepairForm({ ...repairForm, completionDate: e.target.value })}
+                    style={{ width: '100%', padding: '8px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+                  />
+                </div>
+              </div>
+
+              {/* Action Taken / Resolution */}
+              <div style={{ marginBottom: 14 }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 800, color: '#334155', marginBottom: 4 }}>
+                  Action Taken / How It Was Fixed <span style={{ color: '#dc2626' }}>*</span>
+                </label>
+                <textarea
+                  rows={2}
+                  required
+                  placeholder="Describe repair procedures, parts replaced, welded joints, rewiring, tests..."
+                  value={repairForm.actionTaken}
+                  onChange={(e) => setRepairForm({ ...repairForm, actionTaken: e.target.value })}
+                  style={{ width: '100%', padding: '8px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+                />
+              </div>
+
+              {/* Resulting Condition */}
+              <div style={{ marginBottom: 20 }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 800, color: '#334155', marginBottom: 4 }}>
+                  Restored Asset Condition
+                </label>
+                <select
+                  value={repairForm.resultingCondition}
+                  onChange={(e) => setRepairForm({ ...repairForm, resultingCondition: e.target.value })}
+                  style={{ width: '100%', padding: '8px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.85rem', fontWeight: 700 }}
+                >
+                  <option value="good">Good - Restored to fully operational condition</option>
+                  <option value="fair">Fair - Operational with minor cosmetic wear</option>
+                </select>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, borderTop: '1px solid #e2e8f0', paddingTop: 14 }}>
+                <button type="button" onClick={() => setIsRepairModalOpen(false)} className="portal-btn-secondary" style={{ padding: '8px 16px', fontSize: '0.85rem' }}>Cancel</button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  style={{ background: '#059669', color: '#ffffff', border: 'none', padding: '8px 20px', borderRadius: 8, fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}
+                >
+                  {isSubmitting ? <i className="fas fa-spinner fa-spin"></i> : <i className="fas fa-check-circle"></i>}
+                  Confirm & Restore Asset
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL 7: INSPECT & VERIFY DAMAGE (MAINTENANCE SUPERVISOR & STAFF)         */}
+      {/* ========================================================================= */}
+      {isVerifyModalOpen && selectedAsset && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(15, 23, 42, 0.65)',
+          backdropFilter: 'blur(4px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 9999,
+          padding: 20
+        }}>
+          <div style={{
+            background: '#ffffff',
+            borderRadius: 16,
+            width: '100%',
+            maxWidth: 520,
+            boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)',
+            overflow: 'hidden'
+          }}>
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', background: '#eff6ff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 900, color: '#1e40af', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <i className="fas fa-clipboard-check"></i> Maintenance Verification & Inspection
+              </h3>
+              <button onClick={() => setIsVerifyModalOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.25rem', color: '#1e40af', cursor: 'pointer' }}>&times;</button>
+            </div>
+
+            <form onSubmit={handleVerifySubmit} style={{ padding: 22 }}>
+              {/* Asset Snapshot */}
+              <div style={{ background: '#f8fafc', padding: 12, borderRadius: 10, border: '1px solid #e2e8f0', marginBottom: 14 }}>
+                <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.95rem' }}>{selectedAsset.name} ({selectedAsset.assetNumber})</div>
+                <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: 3 }}>
+                  Dept: <strong>{selectedAsset.department || 'General'}</strong> • Location: <strong>{selectedAsset.location || 'Campus'}</strong>
+                </div>
+              </div>
+
+              {/* Reported Incident Context (if any) */}
+              {selectedAsset.incidents && selectedAsset.incidents.length > 0 && (
+                <div style={{ background: '#fffbeb', border: '1px solid #fef3c7', padding: 12, borderRadius: 8, marginBottom: 16 }}>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#92400e', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <i className="fas fa-exclamation-circle"></i> Reported Fault Details
+                  </div>
+                  <div style={{ fontSize: '0.82rem', color: '#78350f' }}>{selectedAsset.incidents[0].details}</div>
+                  <div style={{ fontSize: '0.72rem', color: '#b45309', marginTop: 4 }}>
+                    Type: {selectedAsset.incidents[0].issueType} • Reported by: {selectedAsset.incidents[0].reporter?.name || 'Staff'}
+                  </div>
+                </div>
+              )}
+
+              {/* Verification Finding */}
+              <div style={{ marginBottom: 16 }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 800, color: '#334155', marginBottom: 8 }}>
+                  Verification Verdict <span style={{ color: '#dc2626' }}>*</span>
+                </label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <label style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '10px 14px',
+                    borderRadius: 8,
+                    border: verifyForm.finding === 'DAMAGED' ? '2px solid #dc2626' : '1px solid #cbd5e1',
+                    background: verifyForm.finding === 'DAMAGED' ? '#fef2f2' : '#ffffff',
+                    cursor: 'pointer'
+                  }}>
+                    <input
+                      type="radio"
+                      name="finding"
+                      checked={verifyForm.finding === 'DAMAGED'}
+                      onChange={() => setVerifyForm({ ...verifyForm, finding: 'DAMAGED' })}
+                    />
+                    <div>
+                      <div style={{ fontWeight: 800, fontSize: '0.85rem', color: '#991b1b' }}>🔴 Confirmed Damaged (Repairable)</div>
+                      <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Label as DAMAGED and queue for work order repair</div>
+                    </div>
+                  </label>
+
+                  <label style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '10px 14px',
+                    borderRadius: 8,
+                    border: verifyForm.finding === 'BEYOND_REPAIR' ? '2px solid #7f1d1d' : '1px solid #cbd5e1',
+                    background: verifyForm.finding === 'BEYOND_REPAIR' ? '#fdf2f8' : '#ffffff',
+                    cursor: 'pointer'
+                  }}>
+                    <input
+                      type="radio"
+                      name="finding"
+                      checked={verifyForm.finding === 'BEYOND_REPAIR'}
+                      onChange={() => setVerifyForm({ ...verifyForm, finding: 'BEYOND_REPAIR' })}
+                    />
+                    <div>
+                      <div style={{ fontWeight: 800, fontSize: '0.85rem', color: '#7f1d1d' }}>🛑 Damaged Beyond Repair (Write-Off / Scrapped)</div>
+                      <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Cannot be safely restored. Condemn for disposal.</div>
+                    </div>
+                  </label>
+
+                  <label style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '10px 14px',
+                    borderRadius: 8,
+                    border: verifyForm.finding === 'OPERATIONAL' ? '2px solid #16a34a' : '1px solid #cbd5e1',
+                    background: verifyForm.finding === 'OPERATIONAL' ? '#f0fdf4' : '#ffffff',
+                    cursor: 'pointer'
+                  }}>
+                    <input
+                      type="radio"
+                      name="finding"
+                      checked={verifyForm.finding === 'OPERATIONAL'}
+                      onChange={() => setVerifyForm({ ...verifyForm, finding: 'OPERATIONAL' })}
+                    />
+                    <div>
+                      <div style={{ fontWeight: 800, fontSize: '0.85rem', color: '#166534' }}>🟢 Operational / Minor Wear (False Alarm)</div>
+                      <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Asset tested and working. Clear incident and keep Active.</div>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              {/* Inspector Notes */}
+              <div style={{ marginBottom: 20 }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 800, color: '#334155', marginBottom: 4 }}>
+                  Inspection Notes & Observations <span style={{ color: '#dc2626' }}>*</span>
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  placeholder="Detail your physical inspection observations, structural integrity, test findings..."
+                  value={verifyForm.notes}
+                  onChange={(e) => setVerifyForm({ ...verifyForm, notes: e.target.value })}
+                  style={{ width: '100%', padding: '8px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                <button type="button" onClick={() => setIsVerifyModalOpen(false)} className="portal-btn-secondary" style={{ padding: '8px 16px', fontSize: '0.85rem' }}>Cancel</button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  style={{ background: '#1d4ed8', color: '#ffffff', border: 'none', padding: '8px 20px', borderRadius: 8, fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}
+                >
+                  {isSubmitting ? <i className="fas fa-spinner fa-spin"></i> : <i className="fas fa-save"></i>}
+                  Submit Verification Verdict
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL 8: ASSET SERVICE & INCIDENT HISTORY                                 */}
+      {/* ========================================================================= */}
+      {isHistoryModalOpen && selectedAsset && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(15, 23, 42, 0.65)',
+          backdropFilter: 'blur(4px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 9999,
+          padding: 20
+        }}>
+          <div style={{
+            background: '#ffffff',
+            borderRadius: 16,
+            width: '100%',
+            maxWidth: 680,
+            boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)',
+            maxHeight: '85vh',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden'
+          }}>
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 900, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <i className="fas fa-history text-primary"></i> Service & Incident History
+                </h3>
+                <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                  {selectedAsset.name} ({selectedAsset.assetNumber || 'N/A'}) • {selectedAsset.department || 'General'}
+                </span>
+              </div>
+              <button onClick={() => setIsHistoryModalOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.25rem', color: '#94a3b8', cursor: 'pointer' }}>&times;</button>
+            </div>
+
+            <div style={{ padding: 22, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
+              {/* Maintenance Records Section */}
+              <div>
+                <h4 style={{ margin: '0 0 10px 0', fontSize: '0.9rem', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <i className="fas fa-tools text-emerald-600"></i> Maintenance & Repair Logs
+                </h4>
+                {selectedAsset.maintenance && selectedAsset.maintenance.length > 0 ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {selectedAsset.maintenance.map((m, idx) => (
+                      <div key={idx} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: 12 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                          <span style={{ fontWeight: 800, color: '#1e293b', fontSize: '0.85rem' }}>{m.description}</span>
+                          {m.cost !== undefined && m.cost !== null && (
+                            <span style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', padding: '2px 8px', borderRadius: 4, fontWeight: 900, fontSize: '0.75rem' }}>
+                              ${Number(m.cost).toFixed(2)}
+                            </span>
+                          )}
+                        </div>
+                        {m.notes && <div style={{ fontSize: '0.8rem', color: '#475569', marginBottom: 4 }}>{m.notes}</div>}
+                        <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
+                          Performed: {m.performedDate ? new Date(m.performedDate).toLocaleDateString() : 'Scheduled'}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ padding: 16, textAlign: 'center', background: '#f8fafc', borderRadius: 8, color: '#94a3b8', fontSize: '0.82rem' }}>
+                    No maintenance records logged yet.
+                  </div>
+                )}
+              </div>
+
+              {/* Reported Incidents Section */}
+              <div>
+                <h4 style={{ margin: '0 0 10px 0', fontSize: '0.9rem', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <i className="fas fa-exclamation-triangle text-amber-500"></i> Reported Faults & Incidents
+                </h4>
+                {selectedAsset.incidents && selectedAsset.incidents.length > 0 ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {selectedAsset.incidents.map((inc, idx) => (
+                      <div key={idx} style={{ background: '#fffbeb', border: '1px solid #fef3c7', borderRadius: 8, padding: 12 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                          <span style={{ fontWeight: 800, color: '#92400e', fontSize: '0.85rem' }}>
+                            {inc.issueType}: {inc.details}
+                          </span>
+                          <span style={{
+                            background: inc.status === 'RESOLVED' ? '#dcfce7' : '#fee2e2',
+                            color: inc.status === 'RESOLVED' ? '#15803d' : '#991b1b',
+                            padding: '2px 8px',
+                            borderRadius: 4,
+                            fontWeight: 800,
+                            fontSize: '0.72rem'
+                          }}>
+                            {inc.status}
+                          </span>
+                        </div>
+                        {inc.fixDetails && (
+                          <div style={{ fontSize: '0.78rem', color: '#166534', background: '#f0fdf4', padding: '4px 8px', borderRadius: 4, marginTop: 4 }}>
+                            <strong>Resolution:</strong> {inc.fixDetails}
+                          </div>
+                        )}
+                        <div style={{ fontSize: '0.72rem', color: '#b45309', marginTop: 4 }}>
+                          Reported: {inc.createdAt ? new Date(inc.createdAt).toLocaleDateString() : 'N/A'} • Reporter: {inc.reporter?.name || 'Staff'}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ padding: 16, textAlign: 'center', background: '#f8fafc', borderRadius: 8, color: '#94a3b8', fontSize: '0.82rem' }}>
+                    No incident reports on file for this asset.
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div style={{ padding: '14px 20px', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', background: '#f8fafc' }}>
+              <button onClick={() => setIsHistoryModalOpen(false)} className="portal-btn-secondary" style={{ padding: '8px 18px', fontSize: '0.85rem' }}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+
     </div>
   );
 }

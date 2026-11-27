@@ -9,6 +9,8 @@ interface TripApproval {
   tripId: string;
   status: 'pending' | 'approved' | 'declined' | 'expired';
   signatureName?: string | null;
+  signedFormUrl?: string | null;
+  blankFormUrl?: string | null;
   consentedAt?: string | null;
   paymentStatus: string;
   invoiceId?: string | null;
@@ -60,7 +62,7 @@ export default function ParentApprovals() {
   const { showToast } = useToast();
   const navigate = useNavigate();
 
-  const childId = activeEntity?.id || 'default-child';
+  const childId = activeEntity?.id || '';
   const childName = activeEntity?.name || 'Child';
 
   // Module toggles
@@ -82,21 +84,24 @@ export default function ParentApprovals() {
   const [riskAssessmentChecked, setRiskAssessmentChecked] = useState(false);
   const [agreeToPayChecked, setAgreeToPayChecked] = useState(false);
   const [signatureName, setSignatureName] = useState(user?.name || '');
+  const [signedFormUrl, setSignedFormUrl] = useState('');
+  const [signedFormName, setSignedFormName] = useState('');
+  const [uploadingSignedForm, setUploadingSignedForm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Load approvals from backend
   const fetchApprovals = async () => {
     try {
       setLoading(true);
-      const res = await api.get(`/api/parent/approvals?studentId=${childId}`);
+      const query = childId ? `?studentId=${encodeURIComponent(childId)}` : '';
+      const res = await api.get(`/api/parent/approvals${query}`);
       if (res.data?.success && res.data.approvals) {
         setTripsList(res.data.approvals.excursions || []);
         setExeatsList(res.data.approvals.exeats || []);
         setMedicalList(res.data.approvals.medical || []);
       }
     } catch (err: any) {
-      // Fallback demo seed if local test without schoolId
-      console.warn('Parent approvals endpoint fallback:', err.message);
+      console.warn('Parent approvals endpoint error:', err.message);
     } finally {
       setLoading(false);
     }
@@ -106,6 +111,86 @@ export default function ParentApprovals() {
     fetchApprovals();
   }, [childId]);
 
+  const handleDownloadBlankForm = (item: TripApproval) => {
+    const rawUrl = item.blankFormUrl || item.trip.riskAssessmentFile;
+    if (rawUrl && !rawUrl.includes('cdn.acadex.app')) {
+      window.open(rawUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const win = window.open('', '_blank', 'width=800,height=900');
+    if (!win) return;
+    const schoolName = (user?.school as any)?.name || 'Official School';
+    const tripDate = new Date(item.trip.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    win.document.write(`
+      <html>
+        <head>
+          <title>Parental Consent Form - ${item.trip.title}</title>
+          <style>
+            body { font-family: Arial, sans-serif; padding: 36px; color: #0f172a; line-height: 1.6; }
+            .header { text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 16px; margin-bottom: 24px; }
+            .box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px; margin-bottom: 20px; background: #f8fafc; }
+            .line { border-bottom: 1px solid #334155; display: inline-block; min-width: 240px; height: 22px; }
+            .sig-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 40px; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <h2 style="margin:0;">${schoolName.toUpperCase()}</h2>
+            <h3 style="margin:6px 0 0; color:#334155;">OFFICIAL PARENTAL CONSENT & INDEMNITY FORM</h3>
+          </div>
+          <div class="box">
+            <p style="margin:4px 0;"><strong>Excursion / Event:</strong> ${item.trip.title}</p>
+            <p style="margin:4px 0;"><strong>Destination:</strong> ${item.trip.destination}</p>
+            <p style="margin:4px 0;"><strong>Date & Time:</strong> ${tripDate} (${item.trip.departureTime || '07:30'} - ${item.trip.returnTime || '16:30'})</p>
+            <p style="margin:4px 0;"><strong>Cost per Learner:</strong> ${item.trip.cost > 0 ? `$${item.trip.cost} ${item.trip.currency}` : 'No Charge'}</p>
+            ${item.trip.purpose ? `<p style="margin:4px 0;"><strong>Purpose:</strong> ${item.trip.purpose}</p>` : ''}
+          </div>
+          <p>I, <span class="line"></span>, being the lawful parent/guardian of <strong>${childName}</strong>, hereby grant permission for my child to participate in the above-named school excursion.</p>
+          <p>I acknowledge the school's safety and supervision protocols and authorize accompanying staff to secure emergency medical treatment if required.</p>
+          <p><strong>Medical / Allergy Notes (if any):</strong></p>
+          <p style="border-bottom:1px solid #94a3b8; height:28px;"></p>
+          <p style="border-bottom:1px solid #94a3b8; height:28px;"></p>
+          <div class="sig-grid">
+            <div>
+              <p><strong>Parent / Guardian Signature:</strong></p>
+              <p style="border-bottom:1px solid #0f172a; height:36px;"></p>
+            </div>
+            <div>
+              <p><strong>Date Signed & Contact Phone:</strong></p>
+              <p style="border-bottom:1px solid #0f172a; height:36px;"></p>
+            </div>
+          </div>
+          <script>window.onload = function() { window.print(); };</script>
+        </body>
+      </html>
+    `);
+    win.document.close();
+  };
+
+  const handleUploadSignedForm = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setUploadingSignedForm(true);
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await api.post('/api/trips/upload-document', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      if (res.data?.success && res.data.fileUrl) {
+        setSignedFormUrl(res.data.fileUrl);
+        setSignedFormName(res.data.fileName || file.name);
+        setLegalConsentChecked(true);
+        setRiskAssessmentChecked(true);
+        showToast('Signed consent form uploaded! Click Approve to submit.', 'success');
+      }
+    } catch (err: any) {
+      showToast(err.response?.data?.error || 'Failed to upload signed form', 'error');
+    } finally {
+      setUploadingSignedForm(false);
+    }
+  };
+
   // Open Sign-off Modal
   const handleOpenSignOff = (item: TripApproval) => {
     setSelectedTrip(item);
@@ -113,6 +198,8 @@ export default function ParentApprovals() {
     setRiskAssessmentChecked(false);
     setAgreeToPayChecked(item.trip.cost > 0);
     setSignatureName(user?.name || '');
+    setSignedFormUrl(item.signedFormUrl || '');
+    setSignedFormName('');
   };
 
   // Submit Trip Legal Consent
@@ -120,16 +207,17 @@ export default function ParentApprovals() {
     if (!selectedTrip) return;
 
     if (action === 'approve') {
-      if (!legalConsentChecked) {
-        showToast('Please check the parental consent box to proceed.', 'warning');
+      const hasUploaded = Boolean(signedFormUrl.trim());
+      if (!hasUploaded && !legalConsentChecked) {
+        showToast('Please check the parental consent box or upload the signed consent form.', 'warning');
         return;
       }
-      if (!riskAssessmentChecked) {
+      if (!hasUploaded && !riskAssessmentChecked) {
         showToast('Please acknowledge the safety protocols and risk assessment.', 'warning');
         return;
       }
-      if (!signatureName.trim()) {
-        showToast('Please type your full legal name as digital signature.', 'warning');
+      if (!hasUploaded && !signatureName.trim()) {
+        showToast('Please type your full legal name or upload the signed consent form.', 'warning');
         return;
       }
     }
@@ -139,8 +227,9 @@ export default function ParentApprovals() {
       const res = await api.post(`/api/parent/approvals/trips/${selectedTrip.id}/respond`, {
         action,
         signatureName: signatureName.trim(),
-        agreedRiskAssessment: riskAssessmentChecked,
-        agreedToPay: agreeToPayChecked
+        agreedRiskAssessment: riskAssessmentChecked || Boolean(signedFormUrl.trim()),
+        agreedToPay: agreeToPayChecked,
+        signedFormUrl: signedFormUrl.trim() || undefined
       });
 
       if (res.data?.success) {
@@ -478,7 +567,28 @@ export default function ParentApprovals() {
                           )}
                         </div>
 
-                        <div style={{ display: 'flex', gap: 10 }}>
+                        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadBlankForm(item)}
+                            style={{
+                              background: '#eff6ff',
+                              color: '#2563eb',
+                              border: '1px solid #bfdbfe',
+                              padding: '10px 16px',
+                              borderRadius: 8,
+                              fontWeight: 700,
+                              fontSize: '0.85rem',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 6
+                            }}
+                          >
+                            <i className="fas fa-file-download"></i>
+                            Download Form
+                          </button>
+
                           <button
                             onClick={() => handleOpenSignOff(item)}
                             disabled={Boolean(isExpired)}
@@ -498,7 +608,7 @@ export default function ParentApprovals() {
                             }}
                           >
                             <i className="fas fa-signature"></i>
-                            Review & Legally Sign
+                            Sign or Upload Filled Form
                           </button>
                         </div>
                       </div>
@@ -745,16 +855,60 @@ export default function ParentApprovals() {
                 <div><strong>Excursion Fee:</strong> ${selectedTrip.trip.cost} {selectedTrip.trip.currency}</div>
               </div>
 
-              {selectedTrip.trip.riskAssessmentFile && (
-                <div style={{ paddingTop: 8, borderTop: '1px solid #e2e8f0', marginTop: 8 }}>
-                  <a
-                    href={selectedTrip.trip.riskAssessmentFile}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ color: '#2563eb', fontWeight: 600, textDecoration: 'none' }}
-                  >
-                    <i className="fas fa-external-link-alt" style={{ marginRight: 5 }}></i>
-                    Click to review school risk assessment & indemnity schedule (PDF)
+              <div style={{ paddingTop: 10, borderTop: '1px solid #e2e8f0', marginTop: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => handleDownloadBlankForm(selectedTrip)}
+                  style={{
+                    padding: '7px 14px',
+                    borderRadius: 8,
+                    border: '1px solid #bfdbfe',
+                    background: '#eff6ff',
+                    color: '#2563eb',
+                    fontWeight: 700,
+                    fontSize: '0.82rem',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6
+                  }}
+                >
+                  <i className="fas fa-file-download"></i>
+                  Download Blank Consent Form to Fill
+                </button>
+
+                <label style={{
+                  padding: '7px 14px',
+                  borderRadius: 8,
+                  border: '1px solid #86efac',
+                  background: '#f0fdf4',
+                  color: '#15803d',
+                  fontWeight: 700,
+                  fontSize: '0.82rem',
+                  cursor: uploadingSignedForm ? 'wait' : 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6
+                }}>
+                  <i className={uploadingSignedForm ? 'fas fa-spinner fa-spin' : 'fas fa-file-upload'}></i>
+                  {uploadingSignedForm ? 'Uploading...' : 'Upload Filled & Signed Form'}
+                  <input
+                    type="file"
+                    accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                    onChange={handleUploadSignedForm}
+                    style={{ display: 'none' }}
+                  />
+                </label>
+              </div>
+
+              {signedFormUrl && (
+                <div style={{ marginTop: 10, padding: '8px 12px', borderRadius: 8, background: '#dcfce7', color: '#166534', fontSize: '0.8rem', fontWeight: 700, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>
+                    <i className="fas fa-check-circle" style={{ marginRight: 6 }}></i>
+                    Uploaded Signed Form: {signedFormName || 'Document Attached'}
+                  </span>
+                  <a href={signedFormUrl} target="_blank" rel="noreferrer" style={{ color: '#15803d', textDecoration: 'underline' }}>
+                    Preview
                   </a>
                 </div>
               )}

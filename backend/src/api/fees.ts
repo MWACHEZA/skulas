@@ -1,3 +1,4 @@
+import { reconcilePlanWithStudentInvoices } from './payment-plans';
 import { Router, Response } from 'express';
 import prisma from '../lib/prisma';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
@@ -14,6 +15,17 @@ import { BursarService } from '../services/bursar.service';
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage() });
 
+async function resolveCashOrBankAccountId(schoolId: string, paymentMethod: string | undefined, db: any): Promise<string> {
+  const m = (paymentMethod || '').toLowerCase();
+  if (m.includes('ecocash') || m.includes('mobile') || m.includes('onemoney')) {
+    return getAccountId(schoolId, '1022', db);
+  }
+  if (m.includes('bank') || m.includes('swipe') || m.includes('pos') || m.includes('transfer')) {
+    return getAccountId(schoolId, '1010', db);
+  }
+  return getAccountId(schoolId, '1020', db);
+}
+
 /**
  * @route   GET /api/fees/stats
  * @desc    [BURSAR/ADMIN] Get real-time fees dashboard stats
@@ -21,9 +33,10 @@ const upload = multer({ storage: multer.memoryStorage() });
 router.get('/stats', requireAuth, requireRole('BURSAR', 'SCHOOL_ADMIN'), async (req: AuthRequest, res: Response) => {
   const schoolId = req.user!.schoolId!;
   try {
-    // 1. Get the Student Accounts Receivable account (Code 1210)
+    // 1. Get the Student Accounts Receivable account (Code 1100 or 1210)
     const arAccount = await prisma.chartOfAccount.findFirst({
-      where: { schoolId, code: '1210', isActive: true }
+      where: { schoolId, code: { in: ['1100', '1210'] }, isActive: true },
+      orderBy: { code: 'asc' }
     });
 
     let totalBilled = 0;
@@ -374,34 +387,54 @@ router.post('/invoice/standard', requireAuth, requireRole('BURSAR', 'SCHOOL_ADMI
       // 1. Bulk preload all target students in one query
       const students = await tx.student.findMany({
         where: { id: { in: studentIds }, schoolId },
-        select: { id: true, classId: true }
+        select: { id: true, name: true, classId: true }
       });
       const studentMap = new Map(students.map(s => [s.id, s]));
 
-      // 2. Bulk preload all existing fees for this run to avoid N*M database queries
+      // 2. Bulk preload existing fees + lineItems for target students to prevent duplicate billing
       const existingFees = await tx.fee.findMany({
         where: {
           studentId: { in: studentIds },
-          feeGroupId: { in: feeGroupIds },
           schoolId
         },
-        select: { studentId: true, feeGroupId: true }
+        select: {
+          studentId: true,
+          feeGroupId: true,
+          year: true,
+          lineItems: { select: { item: true } }
+        }
       });
-      const existingSet = new Set(existingFees.map(f => `${f.studentId}_${f.feeGroupId}`));
+      const existingGroupSet = new Set<string>();
+      const existingItemNameSet = new Set<string>();
+      for (const ef of existingFees) {
+        if (ef.feeGroupId) {
+          existingGroupSet.add(`${ef.studentId}_${ef.feeGroupId}`);
+        }
+        if (ef.lineItems && ef.lineItems.length > 0) {
+          for (const li of ef.lineItems) {
+            existingItemNameSet.add(`${ef.studentId}_${ef.year}_${li.item.trim().toLowerCase()}`);
+          }
+        }
+      }
 
       // 3. Resolve default ledger accounts once before iterating
-      const defaultArAccountId = await getAccountId(schoolId, '1210', tx as any);
-      const defaultIncomeAccountId = await getAccountId(schoolId, '5100', tx as any);
-      const cashAccountId = (isPaid && paymentMethod) ? await getAccountId(schoolId, '1100', tx as any) : null;
+      const defaultArAccountId = await getAccountId(schoolId, '1100', tx as any);
+      const defaultIncomeAccountId = await getAccountId(schoolId, '4010', tx as any);
+      const cashAccountId = (isPaid && paymentMethod) ? await resolveCashOrBankAccountId(schoolId, paymentMethod, tx as any) : null;
 
-      // 4. Precalculate all fee line items to create
-      const itemsToCreate: Array<{
+      // 4. Precalculate ONE consolidated invoice per student containing all selected fee groups
+      const studentInvoicesToCreate: Array<{
         studentId: string;
-        group: typeof feeGroups[0];
-        amount: number;
-        itemDiscount: number;
+        totalAmount: number;
+        totalDiscount: number;
         netAmount: number;
         paidAmount: number;
+        groups: Array<{
+          group: typeof feeGroups[0];
+          amount: number;
+          itemDiscount: number;
+          netAmount: number;
+        }>;
       }> = [];
 
       for (const studentId of studentIds) {
@@ -412,7 +445,12 @@ router.post('/invoice/standard', requireAuth, requireRole('BURSAR', 'SCHOOL_ADMI
         const studentFeeGroups: Array<{ group: typeof feeGroups[0]; amount: number }> = [];
 
         for (const group of feeGroups) {
-          if (existingSet.has(`${studentId}_${group.id}`)) continue;
+          if (
+            existingGroupSet.has(`${studentId}_${group.id}`) ||
+            existingItemNameSet.has(`${studentId}_${group.year}_${group.name.trim().toLowerCase()}`)
+          ) {
+            continue;
+          }
 
           let amount = group.amount;
           if (student.classId) {
@@ -425,100 +463,137 @@ router.post('/invoice/standard', requireAuth, requireRole('BURSAR', 'SCHOOL_ADMI
 
         if (studentFeeGroups.length === 0) continue;
 
-        let remainingDiscount = parsedDiscount;
+        const appliedDiscount = Math.min(totalAmount, Math.max(0, Math.round(parsedDiscount * 100) / 100));
+        let remainingDiscount = appliedDiscount;
+        const groupLines: Array<{
+          group: typeof feeGroups[0];
+          amount: number;
+          itemDiscount: number;
+          netAmount: number;
+        }> = [];
+
         for (let i = 0; i < studentFeeGroups.length; i++) {
           const { group, amount } = studentFeeGroups[i];
           let itemDiscount = 0;
-          if (totalAmount > 0) {
-            itemDiscount = Math.round((amount / totalAmount) * parsedDiscount * 100) / 100;
+          if (totalAmount > 0 && appliedDiscount > 0) {
+            itemDiscount = Math.round((amount / totalAmount) * appliedDiscount * 100) / 100;
           }
           if (i === studentFeeGroups.length - 1) {
             itemDiscount = Math.max(0, Math.round(remainingDiscount * 100) / 100);
           }
           remainingDiscount -= itemDiscount;
-
-          const netAmount = Math.max(0, Math.round((amount - itemDiscount) * 100) / 100);
-          const paidAmount = isPaid ? netAmount : 0;
-
-          itemsToCreate.push({
-            studentId,
+          const itemNet = Math.max(0, Math.round((amount - itemDiscount) * 100) / 100);
+          groupLines.push({
             group,
-            amount,
+            amount: Math.round(amount * 100) / 100,
             itemDiscount,
-            netAmount,
-            paidAmount
+            netAmount: itemNet
           });
         }
+
+        const netAmount = Math.max(0, Math.round((totalAmount - appliedDiscount) * 100) / 100);
+        const paidAmount = isPaid ? netAmount : 0;
+
+        studentInvoicesToCreate.push({
+          studentId,
+          totalAmount: Math.round(totalAmount * 100) / 100,
+          totalDiscount: appliedDiscount,
+          netAmount,
+          paidAmount,
+          groups: groupLines
+        });
       }
 
-      if (itemsToCreate.length === 0) {
+      if (studentInvoicesToCreate.length === 0) {
         return { createdCount: 0 };
       }
 
-      // 5. Batch reserve all document sequence numbers in ONE atomic query (eliminates hundreds of DB hits)
-      const docNumbers = await SequenceService.nextDocNos(schoolId, 'INV', itemsToCreate.length, tx as any);
+      // 5. Reserve ONE invoice document number per student
+      const docNumbers = await SequenceService.nextDocNos(schoolId, 'INV', studentInvoicesToCreate.length, tx as any);
 
-      // 6. Create fee records and post ledger entries
-      for (let i = 0; i < itemsToCreate.length; i++) {
-        const item = itemsToCreate[i];
+      // 6. Create ONE consolidated fee invoice record (with lineItems for each fee group) per student
+      for (let i = 0; i < studentInvoicesToCreate.length; i++) {
+        const inv = studentInvoicesToCreate[i];
         const docNo = docNumbers[i];
-        const fullDesc = `[${docNo}] ${description || `${item.group.name} - ${item.group.billingType} ${item.group.year}`}`;
+        const primaryGroup = inv.groups[0].group;
+        const groupNames = inv.groups.map(g => g.group.name.trim()).join(', ');
+        const defaultLabel = inv.groups.length === 1
+          ? `${primaryGroup.name.trim()} - ${primaryGroup.billingType} ${primaryGroup.year}`
+          : `${primaryGroup.billingType} ${primaryGroup.year} Consolidated Fee Invoice (${groupNames})`;
+        const fullDesc = `[${docNo}] ${description || defaultLabel}`;
 
         const fee = await tx.fee.create({
           data: {
-            studentId: item.studentId,
-            feeGroupId: item.group.id,
-            amount: Math.round(item.amount * 100) / 100,
-            discount: item.itemDiscount,
+            studentId: inv.studentId,
+            feeGroupId: primaryGroup.id,
+            amount: inv.totalAmount,
+            discount: inv.totalDiscount,
             vatPercentage: 0,
-            paid: item.paidAmount,
+            paid: inv.paidAmount,
             status: isPaid ? 'paid' : 'unpaid',
-            term: item.group.billingType,
-            year: item.group.year,
-            dueDate: dueDate ? new Date(dueDate) : new Date(item.group.year, 11, 31),
+            term: primaryGroup.billingType,
+            year: primaryGroup.year,
+            dueDate: dueDate ? new Date(dueDate) : new Date(primaryGroup.year, 11, 31),
             description: fullDesc,
-            schoolId
+            isLedger: true,
+            schoolId,
+            lineItems: {
+              create: inv.groups.map(g => ({
+                item: g.group.name.trim(),
+                amount: g.amount,
+                date: new Date()
+              }))
+            }
           }
         });
 
-        // Post AR debit / Income credit for the invoice
-        const arAccountId = item.group.arAccountId || defaultArAccountId;
-        const incomeAccountId = item.group.incomeAccountId || defaultIncomeAccountId;
+        // Post consolidated AR debit and per-fee-group Income credits
+        const studentName = studentMap.get(inv.studentId)?.name || 'Student';
+        const arAccountId = primaryGroup.arAccountId || defaultArAccountId;
+        const creditLines = inv.groups
+          .filter(g => g.netAmount > 0)
+          .map(g => ({
+            accountId: g.group.incomeAccountId || defaultIncomeAccountId,
+            credit: g.netAmount,
+            description: `${g.group.name.trim()} — ${studentName} [${docNo}]`,
+            studentId: inv.studentId
+          }));
 
-        await LedgerService.postEntry({
-          schoolId,
-          date: new Date(),
-          description: `Invoice: ${description || `${item.group.name} - ${item.group.billingType} ${item.group.year}`}`,
-          sourceType: 'fee_invoice',
-          sourceId: fee.id,
-          lines: [
-            { accountId: arAccountId, debit: item.netAmount, description: 'Student AR — fee billed', studentId: item.studentId },
-            { accountId: incomeAccountId, credit: item.netAmount, description: item.group.name }
-          ],
-          tx
-        });
+        if (inv.netAmount > 0 && creditLines.length > 0) {
+          await LedgerService.postEntry({
+            schoolId,
+            date: new Date(),
+            description: `Fee Invoice [${docNo}] — ${studentName} (${groupNames})`,
+            sourceType: 'fee_invoice',
+            sourceId: fee.id,
+            lines: [
+              { accountId: arAccountId, debit: inv.netAmount, description: `Fee Invoice [${docNo}] — ${studentName} (${groupNames})`, studentId: inv.studentId },
+              ...creditLines
+            ],
+            tx
+          });
+        }
 
-        if (isPaid && paymentMethod && cashAccountId) {
+        if (isPaid && paymentMethod && cashAccountId && inv.paidAmount > 0) {
           const payment = await tx.studentPayment.create({
             data: {
-              studentId: item.studentId,
+              studentId: inv.studentId,
               feeId: fee.id,
-              amount: item.paidAmount,
+              amount: inv.paidAmount,
               paymentMode: paymentMethod,
               status: 'Commit',
               schoolId
             }
           });
-          // Post Cash debit / AR credit
           const payJe = await LedgerService.postEntry({
             schoolId,
             date: new Date(),
-            description: `Payment: ${description || item.group.name}`,
+            description: `Payment [${docNo}]: ${description || defaultLabel}`,
             sourceType: 'fee_payment',
             sourceId: payment.id,
             lines: [
-              { accountId: cashAccountId, debit: item.paidAmount, description: paymentMethod, studentId: item.studentId },
-              { accountId: arAccountId, credit: item.paidAmount, description: 'Reduce AR', studentId: item.studentId }
+              { accountId: cashAccountId, debit: inv.paidAmount, description: paymentMethod, studentId: inv.studentId },
+              { accountId: arAccountId, credit: inv.paidAmount, description: 'Reduce AR', studentId: inv.studentId }
             ],
             tx
           });
@@ -530,7 +605,7 @@ router.post('/invoice/standard', requireAuth, requireRole('BURSAR', 'SCHOOL_ADMI
       return { createdCount };
     }, { timeout: 120000, maxWait: 20000 });
 
-    res.json({ success: true, message: `Successfully created ${results.createdCount} fee records.` });
+    res.json({ success: true, count: results.createdCount, message: `Successfully created ${results.createdCount} consolidated student invoice(s).` });
   } catch (error: any) {
     res.status(500).json({ error: 'Invoicing failed: ' + error.message });
   }
@@ -556,9 +631,9 @@ router.post('/invoice/custom', requireAuth, requireRole('BURSAR', 'SCHOOL_ADMIN'
       const isPaid = paymentStatus === 'paid';
 
       // 1. Resolve default accounts once before loop
-      const arAccountId = group.arAccountId || (await getAccountId(schoolId, '1210', tx as any));
-      const incomeAccountId = group.incomeAccountId || (await getAccountId(schoolId, '5100', tx as any));
-      const cashAccountId = (isPaid && paymentMethod) ? await getAccountId(schoolId, '1100', tx as any) : null;
+      const arAccountId = group.arAccountId || (await getAccountId(schoolId, '1100', tx as any));
+      const incomeAccountId = group.incomeAccountId || (await getAccountId(schoolId, '4010', tx as any));
+      const cashAccountId = (isPaid && paymentMethod) ? await resolveCashOrBankAccountId(schoolId, paymentMethod, tx as any) : null;
 
       // 2. Batch reserve document sequence numbers in one query
       const docNumbers = await SequenceService.nextDocNos(schoolId, 'INV', studentIds.length, tx as any);
@@ -889,6 +964,288 @@ router.delete('/bulk-invoices/:id', requireAuth, requireRole('BURSAR', 'SCHOOL_A
   }
 });
 
+export function getConsolidationTermKey(term?: string | null): string {
+  const raw = (term || 'Term 1').trim().toLowerCase();
+  if (raw === '2' || raw === 'term 2' || raw === 'semester 2') return 'term_2';
+  if (raw === '3' || raw === 'term 3') return 'term_3';
+  return 'term_1';
+}
+
+export function cleanFeeItemLabel(rawName?: string | null, fallback?: string | null): string {
+  const source = (rawName || fallback || 'School Fee').trim();
+  const stripped = source
+    .replace(/^\[INV-[^\]]+\]\s*/i, '')
+    .replace(/\s*-\s*(Termly|Term\s*\d+|Annual|Monthly|Once[-\s]?Off)\s*\d*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return stripped || 'School Fee';
+}
+
+export function buildConsolidatedStudentInvoices(fees: any[], studentInvoices: any[] = []) {
+  const groupedFeesMap = new Map<string, any[]>();
+  for (const f of fees) {
+    const yearVal = f.year || new Date(f.createdAt).getFullYear();
+    const groupKey = `${f.studentId}__${getConsolidationTermKey(f.term)}__${yearVal}`;
+    const list = groupedFeesMap.get(groupKey) || [];
+    list.push(f);
+    groupedFeesMap.set(groupKey, list);
+  }
+
+  const studentInvoicesByGroup = new Map<string, any[]>();
+  for (const si of studentInvoices) {
+    const yearVal = si.year || new Date(si.createdAt).getFullYear();
+    const groupKey = `${si.studentId}__${getConsolidationTermKey(si.term)}__${yearVal}`;
+    const list = studentInvoicesByGroup.get(groupKey) || [];
+    list.push(si);
+    studentInvoicesByGroup.set(groupKey, list);
+  }
+
+  const allGroupKeys = new Set<string>([
+    ...groupedFeesMap.keys(),
+    ...studentInvoicesByGroup.keys()
+  ]);
+
+  const consolidated: any[] = [];
+
+  for (const groupKey of allGroupKeys) {
+    const group = groupedFeesMap.get(groupKey) || [];
+    const matchingSIs = studentInvoicesByGroup.get(groupKey) || [];
+
+    if (group.length > 0) {
+      const sortedGroup = [...group].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      const primary = sortedGroup[0];
+      let totalAmount = 0;
+      let totalDiscount = 0;
+      let groupPaidSum = 0;
+      const combinedPayments: any[] = [];
+      const seenPaymentIds = new Set<string>();
+      const invoiceItems: Array<{ id: string; item: string; name: string; description: string; amount: number; paid: number; balance: number; date: any }> = [];
+      let extractedDocNo: string | null = null;
+
+      for (const f of sortedGroup) {
+        const fAmt = Math.round((f.amount || 0) * 100) / 100;
+        const fDisc = Math.round((f.discount || 0) * 100) / 100;
+        const fPaid = Math.round((f.paid || 0) * 100) / 100;
+
+        totalAmount = Math.round((totalAmount + fAmt) * 100) / 100;
+        totalDiscount = Math.round((totalDiscount + fDisc) * 100) / 100;
+        groupPaidSum = Math.round((groupPaidSum + fPaid) * 100) / 100;
+
+        if (Array.isArray(f.payments)) {
+          for (const p of f.payments) {
+            if (p.id && !seenPaymentIds.has(p.id)) {
+              seenPaymentIds.add(p.id);
+              combinedPayments.push(p);
+            }
+          }
+        }
+
+        const docMatch = f.description?.match(/^\[(INV-[^\]]+)\]/i);
+        if (docMatch && !extractedDocNo) {
+          extractedDocNo = docMatch[1].toUpperCase();
+        }
+
+        if (f.lineItems && f.lineItems.length > 0) {
+          const lineTotal = f.lineItems.reduce((s: number, li: any) => s + (li.amount || 0), 0) || 1;
+          let remPaid = fPaid;
+          f.lineItems.forEach((li: any, idx: number) => {
+            const label = cleanFeeItemLabel(li.item, f.feeGroup?.name);
+            const liAmt = Math.round((li.amount || 0) * 100) / 100;
+            const liPaid = idx === f.lineItems.length - 1
+              ? Math.max(0, Math.round(remPaid * 100) / 100)
+              : Math.min(liAmt, Math.round(((liAmt / lineTotal) * fPaid) * 100) / 100);
+            remPaid -= liPaid;
+            invoiceItems.push({
+              id: li.id,
+              item: label,
+              name: label,
+              description: label,
+              amount: liAmt,
+              paid: liPaid,
+              balance: Math.max(0, Math.round((liAmt - liPaid) * 100) / 100),
+              date: li.date || f.createdAt
+            });
+          });
+        } else {
+          const cleanDesc = (f.description || '').replace(/^\[INV-[^\]]+\]\s*/i, '').trim();
+          const label = cleanFeeItemLabel(f.feeGroup?.name, cleanDesc || `${f.term} Fee`);
+          const netItemAmt = Math.max(0, Math.round((fAmt - fDisc) * 100) / 100);
+          const itemPaid = Math.min(netItemAmt, fPaid);
+          invoiceItems.push({
+            id: f.id,
+            item: label,
+            name: label,
+            description: cleanDesc || label,
+            amount: fAmt,
+            paid: itemPaid,
+            balance: Math.max(0, Math.round((netItemAmt - itemPaid) * 100) / 100),
+            date: f.createdAt
+          });
+        }
+      }
+
+      const existingItemNames = new Set(invoiceItems.map(i => i.name.toLowerCase()));
+      let extraSiPaid = 0;
+      for (const si of matchingSIs) {
+        const isBoardingDup = si.sourceModule === 'boarding' && Array.from(existingItemNames).some(n => n.includes('boarding'));
+        if (isBoardingDup) continue;
+
+        const siItems = si.items || [];
+        let addedFromSi = false;
+        for (const it of siItems) {
+          const label = cleanFeeItemLabel(it.description, si.sourceModule || 'Fee Item');
+          if (!existingItemNames.has(label.toLowerCase())) {
+            const amt = Math.round((it.totalAmount || 0) * 100) / 100;
+            invoiceItems.push({
+              id: it.id,
+              item: label,
+              name: label,
+              description: it.description || label,
+              amount: amt,
+              paid: 0,
+              balance: amt,
+              date: si.createdAt
+            });
+            totalAmount = Math.round((totalAmount + amt) * 100) / 100;
+            existingItemNames.add(label.toLowerCase());
+            addedFromSi = true;
+          }
+        }
+        if (addedFromSi && Array.isArray(si.allocations)) {
+          extraSiPaid += si.allocations.reduce((s: number, a: any) => s + (a.allocatedAmount || 0), 0);
+        }
+      }
+
+      invoiceItems.sort((a, b) => {
+        const aL = a.name.toLowerCase();
+        const bL = b.name.toLowerCase();
+        const aP = aL.includes('tuition') ? 0 : aL.includes('boarding') ? 1 : 2;
+        const bP = bL.includes('tuition') ? 0 : bL.includes('boarding') ? 1 : 2;
+        return aP - bP;
+      });
+
+      const groupPaymentsSum = Math.round(combinedPayments.reduce((s, p) => s + (p.amount || 0), 0) * 100) / 100;
+      const netAmount = Math.max(0, Math.round((totalAmount - totalDiscount) * 100) / 100);
+      const totalPaid = Math.min(
+        netAmount > 0 ? Math.max(netAmount, groupPaymentsSum) : groupPaymentsSum,
+        Math.round((Math.max(groupPaidSum, groupPaymentsSum) + extraSiPaid) * 100) / 100
+      );
+      const balance = Math.max(0, Math.round((netAmount - totalPaid) * 100) / 100);
+
+      // If the consolidated invoice is fully settled, ensure each item reflects full settlement
+      if (balance <= 0) {
+        for (const it of invoiceItems) {
+          it.paid = it.amount;
+          it.balance = 0;
+        }
+      }
+
+      const status = balance <= 0 ? 'paid' : (totalPaid > 0 ? 'partial' : (primary.status || 'unpaid'));
+      const invoiceNumber = extractedDocNo || `INV-${primary.id.slice(-6).toUpperCase()}`;
+      const itemNames = invoiceItems.map(i => i.name).join(', ');
+      const displayTerm = primary.term || 'Termly';
+      const displayYear = primary.year || new Date(primary.createdAt).getFullYear();
+      const consolidatedDesc = invoiceItems.length > 1
+        ? `[${invoiceNumber}] ${displayTerm} ${displayYear} Consolidated Fee Invoice (${itemNames})`
+        : (primary.description || `[${invoiceNumber}] ${itemNames}`);
+
+      consolidated.push({
+        ...primary,
+        id: primary.id,
+        invoiceNumber,
+        feeIds: sortedGroup.map(g => g.id),
+        studentId: primary.studentId,
+        studentName: primary.student?.name,
+        student: primary.student,
+        term: displayTerm,
+        year: displayYear,
+        amount: totalAmount,
+        totalBilled: totalAmount,
+        billed: totalAmount,
+        discount: totalDiscount,
+        paid: totalPaid,
+        totalPaid,
+        balance,
+        status,
+        dueDate: primary.dueDate,
+        createdAt: primary.createdAt,
+        description: consolidatedDesc,
+        feeGroup: {
+          name: invoiceItems.length > 1 ? `${invoiceItems.length} Fee Items (${itemNames})` : (invoiceItems[0]?.name || 'School Fees')
+        },
+        items: invoiceItems,
+        lineItems: invoiceItems,
+        payments: combinedPayments
+      });
+    } else if (matchingSIs.length > 0) {
+      const sortedSIs = [...matchingSIs].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      const primary = sortedSIs[0];
+      let totalAmount = 0;
+      let totalPaid = 0;
+      const invoiceItems: Array<{ id: string; item: string; name: string; description: string; amount: number; paid: number; balance: number; date: any }> = [];
+
+      for (const si of sortedSIs) {
+        totalAmount = Math.round((totalAmount + (si.totalAmount || 0)) * 100) / 100;
+        const paidAllocated = (si.allocations || []).reduce((s: number, a: any) => s + (a.allocatedAmount || 0), 0);
+        totalPaid = Math.round((totalPaid + paidAllocated) * 100) / 100;
+        for (const it of (si.items || [])) {
+          const label = cleanFeeItemLabel(it.description, si.sourceModule || 'Fee Item');
+          const amt = Math.round((it.totalAmount || 0) * 100) / 100;
+          invoiceItems.push({
+            id: it.id,
+            item: label,
+            name: label,
+            description: it.description || label,
+            amount: amt,
+            paid: Math.min(amt, paidAllocated),
+            balance: Math.max(0, Math.round((amt - Math.min(amt, paidAllocated)) * 100) / 100),
+            date: si.createdAt
+          });
+        }
+      }
+
+      const balance = Math.max(0, Math.round((totalAmount - totalPaid) * 100) / 100);
+      const status = balance <= 0 ? 'paid' : (totalPaid > 0 ? 'partial' : 'unpaid');
+      const invoiceNumber = primary.invoiceNumber || `INV-${primary.id.slice(-6).toUpperCase()}`;
+      const itemNames = invoiceItems.map(i => i.name).join(', ');
+      const displayTerm = primary.term || 'Term 1';
+      const displayYear = primary.year || new Date(primary.createdAt).getFullYear();
+
+      consolidated.push({
+        id: primary.id,
+        invoiceNumber,
+        feeIds: sortedSIs.map(s => s.id),
+        studentId: primary.studentId,
+        studentName: primary.student?.name,
+        student: primary.student,
+        term: displayTerm,
+        year: displayYear,
+        amount: totalAmount,
+        totalBilled: totalAmount,
+        billed: totalAmount,
+        discount: 0,
+        vatPercentage: 0,
+        paid: totalPaid,
+        totalPaid,
+        balance,
+        dueDate: primary.dueDate || primary.createdAt,
+        status,
+        description: invoiceItems.length > 1
+          ? `[${invoiceNumber}] ${displayTerm} ${displayYear} Consolidated Fee Invoice (${itemNames})`
+          : `[${invoiceNumber}] ${invoiceItems[0]?.description || invoiceNumber}`,
+        createdAt: primary.createdAt,
+        updatedAt: primary.updatedAt,
+        feeGroup: { name: primary.sourceModule || 'Fee Invoicing' },
+        items: invoiceItems,
+        lineItems: invoiceItems,
+        payments: []
+      });
+    }
+  }
+
+  return consolidated.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
 /**
  * @route   GET /api/fees/invoices
  * @desc    [BURSAR/ADMIN] Retrieve all invoices (Fees) with student details and payments
@@ -902,6 +1259,7 @@ router.get('/invoices', requireAuth, requireRole('BURSAR', 'SCHOOL_ADMIN'), asyn
         include: {
           student: { select: { id: true, studentId: true, name: true, class: { select: { name: true } } } },
           feeGroup: { select: { name: true } },
+          lineItems: true,
           payments: { select: { id: true, amount: true, date: true, paymentMode: true, reference: true } }
         },
         orderBy: { createdAt: 'desc' }
@@ -917,46 +1275,8 @@ router.get('/invoices', requireAuth, requireRole('BURSAR', 'SCHOOL_ADMIN'), asyn
       })
     ]);
 
-    const feeIds = new Set(fees.map(f => f.id));
-    const formattedFees = fees.map(f => {
-      const paymentsSum = f.payments.reduce((s, p) => s + (p.amount || 0), 0);
-      const effectivePaid = Math.max(f.paid, paymentsSum);
-      const discount = f.discount || 0;
-      const netAmount = Math.max(0, f.amount - discount);
-      const status = effectivePaid >= netAmount ? 'paid' : (effectivePaid > 0 ? 'partial' : f.status);
-
-      return {
-        ...f,
-        paid: effectivePaid,
-        status
-      };
-    });
-
-    const formattedInvoices = studentInvoices
-      .filter(si => !feeIds.has(si.id) && !fees.some(f => f.description?.includes(si.invoiceNumber)))
-      .map(si => {
-        const paidAllocated = si.allocations.reduce((s, a) => s + (a.allocatedAmount || 0), 0);
-        return {
-          id: si.id,
-          studentId: si.studentId,
-          term: si.term || 'Term 1',
-          year: si.year || new Date(si.createdAt).getFullYear(),
-          amount: si.totalAmount,
-          discount: 0,
-          vatPercentage: 0,
-          paid: paidAllocated,
-          dueDate: si.dueDate || si.createdAt,
-          status: si.status === 'posted' ? (paidAllocated > 0 ? 'partial' : 'unpaid') : si.status,
-          description: si.items[0]?.description || `Invoice ${si.invoiceNumber}`,
-          createdAt: si.createdAt,
-          updatedAt: si.updatedAt,
-          student: si.student,
-          feeGroup: { name: si.sourceModule || 'Fee Invoicing' },
-          payments: []
-        };
-      });
-
-    res.json([...formattedFees, ...formattedInvoices]);
+    const consolidatedInvoices = buildConsolidatedStudentInvoices(fees, studentInvoices);
+    res.json(consolidatedInvoices);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch invoices' });
   }
@@ -964,7 +1284,7 @@ router.get('/invoices', requireAuth, requireRole('BURSAR', 'SCHOOL_ADMIN'), asyn
 
 /**
  * @route   POST /api/fees/invoices/:id/pay
- * @desc    [BURSAR/ADMIN] Record a payment against an invoice
+ * @desc    [BURSAR/ADMIN] Record a payment against an invoice (supports consolidated multi-fee-group invoices)
  */
 router.post('/invoices/:id/pay', requireAuth, requireRole('BURSAR', 'SCHOOL_ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
@@ -987,16 +1307,31 @@ router.post('/invoices/:id/pay', requireAuth, requireRole('BURSAR', 'SCHOOL_ADMI
       }
     }
 
-    // Resolve account IDs before entering the transaction
-    // (avoids repeated lookups; will throw if CoA not seeded)
     const [cashAccountId, arAccountId] = await Promise.all([
-      getAccountId(schoolId, '1100', prisma), // Cash on Hand (default)
-      getAccountId(schoolId, '1210', prisma)  // Student Accounts Receivable
+      resolveCashOrBankAccountId(schoolId, method, prisma),
+      getAccountId(schoolId, '1100', prisma)  // Student Debtors Control (AR)
     ]);
 
     const result = await prisma.$transaction(async (tx) => {
-      const fee = await tx.fee.findFirst({ where: { id: feeId, schoolId } });
+      const fee = await tx.fee.findFirst({ where: { id: feeId, schoolId }, include: { student: { select: { name: true } } } });
       if (!fee) return null;
+
+      // Also fetch all sibling fee records in the same consolidated (studentId, normalized term, year) invoice
+      const targetTermKey = getConsolidationTermKey(fee.term);
+      const candidateSiblingFees = await tx.fee.findMany({
+        where: {
+          schoolId,
+          studentId: fee.studentId,
+          year: fee.year
+        },
+        orderBy: { createdAt: 'asc' }
+      });
+      const siblingFees = candidateSiblingFees.filter(sf => getConsolidationTermKey(sf.term) === targetTermKey);
+
+      const orderedFees = [
+        fee,
+        ...siblingFees.filter(sf => sf.id !== fee.id)
+      ];
 
       const payment = await tx.studentPayment.create({
         data: {
@@ -1011,23 +1346,46 @@ router.post('/invoices/:id/pay', requireAuth, requireRole('BURSAR', 'SCHOOL_ADMI
         }
       });
 
-      const updatedPaid = Math.round((fee.paid + paymentAmount) * 100) / 100;
-      const netAmount = Math.max(0, Math.round((fee.amount - fee.discount) * 100) / 100);
+      // Distribute payment across the consolidated invoice's underlying Fee record(s)
+      let remainingToAllocate = paymentAmount;
+      let updatedPrimaryFee = fee;
 
-      let newStatus = fee.status;
-      if (updatedPaid >= netAmount) newStatus = 'paid';
-      else if (updatedPaid > 0) newStatus = 'partial';
+      for (let idx = 0; idx < orderedFees.length; idx++) {
+        const target = orderedFees[idx];
+        const netTarget = Math.max(0, Math.round((target.amount - (target.discount || 0)) * 100) / 100);
+        const unpaidTarget = Math.max(0, Math.round((netTarget - (target.paid || 0)) * 100) / 100);
+        if (unpaidTarget <= 0 && idx < orderedFees.length - 1) continue;
 
-      const updatedFee = await tx.fee.update({
-        where: { id: fee.id },
-        data: { paid: updatedPaid, status: newStatus }
-      });
+        const allocate = idx === orderedFees.length - 1
+          ? Math.round(remainingToAllocate * 100) / 100
+          : Math.min(unpaidTarget, Math.round(remainingToAllocate * 100) / 100);
+
+        if (allocate <= 0) break;
+
+        remainingToAllocate = Math.max(0, Math.round((remainingToAllocate - allocate) * 100) / 100);
+        const newPaid = Math.round(((target.paid || 0) + allocate) * 100) / 100;
+        let newStatus = target.status;
+        if (newPaid >= netTarget) newStatus = 'paid';
+        else if (newPaid > 0) newStatus = 'partial';
+
+        const updatedRec = await tx.fee.update({
+          where: { id: target.id },
+          data: { paid: newPaid, status: newStatus }
+        });
+        if (target.id === fee.id) {
+          updatedPrimaryFee = { ...updatedRec, student: fee.student };
+        }
+        if (remainingToAllocate <= 0) break;
+      }
 
       // Post double-entry: Cash/Bank DR / Student AR CR
+      const docMatch = fee.description?.match(/^\[(INV-[^\]]+)\]/i);
+      const invRef = docMatch ? docMatch[1].toUpperCase() : `INV-${fee.id.slice(-6).toUpperCase()}`;
+      const studentLabel = (fee as any).student?.name || 'Student';
       const je = await LedgerService.postEntry({
         schoolId,
         date: new Date(date || new Date()),
-        description: description || `Fee payment — ${method}`,
+        description: description || `Fee Payment [${invRef}] — ${studentLabel} (${method})`,
         sourceType: 'fee_payment',
         sourceId: payment.id,
         createdByUserId: req.user!.id,
@@ -1035,33 +1393,49 @@ router.post('/invoices/:id/pay', requireAuth, requireRole('BURSAR', 'SCHOOL_ADMI
           {
             accountId: cashAccountId,
             debit: paymentAmount,
-            description: `Payment via ${method}`,
+            description: `Fee Payment [${invRef}] — ${studentLabel} (${method})`,
             studentId: fee.studentId
           },
           {
             accountId: arAccountId,
             credit: paymentAmount,
-            description: 'Reduce student AR',
+            description: `Reduce Student AR [${invRef}] — ${studentLabel}`,
             studentId: fee.studentId
           }
         ],
         tx
       });
 
-      // Back-reference: link payment record to its journal entry
       await tx.studentPayment.update({
         where: { id: payment.id },
         data: { journalEntryId: je.id }
       });
 
       return {
-        updatedFee,
+        updatedFee: updatedPrimaryFee,
         payment,
         oldState: { paid: fee.paid, status: fee.status }
       };
     });
 
     if (!result) return res.status(404).json({ error: 'Invoice not found' });
+
+    // Sync any active PaymentPlan for this student with the updated Fee invoice
+    try {
+      const studentPlans = await prisma.paymentPlan.findMany({
+        where: { schoolId, studentId: result.updatedFee.studentId },
+        include: {
+          installments: { orderBy: { dueDate: 'asc' } },
+          student: { select: { id: true, name: true, studentId: true, class: { select: { name: true } } } },
+          parentUser: { select: { name: true, email: true } }
+        }
+      });
+      for (const sp of studentPlans) {
+        await reconcilePlanWithStudentInvoices(sp, schoolId);
+      }
+    } catch (syncErr) {
+      console.warn('Payment plan reconciliation after invoice payment warning:', syncErr);
+    }
 
     // Audit log AFTER the transaction committed
     await logAction(req, 'RECORD_PAYMENT', 'Fee', feeId, {
@@ -1196,8 +1570,8 @@ router.post('/ledger', requireAuth, requireRole('BURSAR', 'SCHOOL_ADMIN'), async
       });
 
       // Post to Ledger
-      const arAccountId = reqArAccountId || (await getAccountId(schoolId, '1210', tx as any));
-      const incomeAccountId = reqIncomeAccountId || (await getAccountId(schoolId, '5100', tx as any));
+      const arAccountId = reqArAccountId || (await getAccountId(schoolId, '1100', tx as any));
+      const incomeAccountId = reqIncomeAccountId || (await getAccountId(schoolId, '4010', tx as any));
 
       await LedgerService.postEntry({
         schoolId,
@@ -1228,47 +1602,30 @@ router.post('/ledger', requireAuth, requireRole('BURSAR', 'SCHOOL_ADMIN'), async
 router.get('/ledgers', requireAuth, requireRole('BURSAR', 'SCHOOL_ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const schoolId = req.user!.schoolId!;
-    const fees = await prisma.fee.findMany({
-      where: { schoolId },
-      include: {
-        student: { select: { id: true, studentId: true, name: true, class: { select: { name: true } } } },
-        lineItems: true,
-        payments: { select: { id: true, amount: true, date: true, paymentMode: true } }
-      },
-      orderBy: { createdAt: 'desc' }
-    });
+    const [fees, studentInvoices] = await Promise.all([
+      prisma.fee.findMany({
+        where: { schoolId },
+        include: {
+          student: { select: { id: true, studentId: true, name: true, class: { select: { name: true } } } },
+          feeGroup: { select: { name: true } },
+          lineItems: true,
+          payments: { select: { id: true, amount: true, date: true, paymentMode: true, reference: true } }
+        },
+        orderBy: { createdAt: 'desc' }
+      }),
+      prisma.studentInvoice.findMany({
+        where: { schoolId },
+        include: {
+          student: { select: { id: true, studentId: true, name: true, class: { select: { name: true } } } },
+          items: true,
+          allocations: true
+        },
+        orderBy: { createdAt: 'desc' }
+      })
+    ]);
 
-    const formattedLedgers = fees.map(f => {
-      const discount = f.discount || 0;
-      const netDue = Math.max(0, f.amount - discount);
-      const paymentsSum = f.payments?.reduce((s, p) => s + (p.amount || 0), 0) || 0;
-      const effectivePaid = Math.max(f.paid, paymentsSum);
-      const balance = Math.max(0, netDue - effectivePaid);
-      const status = effectivePaid >= netDue ? 'paid' : (effectivePaid > 0 ? 'partial' : f.status);
-
-      return {
-        id: f.id,
-        description: f.description || 'General Tuition & Boarding Ledger',
-        studentId: f.studentId,
-        studentName: f.student?.name,
-        student: f.student,
-        dueDate: f.dueDate,
-        discount,
-        status,
-        createdAt: f.createdAt,
-        amount: f.amount,
-        totalBilled: f.amount,
-        billed: f.amount,
-        totalPaid: effectivePaid,
-        paid: effectivePaid,
-        balance,
-        lineItems: f.lineItems && f.lineItems.length > 0 ? f.lineItems : [
-          { id: `li_${f.id}`, item: f.description || 'Tuition Fee Debit', amount: f.amount, date: f.createdAt }
-        ]
-      };
-    });
-
-    res.json(formattedLedgers);
+    const consolidatedLedgers = buildConsolidatedStudentInvoices(fees, studentInvoices);
+    res.json(consolidatedLedgers);
   } catch (error: any) {
     console.error('Failed to fetch ledgers:', error);
     res.status(500).json({ error: 'Failed to fetch ledgers' });
@@ -1305,6 +1662,11 @@ router.get('/parent-summary', requireAuth, async (req: AuthRequest, res: Respons
         }
         studentId = firstLink.studentId;
       } else {
+        const resolvedStudent = await prisma.student.findFirst({
+          where: { OR: [{ id: studentId }, { studentId: studentId }] },
+          select: { id: true }
+        });
+        if (resolvedStudent) studentId = resolvedStudent.id;
         const link = await prisma.parentStudent.findFirst({
           where: { parentId: parent.id, studentId, status: { in: ['APPROVED', 'PENDING'] } }
         });
@@ -1365,7 +1727,7 @@ router.get('/parent-summary', requireAuth, async (req: AuthRequest, res: Respons
     const receipts = await prisma.receipt.findMany({ where: { studentId: student.id, schoolId }, orderBy: { createdAt: 'desc' } });
     const fees = await prisma.fee.findMany({
       where: { studentId: student.id, schoolId },
-      include: { feeGroup: true },
+      include: { feeGroup: true, lineItems: true },
       orderBy: { dueDate: 'asc' }
     });
 
@@ -1437,32 +1799,81 @@ router.get('/parent-summary', requireAuth, async (req: AuthRequest, res: Respons
       }
     }
 
-    // Category Breakdown (Tuition, Boarding, Exam, Library, General, Tuckshop Topup cross-ref)
-    const categoryMap: Record<string, { name: string; billed: number; paid: number; balance: number }> = {
-      Tuition: { name: 'Tuition Fees', billed: 0, paid: 0, balance: 0 },
-      Boarding: { name: 'Boarding & Hostel', billed: 0, paid: 0, balance: 0 },
-      Exam: { name: 'Examination & Assessment', billed: 0, paid: 0, balance: 0 },
-      Library: { name: 'Library & Learning Media', billed: 0, paid: 0, balance: 0 },
-      General: { name: 'General & Development Levies', billed: 0, paid: 0, balance: 0 }
+    // Dynamic System Fee Breakdown (uses actual FeeGroup names, FeeLineItems, and Invoice Items from the system)
+    const categoryMap = new Map<string, { name: string; billed: number; paid: number; balance: number }>();
+
+    const addToCategory = (rawName: string, billedAmt: number, paidAmt: number) => {
+      const cleanName = (rawName || 'General School Fee')
+        .replace(/^\[INV-[^\]]+\]\s*/i, '')
+        .replace(/\s*-\s*(Termly|Term\s*\d+|Annual|Monthly|Once[-\s]?Off)\s*\d*$/i, '')
+        .trim() || 'General School Fee';
+      const key = cleanName.toLowerCase();
+      const existing = categoryMap.get(key) || { name: cleanName, billed: 0, paid: 0, balance: 0 };
+      const nextBilled = Math.round((existing.billed + billedAmt) * 100) / 100;
+      const nextPaid = Math.round((existing.paid + paidAmt) * 100) / 100;
+      const nextBalance = Math.max(0, Math.round((nextBilled - nextPaid) * 100) / 100);
+      categoryMap.set(key, {
+        name: existing.name,
+        billed: nextBilled,
+        paid: nextPaid,
+        balance: nextBalance
+      });
     };
 
     for (const f of fees) {
-      const text = `${f.term} ${f.description || ''} ${f.feeGroup?.name || ''}`.toLowerCase();
-      let cat = 'General';
-      if (text.includes('board') || text.includes('hostel')) cat = 'Boarding';
-      else if (text.includes('exam') || text.includes('cambridge') || text.includes('zimsec')) cat = 'Exam';
-      else if (text.includes('librar') || text.includes('book')) cat = 'Library';
-      else if (text.includes('tuit') || text.includes('term') || text.includes('school fee')) cat = 'Tuition';
-
-      categoryMap[cat].billed = Math.round((categoryMap[cat].billed + f.amount) * 100) / 100;
-      categoryMap[cat].paid = Math.round((categoryMap[cat].paid + f.paid) * 100) / 100;
-      categoryMap[cat].balance = Math.round((categoryMap[cat].balance + Math.max(0, f.amount - f.paid)) * 100) / 100;
+      const netBilled = Math.max(0, Math.round((f.amount - (f.discount || 0)) * 100) / 100);
+      if (f.isLedger && f.lineItems && f.lineItems.length > 0) {
+        const lineTotal = f.lineItems.reduce((s, li) => s + (li.amount || 0), 0) || 1;
+        let remainingPaid = f.paid || 0;
+        f.lineItems.forEach((li, idx) => {
+          const itemBilled = Math.round((li.amount || 0) * 100) / 100;
+          const itemPaid = idx === f.lineItems.length - 1
+            ? Math.max(0, Math.round(remainingPaid * 100) / 100)
+            : Math.min(itemBilled, Math.round(((itemBilled / lineTotal) * (f.paid || 0)) * 100) / 100);
+          remainingPaid -= itemPaid;
+          addToCategory(li.item || f.description || f.term, itemBilled, itemPaid);
+        });
+      } else {
+        const catName = f.feeGroup?.name?.trim() || f.description || `${f.term} School Fees`;
+        addToCategory(catName, netBilled, f.paid || 0);
+      }
     }
 
-    const categoriesList = Object.values(categoryMap).filter(c => c.billed > 0 || c.balance > 0);
-    if (categoriesList.length === 0) {
-      categoriesList.push({ name: 'Tuition Fees', billed: totalBilled, paid: totalPaid, balance: totalBalanceDue });
+    for (const inv of studentInvoices) {
+      const invAllocatedPaid = inv.allocations.reduce((s, al) => s + al.allocatedAmount, 0);
+      if (inv.items && inv.items.length > 0) {
+        const itemsTotal = inv.items.reduce((s, it) => s + (it.totalAmount || 0), 0) || 1;
+        let remainingPaid = invAllocatedPaid;
+        inv.items.forEach((it, idx) => {
+          const itemBilled = Math.round((it.totalAmount || 0) * 100) / 100;
+          const itemPaid = idx === inv.items.length - 1
+            ? Math.max(0, Math.round(remainingPaid * 100) / 100)
+            : Math.min(itemBilled, Math.round(((itemBilled / itemsTotal) * invAllocatedPaid) * 100) / 100);
+          remainingPaid -= itemPaid;
+          addToCategory(it.description || inv.sourceModule || 'Invoice Item', itemBilled, itemPaid);
+        });
+      } else {
+        const label = inv.sourceModule ? `${inv.sourceModule.charAt(0).toUpperCase() + inv.sourceModule.slice(1)} Fees` : `${inv.term || 'Term'} Invoice`;
+        addToCategory(label, inv.totalAmount, invAllocatedPaid);
+      }
     }
+
+    // Account for any unallocated direct receipts across categories with outstanding balances
+    if (directReceiptsPaid > 0 && categoryMap.size > 0) {
+      let unallocated = directReceiptsPaid;
+      for (const [key, cat] of categoryMap.entries()) {
+        if (unallocated <= 0) break;
+        if (cat.balance > 0) {
+          const apply = Math.min(cat.balance, unallocated);
+          cat.paid = Math.round((cat.paid + apply) * 100) / 100;
+          cat.balance = Math.max(0, Math.round((cat.billed - cat.paid) * 100) / 100);
+          unallocated = Math.round((unallocated - apply) * 100) / 100;
+          categoryMap.set(key, cat);
+        }
+      }
+    }
+
+    const categoriesList = Array.from(categoryMap.values()).filter(c => c.billed > 0 || c.balance > 0);
 
     // Cross-reference Tuckshop topup
     const tuckshopCrossReference = {
@@ -1475,27 +1886,101 @@ router.get('/parent-summary', requireAuth, async (req: AuthRequest, res: Respons
         : `Sufficient balance ($${walletBalance.toFixed(2)}).`
     };
 
-    // Tab 2: Invoices (sorted newest first)
-    const formattedInvoices = fees.map(f => {
-      const bal = Math.max(0, Math.round((f.amount - f.paid) * 100) / 100);
-      let status = f.status;
+    // Tab 2: Invoices — consolidate all fee groups billed for the same term/session into one invoice
+    const parentGroupedFees = new Map<string, typeof fees>();
+    for (const f of fees) {
+      const key = `${getConsolidationTermKey(f.term)}__${f.year || new Date(f.createdAt).getFullYear()}`;
+      const group = parentGroupedFees.get(key) || [];
+      group.push(f);
+      parentGroupedFees.set(key, group);
+    }
+
+    const formattedInvoices = Array.from(parentGroupedFees.values()).map(group => {
+      // Sort newest first so latest invoice number / due date takes precedence
+      const sortedGroup = [...group].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      const primary = sortedGroup[0];
+
+      let totalAmount = 0;
+      let totalPaid = 0;
+      let extractedDocNo: string | null = null;
+      const items: Array<{ id: string; name: string; description: string; amount: number; paid: number; balance: number }> = [];
+
+      // List fee groups in chronological or logical order
+      const chronological = [...group].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+      for (const f of chronological) {
+        const netAmt = Math.max(0, Math.round(((f.amount || 0) - (f.discount || 0)) * 100) / 100);
+        const fPaid = Math.round((f.paid || 0) * 100) / 100;
+        totalAmount = Math.round((totalAmount + netAmt) * 100) / 100;
+        totalPaid = Math.round((totalPaid + fPaid) * 100) / 100;
+
+        const docMatch = f.description?.match(/^\[(INV-[^\]]+)\]/i);
+        if (docMatch) {
+          extractedDocNo = docMatch[1].toUpperCase();
+        }
+
+        if (f.lineItems && f.lineItems.length > 0) {
+          const lineTotal = f.lineItems.reduce((s, li) => s + (li.amount || 0), 0) || 1;
+          let remPaid = fPaid;
+          f.lineItems.forEach((li, idx) => {
+            const liAmt = Math.round((li.amount || 0) * 100) / 100;
+            const liPaid = idx === f.lineItems.length - 1
+              ? Math.max(0, Math.round(remPaid * 100) / 100)
+              : Math.min(liAmt, Math.round(((liAmt / lineTotal) * fPaid) * 100) / 100);
+            remPaid -= liPaid;
+            items.push({
+              id: li.id,
+              name: li.item.trim(),
+              description: li.item.trim(),
+              amount: liAmt,
+              paid: liPaid,
+              balance: Math.max(0, Math.round((liAmt - liPaid) * 100) / 100)
+            });
+          });
+        } else {
+          const cleanDesc = (f.description || '').replace(/^\[INV-[^\]]+\]\s*/i, '').trim();
+          const itemName = (f.feeGroup?.name || cleanDesc || `${f.term} School Fees`).trim();
+          items.push({
+            id: f.id,
+            name: itemName,
+            description: cleanDesc || itemName,
+            amount: netAmt,
+            paid: fPaid,
+            balance: Math.max(0, Math.round((netAmt - fPaid) * 100) / 100)
+          });
+        }
+      }
+
+      const bal = Math.max(0, Math.round((totalAmount - totalPaid) * 100) / 100);
+      // Use earliest unpaid due date if any item is overdue, else primary due date
+      const earliestUnpaidDue = group
+        .filter(gf => (gf.amount - (gf.discount || 0) - (gf.paid || 0)) > 0 && gf.dueDate)
+        .map(gf => new Date(gf.dueDate))
+        .sort((a, b) => a.getTime() - b.getTime())[0] || new Date(primary.dueDate);
+
+      let status = primary.status;
       if (bal <= 0) status = 'paid';
-      else if (f.paid > 0) status = 'partial';
-      else if (f.dueDate && new Date(f.dueDate) < now) status = 'overdue';
+      else if (totalPaid > 0) status = 'partial';
+      else if (earliestUnpaidDue && earliestUnpaidDue < now) status = 'overdue';
       else status = 'unpaid';
 
+      const invoiceNumber = extractedDocNo || `INV-${primary.id.slice(-6).toUpperCase()}`;
+      const description = items.length > 1
+        ? `${primary.term} ${primary.year} Consolidated Fee Invoice (${items.length} Fee Groups)`
+        : (items[0]?.description || primary.description || `${primary.term} School Fees`);
+
       return {
-        id: f.id,
-        invoiceNumber: `INV-${f.id.slice(-6).toUpperCase()}`,
-        description: f.description || `${f.term} School Fees`,
-        amount: f.amount,
-        paid: f.paid,
+        id: primary.id,
+        invoiceNumber,
+        description,
+        amount: totalAmount,
+        paid: totalPaid,
         balance: bal,
-        dueDate: f.dueDate,
+        dueDate: primary.dueDate,
         status,
-        term: f.term,
-        year: f.year,
-        createdAt: f.createdAt
+        term: primary.term,
+        year: primary.year,
+        createdAt: primary.createdAt,
+        items
       };
     }).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
@@ -1508,10 +1993,21 @@ router.get('/parent-summary', requireAuth, async (req: AuthRequest, res: Respons
       else if (inv.dueDate && new Date(inv.dueDate) < now) status = 'overdue';
       else status = 'unpaid';
 
+      const invItems = (inv.items || []).map((it: any) => ({
+        id: it.id,
+        name: (it.description || inv.sourceModule || 'Fee Item').trim(),
+        description: (it.description || inv.sourceModule || 'Fee Item').trim(),
+        amount: Math.round((it.totalAmount || 0) * 100) / 100,
+        paid: 0,
+        balance: Math.round((it.totalAmount || 0) * 100) / 100
+      }));
+
       return {
         id: inv.id,
         invoiceNumber: inv.invoiceNumber || `INV-${inv.id.slice(-6).toUpperCase()}`,
-        description: (inv.items && inv.items.length > 0) ? inv.items.map((it: any) => it.description).join(', ') : `${inv.term || 'Term 1'} ${inv.sourceModule ? inv.sourceModule.toUpperCase() : 'Tuition'} Fees`,
+        description: invItems.length > 1
+          ? `${inv.term || 'Term 1'} ${inv.year || 2026} Consolidated Fee Invoice (${invItems.length} Fee Groups)`
+          : (invItems[0]?.description || `${inv.term || 'Term 1'} ${inv.sourceModule ? inv.sourceModule.toUpperCase() : 'Tuition'} Fees`),
         amount: inv.totalAmount,
         paid,
         balance: bal,
@@ -1519,7 +2015,8 @@ router.get('/parent-summary', requireAuth, async (req: AuthRequest, res: Respons
         status,
         term: inv.term || 'Term 1',
         year: inv.year || 2026,
-        createdAt: inv.createdAt
+        createdAt: inv.createdAt,
+        items: invItems
       };
     });
 
@@ -1552,87 +2049,54 @@ router.get('/parent-summary', requireAuth, async (req: AuthRequest, res: Respons
 
     const allReceipts = [...formattedReceipts, ...mappedReceipts].sort((a, b) => new Date(b.date || b.createdAt).getTime() - new Date(a.date || a.createdAt).getTime());
 
-    // Tab 3: Full Statement (Student Ledger - read-only, strict plain English)
-    const arAccount = await prisma.chartOfAccount.findFirst({
-      where: { schoolId, code: '1210', isActive: true }
-    });
-
-    let statementEntries: any[] = [];
-
-    if (arAccount) {
-      const arLines = await prisma.journalEntryLine.findMany({
-        where: {
-          accountId: arAccount.id,
-          studentId: student.id,
-          journalEntry: { status: 'POSTED' }
-        },
-        include: {
-          journalEntry: { select: { date: true, description: true, sourceType: true } }
-        },
-        orderBy: { journalEntry: { date: 'asc' } }
-      });
-
-      if (arLines.length > 0) {
-        let running = 0;
-        statementEntries = arLines.map((line, idx) => {
-          const debit = Math.round((line.debit || 0) * 100) / 100;
-          const credit = Math.round((line.credit || 0) * 100) / 100;
-          running = Math.round((running + debit - credit) * 100) / 100;
-
-          // Plain English translator for accounting descriptions
-          let desc = line.description || line.journalEntry.description || 'Account Transaction';
-          desc = desc
-            .replace(/^Custom Invoice:\s*/i, 'Invoice: ')
-            .replace(/^Student Ledger:\s*/i, 'School Statement: ')
-            .replace(/Student AR — bulk fee billed for \d+ students/i, 'Tuition & Term Levies')
-            .replace(/Student AR — custom fee billed/i, 'Fee Billing')
-            .replace(/Reduce AR/i, 'Payment Applied')
-            .replace(/Reduce student AR/i, 'Payment Settlement')
-            .replace(/\[1210\]|\bAR\b|\bDR\b|\bCR\b/g, '')
-            .trim();
-
-          return {
-            id: line.id || `stmt-${idx}`,
-            date: line.journalEntry.date,
-            description: desc || 'Fee Assessment / Settlement',
-            debit,
-            credit,
-            runningBalance: running
-          };
-        });
-      }
-    }
-
-    // Fallback: If no posted journal lines exist, synthesize statement chronologically from fees & payments
-    if (statementEntries.length === 0) {
-      const combined = [
-        ...fees.map(f => ({
-          date: f.createdAt,
-          description: f.description || `${f.term} Fee Invoiced`,
-          debit: f.amount,
-          credit: 0
+    // Tab 3: Full Statement (Student Ledger — synchronized with consolidated invoices & receipts)
+    const rawStatementEvents: Array<{
+      id: string;
+      date: Date | string;
+      description: string;
+      invoiceNumber?: string;
+      items?: Array<{ id?: string; name: string; amount: number }>;
+      debit: number;
+      credit: number;
+    }> = [
+      ...allInvoices.map(inv => ({
+        id: `stmt-inv-${inv.id}`,
+        date: inv.createdAt,
+        invoiceNumber: inv.invoiceNumber,
+        description: `Invoice [${inv.invoiceNumber}]: ${inv.description}`,
+        items: (inv.items || []).map((it: any) => ({
+          id: it.id,
+          name: it.name,
+          amount: it.amount
         })),
-        ...payments.map(p => ({
-          date: p.date,
-          description: `Payment Received - ${p.paymentMode} (${p.reference || 'Official Receipt'})`,
+        debit: Math.round((inv.amount || 0) * 100) / 100,
+        credit: 0
+      })),
+      ...allReceipts
+        .filter(rcp => !rcp.isPending)
+        .map(rcp => ({
+          id: `stmt-rcp-${rcp.id}`,
+          date: rcp.date || rcp.createdAt,
+          description: `Payment Received [${rcp.receiptNumber}] — ${rcp.paymentMode}`,
           debit: 0,
-          credit: p.amount
+          credit: Math.round((rcp.amount || 0) * 100) / 100
         }))
-      ].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    ].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
-      let running = 0;
-      statementEntries = combined.map((entry, idx) => {
-        running = Math.round((running + entry.debit - entry.credit) * 100) / 100;
-        return {
-          id: `stmt-synth-${idx}`,
-          date: entry.date,
-          description: entry.description,
-          debit: entry.debit,
-          credit: entry.credit,
-          runningBalance: running
-        };
-      });
-    }
+    let running = 0;
+    const statementEntries = rawStatementEvents.map((entry, idx) => {
+      running = Math.round((running + entry.debit - entry.credit) * 100) / 100;
+      return {
+        id: entry.id || `stmt-${idx}`,
+        date: entry.date,
+        invoiceNumber: entry.invoiceNumber,
+        description: entry.description,
+        items: entry.items,
+        debit: entry.debit,
+        credit: entry.credit,
+        runningBalance: running
+      };
+    });
 
     // Tab 4: Conditional Payment Plan
     let activePaymentPlanData: any = null;
@@ -1668,7 +2132,15 @@ router.get('/parent-summary', requireAuth, async (req: AuthRequest, res: Respons
         name: student.name,
         studentId: student.studentId,
         className: student.class?.name || 'Class Unassigned',
-        schoolName: student.school.name
+        schoolName: student.school.name,
+        schoolCode: student.school.code,
+        schoolLogo: (student.school.branding as any)?.logo || (student.school as any).logo || null,
+        schoolAddress: schoolSetting?.address || student.school.address || 'P.O. Box 42, Bulawayo, Zimbabwe',
+        schoolPhone: schoolSetting?.phone || student.school.phone || '+263 292 123456',
+        schoolEmail: schoolSetting?.systemEmail || student.school.email || 'bursar@school.ac.zw',
+        schoolMotto: (student.school.branding as any)?.motto || 'Nurturing minds, building character, and inspiring excellence.',
+        primaryColor: (student.school.branding as any)?.primaryColor || schoolSetting?.themeColour || '#1e3a8a',
+        bursarName: schoolSettings.bursarName || 'Office of the School Bursar'
       },
       currency,
       currencySymbol,

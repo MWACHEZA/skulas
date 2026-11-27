@@ -5,9 +5,14 @@ import { logAction } from '../utils/audit';
 
 const router = Router();
 
-// All routes here require authentication and SCHOOL_ADMIN or SUPER_ADMIN role
+// All routes here require authentication; mutating routes require SCHOOL_ADMIN or SUPER_ADMIN role
 router.use((req, res, next: NextFunction) => requireAuth(req as AuthRequest, res as Response, next));
-router.use((req, res, next: NextFunction) => requireRole('SCHOOL_ADMIN', 'SUPER_ADMIN')(req as AuthRequest, res as Response, next));
+router.use((req, res, next: NextFunction) => {
+  if (req.method === 'GET' && req.path.startsWith('/announcements')) {
+    return next();
+  }
+  return requireRole('SCHOOL_ADMIN', 'SUPER_ADMIN')(req as AuthRequest, res as Response, next);
+});
 
 /**
  * @route   PATCH /api/admin/branding

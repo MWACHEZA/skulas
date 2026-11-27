@@ -48,6 +48,17 @@ interface StudentOption {
   studentId: string;
 }
 
+interface SelectOption {
+  id: string;
+  name: string;
+}
+
+interface TeacherOption {
+  id: string;
+  name?: string;
+  user?: { name?: string };
+}
+
 export default function TeacherAssignments() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'SCHOOL_ADMIN' || user?.role === 'SUPER_ADMIN';
@@ -55,9 +66,9 @@ export default function TeacherAssignments() {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
-  const [classes, setClasses] = useState<any[]>([]);
-  const [subjects, setSubjects] = useState<any[]>([]);
-  const [teachers, setTeachers] = useState<any[]>([]);
+  const [classes, setClasses] = useState<SelectOption[]>([]);
+  const [subjects, setSubjects] = useState<SelectOption[]>([]);
+  const [teachers, setTeachers] = useState<TeacherOption[]>([]);
   const [selectedTeacherFilter, setSelectedTeacherFilter] = useState('ALL');
   const [classStudents, setClassStudents] = useState<StudentOption[]>([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
@@ -201,8 +212,9 @@ export default function TeacherAssignments() {
       setShowModal(false);
       resetForm();
       fetchAssignments();
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to create assignment', 'error');
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } } };
+      showToast(apiErr.response?.data?.error || 'Failed to create assignment', 'error');
     } finally {
       setLoading(false);
     }
@@ -261,26 +273,127 @@ export default function TeacherAssignments() {
   }, [assignments, isAdmin, selectedTeacherFilter]);
 
   return (
-    <>
-      <div className="portal-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+    <div style={{ padding: '20px 24px', maxWidth: 1440, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
+      {/* Executive Dark Header Banner */}
+      <div style={{
+        background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+        borderRadius: 16,
+        padding: '26px 30px',
+        color: '#fff',
+        marginBottom: 24,
+        boxShadow: '0 10px 25px -5px rgba(15, 23, 42, 0.25)',
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 20
+      }}>
         <div>
-          <h1 style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <i className="fas fa-tasks" style={{ color: '#2563eb' }} />
+          <span style={{
+            background: 'rgba(59, 130, 246, 0.2)',
+            color: '#93c5fd',
+            border: '1px solid rgba(147, 197, 253, 0.35)',
+            fontSize: '0.72rem',
+            fontWeight: 800,
+            letterSpacing: '0.06em',
+            textTransform: 'uppercase',
+            padding: '3px 10px',
+            borderRadius: 20,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            marginBottom: 8
+          }}>
+            <i className="fas fa-tasks" /> {isAdmin ? 'Academic Compliance & Audit' : 'Continuous Assessment & Tasks'}
+          </span>
+          <h1 style={{ fontSize: '1.8rem', fontWeight: 800, margin: '0 0 6px 0', color: '#f8fafc', letterSpacing: '-0.02em' }}>
             Homework &amp; Assignments {isAdmin ? 'Audit' : ''}
           </h1>
-          <p>
-            {isAdmin 
+          <p style={{ margin: 0, fontSize: '0.92rem', color: '#94a3b8' }}>
+            {isAdmin
               ? 'Campus-wide administrative oversight of teacher assignments, class compliance, submission auditing, and grading.'
               : 'Assign tasks, review student submissions, hold and release grades, and sync with Continuous Assessment.'}
           </p>
         </div>
-        <button 
+
+        <button
+          type="button"
           onClick={() => setShowModal(true)}
-          className="portal-btn-primary"
-          style={{ height: 42, padding: '0 20px', borderRadius: 10, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}
+          style={{
+            background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
+            color: '#fff',
+            border: 'none',
+            borderRadius: 10,
+            padding: '11px 22px',
+            fontSize: '0.9rem',
+            fontWeight: 700,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            boxShadow: '0 4px 14px rgba(37, 99, 235, 0.35)'
+          }}
         >
-          <i className="fas fa-plus"></i> Create Assignment
+          <i className="fas fa-plus-circle" /> Create Assignment
         </button>
+      </div>
+
+      {/* 4 Summary KPI Cards */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+        gap: 16,
+        marginBottom: 24
+      }}>
+        <div style={{ background: '#fff', borderRadius: 14, padding: '18px 20px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: 14, boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
+          <div style={{ width: 46, height: 46, borderRadius: 12, background: '#dbeafe', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.25rem' }}>
+            <i className="fas fa-book-open" />
+          </div>
+          <div>
+            <div style={{ fontSize: '0.73rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Total Assignments</div>
+            <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>{filteredAssignments.length}</div>
+            <div style={{ fontSize: '0.74rem', color: '#2563eb', fontWeight: 600 }}>Registered assessments</div>
+          </div>
+        </div>
+
+        <div style={{ background: '#fff', borderRadius: 14, padding: '18px 20px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: 14, boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
+          <div style={{ width: 46, height: 46, borderRadius: 12, background: '#dcfce7', color: '#16a34a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.25rem' }}>
+            <i className="fas fa-lock-open" />
+          </div>
+          <div>
+            <div style={{ fontSize: '0.73rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Active / Accepting</div>
+            <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#15803d', lineHeight: 1.2 }}>
+              {filteredAssignments.filter(a => a.isAccepting !== false && a.status !== 'closed').length}
+            </div>
+            <div style={{ fontSize: '0.74rem', color: '#16a34a', fontWeight: 600 }}>Open for submission</div>
+          </div>
+        </div>
+
+        <div style={{ background: '#fff', borderRadius: 14, padding: '18px 20px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: 14, boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
+          <div style={{ width: 46, height: 46, borderRadius: 12, background: '#f3e8ff', color: '#7e22ce', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.25rem' }}>
+            <i className="fas fa-file-signature" />
+          </div>
+          <div>
+            <div style={{ fontSize: '0.73rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Total Submissions</div>
+            <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#6b21a8', lineHeight: 1.2 }}>
+              {filteredAssignments.reduce((s, a) => s + (a.submittedCount ?? a._count?.submissions ?? 0), 0)}
+            </div>
+            <div style={{ fontSize: '0.74rem', color: '#7e22ce', fontWeight: 600 }}>Learner scripts received</div>
+          </div>
+        </div>
+
+        <div style={{ background: '#fff', borderRadius: 14, padding: '18px 20px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: 14, boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
+          <div style={{ width: 46, height: 46, borderRadius: 12, background: '#fef3c7', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.25rem' }}>
+            <i className="fas fa-check-double" />
+          </div>
+          <div>
+            <div style={{ fontSize: '0.73rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Grades Released</div>
+            <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#b45309', lineHeight: 1.2 }}>
+              {filteredAssignments.filter(a => a.gradesReleased).length}
+            </div>
+            <div style={{ fontSize: '0.74rem', color: '#d97706', fontWeight: 600 }}>Synced to CA marks</div>
+          </div>
+        </div>
       </div>
 
       <div className="portal-card">
@@ -324,7 +437,7 @@ export default function TeacherAssignments() {
               </button>
             </div>
           ) : (
-            <PaginatedTable className="portal-table">
+            <PaginatedTable className="portal-table" style={{ minWidth: 780 }}>
               <thead>
                 <tr>
                   <th>Type &amp; Title</th>
@@ -464,384 +577,467 @@ export default function TeacherAssignments() {
 
       {/* CREATE ASSIGNMENT MODAL */}
       {showModal && (
-        <div className="portal-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}>
-          <div className="portal-card" style={{ width: '100%', maxWidth: 740, margin: 'auto', maxHeight: '92vh', overflowY: 'auto', borderRadius: '12px' }}>
-            <div className="portal-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', padding: '16px 20px' }}>
-              <h2 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>
-                <i className="fas fa-plus-circle text-blue-600 mr-2"></i>Create New Assignment
-              </h2>
-              <button onClick={() => setShowModal(false)} className="close-btn" style={{ background: 'none', border: 'none', fontSize: '1.4rem', cursor: 'pointer', color: '#64748b' }}>&times;</button>
+        <div className="portal-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16, boxSizing: 'border-box' }}>
+          <div style={{
+            width: '100%',
+            maxWidth: 780,
+            margin: 'auto',
+            borderRadius: 18,
+            overflow: 'hidden',
+            border: '1px solid #e2e8f0',
+            boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.3)',
+            background: '#ffffff',
+            display: 'flex',
+            flexDirection: 'column',
+            maxHeight: '92vh'
+          }}>
+            {/* Header */}
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+              color: '#fff',
+              padding: '20px 24px',
+              flexShrink: 0
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <div style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 12,
+                  background: 'rgba(59, 130, 246, 0.18)',
+                  border: '1px solid rgba(96, 165, 250, 0.3)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#60a5fa',
+                  fontSize: '1.05rem'
+                }}>
+                  <i className="fas fa-tasks"></i>
+                </div>
+                <div>
+                  <h2 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: '#ffffff' }}>
+                    Create New Assignment
+                  </h2>
+                  <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#94a3b8' }}>
+                    Configure coursework, deadlines, late policies, and Continuous Assessment weighting
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowModal(false)}
+                style={{
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  color: '#e2e8f0',
+                  width: 34,
+                  height: 34,
+                  borderRadius: '50%',
+                  fontSize: '1.15rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                &times;
+              </button>
             </div>
 
-            <form onSubmit={handleCreate} style={{ padding: '20px' }}>
-              {/* Type & Title */}
-              <div style={{ display: 'grid', gridTemplateColumns: '180px 1fr', gap: '14px', marginBottom: '14px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>Assignment Type</label>
-                  <select
-                    className="portal-input w-full"
-                    value={newAssignment.type}
-                    onChange={e => setNewAssignment({...newAssignment, type: e.target.value})}
-                    style={{ padding: '8px 10px', borderRadius: '6px' }}
-                  >
-                    <option value="homework">Homework</option>
-                    <option value="classwork">Classwork</option>
-                    <option value="project">Project</option>
-                    <option value="group_work">Group Work</option>
-                    <option value="quiz">Online Quiz</option>
-                    <option value="test">Periodic Test</option>
-                  </select>
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>Assignment Title <span className="text-red-500">*</span></label>
-                  <input 
-                    required
-                    className="portal-input w-full" 
-                    value={newAssignment.title} 
-                    onChange={e => setNewAssignment({...newAssignment, title: e.target.value})}
-                    placeholder="e.g. Linear Equations Homework #3"
-                    style={{ padding: '8px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-              </div>
+            <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', flex: 1 }}>
+              <div style={{ padding: '22px 24px', background: '#f8fafc', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {/* Card 1: Assignment Details & Target Audience */}
+                <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 18 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+                    <i className="fas fa-file-signature" style={{ color: '#2563eb', fontSize: '0.85rem' }}></i>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      Assignment Details &amp; Audience
+                    </span>
+                  </div>
 
-              {/* Class & Subject */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '14px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>Target Class <span className="text-red-500">*</span></label>
-                  <select 
-                    required
-                    className="portal-input w-full"
-                    value={newAssignment.classId}
-                    onChange={e => setNewAssignment({...newAssignment, classId: e.target.value, targetStudentIds: []})}
-                    style={{ padding: '8px 10px', borderRadius: '6px' }}
-                  >
-                    <option value="">-- Choose Class --</option>
-                    {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: 14, marginBottom: 14 }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>Assignment Type</label>
+                      <select
+                        className="portal-input"
+                        value={newAssignment.type}
+                        onChange={e => setNewAssignment({ ...newAssignment, type: e.target.value })}
+                      >
+                        <option value="homework">Homework</option>
+                        <option value="classwork">Classwork</option>
+                        <option value="project">Project</option>
+                        <option value="group_work">Group Work</option>
+                        <option value="quiz">Online Quiz</option>
+                        <option value="test">Periodic Test</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>Assignment Title *</label>
+                      <input
+                        required
+                        className="portal-input"
+                        value={newAssignment.title}
+                        onChange={e => setNewAssignment({ ...newAssignment, title: e.target.value })}
+                        placeholder="e.g. Linear Equations Homework #3"
+                      />
+                    </div>
+                  </div>
 
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>Subject <span className="text-red-500">*</span></label>
-                  <select 
-                    required
-                    className="portal-input w-full"
-                    value={newAssignment.subjectId}
-                    onChange={e => setNewAssignment({...newAssignment, subjectId: e.target.value})}
-                    style={{ padding: '8px 10px', borderRadius: '6px' }}
-                  >
-                    <option value="">-- Choose Subject --</option>
-                    {subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </select>
-                </div>
-              </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 14 }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>Target Class *</label>
+                      <select
+                        required
+                        className="portal-input"
+                        value={newAssignment.classId}
+                        onChange={e => setNewAssignment({ ...newAssignment, classId: e.target.value, targetStudentIds: [] })}
+                      >
+                        <option value="">-- Choose Class --</option>
+                        {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+                    </div>
 
-              {/* Targeting Scope */}
-              <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: '14px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
-                  Assign To
-                </label>
-                <div style={{ display: 'flex', gap: '20px', alignItems: 'center', marginBottom: '8px' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', cursor: 'pointer' }}>
-                    <input 
-                      type="radio" 
-                      name="targetType" 
-                      checked={newAssignment.targetType === 'class'} 
-                      onChange={() => setNewAssignment({...newAssignment, targetType: 'class', targetStudentIds: []})}
-                    />
-                    <span>Entire Class (All Learners)</span>
-                  </label>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', cursor: 'pointer' }}>
-                    <input 
-                      type="radio" 
-                      name="targetType" 
-                      checked={newAssignment.targetType === 'student'} 
-                      onChange={() => setNewAssignment({...newAssignment, targetType: 'student'})}
-                    />
-                    <span>Specific Selected Students</span>
-                  </label>
-                </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>Subject *</label>
+                      <select
+                        required
+                        className="portal-input"
+                        value={newAssignment.subjectId}
+                        onChange={e => setNewAssignment({ ...newAssignment, subjectId: e.target.value })}
+                      >
+                        <option value="">-- Choose Subject --</option>
+                        {subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                      </select>
+                    </div>
+                  </div>
 
-                {newAssignment.targetType === 'student' && (
-                  <div style={{ marginTop: '10px' }}>
-                    {!newAssignment.classId ? (
-                      <p style={{ color: '#94a3b8', fontSize: '0.8rem', margin: 0 }}>Please select a class above first to load student roster.</p>
-                    ) : loadingStudents ? (
-                      <p style={{ color: '#64748b', fontSize: '0.8rem', margin: 0 }}><i className="fas fa-spinner fa-spin mr-1"></i> Loading students...</p>
-                    ) : (
-                      <div style={{ maxHeight: '130px', overflowY: 'auto', background: '#fff', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '8px' }}>
-                        {classStudents.map(s => {
-                          const isChecked = newAssignment.targetStudentIds.includes(s.id);
-                          return (
-                            <label key={s.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 6px', fontSize: '0.82rem', cursor: 'pointer' }}>
-                              <input 
-                                type="checkbox"
-                                checked={isChecked}
-                                onChange={e => {
-                                  const updated = e.target.checked 
-                                    ? [...newAssignment.targetStudentIds, s.id]
-                                    : newAssignment.targetStudentIds.filter(id => id !== s.id);
-                                  setNewAssignment({...newAssignment, targetStudentIds: updated});
-                                }}
-                              />
-                              <span>{s.name} ({s.studentId})</span>
-                            </label>
-                          );
-                        })}
+                  <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: 10, border: '1px solid #e2e8f0' }}>
+                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 8 }}>
+                      Assign To
+                    </label>
+                    <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.84rem', fontWeight: 600, color: '#0f172a', cursor: 'pointer' }}>
+                        <input
+                          type="radio"
+                          name="targetType"
+                          checked={newAssignment.targetType === 'class'}
+                          onChange={() => setNewAssignment({ ...newAssignment, targetType: 'class', targetStudentIds: [] })}
+                        />
+                        <span>Entire Class (All Learners)</span>
+                      </label>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.84rem', fontWeight: 600, color: '#0f172a', cursor: 'pointer' }}>
+                        <input
+                          type="radio"
+                          name="targetType"
+                          checked={newAssignment.targetType === 'student'}
+                          onChange={() => setNewAssignment({ ...newAssignment, targetType: 'student' })}
+                        />
+                        <span>Specific Selected Students</span>
+                      </label>
+                    </div>
+
+                    {newAssignment.targetType === 'student' && (
+                      <div style={{ marginTop: 10 }}>
+                        {!newAssignment.classId ? (
+                          <p style={{ color: '#94a3b8', fontSize: '0.8rem', margin: 0 }}>Please select a class above first to load student roster.</p>
+                        ) : loadingStudents ? (
+                          <p style={{ color: '#64748b', fontSize: '0.8rem', margin: 0 }}><i className="fas fa-spinner fa-spin mr-1"></i> Loading students...</p>
+                        ) : (
+                          <div style={{ maxHeight: '130px', overflowY: 'auto', background: '#fff', border: '1px solid #cbd5e1', borderRadius: 8, padding: 8 }}>
+                            {classStudents.map(s => {
+                              const isChecked = newAssignment.targetStudentIds.includes(s.id);
+                              return (
+                                <label key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 6px', fontSize: '0.82rem', cursor: 'pointer' }}>
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={e => {
+                                      const updated = e.target.checked
+                                        ? [...newAssignment.targetStudentIds, s.id]
+                                        : newAssignment.targetStudentIds.filter(id => id !== s.id);
+                                      setNewAssignment({ ...newAssignment, targetStudentIds: updated });
+                                    }}
+                                  />
+                                  <span>{s.name} ({s.studentId})</span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
-                )}
-              </div>
+                </div>
 
-              {/* Due Date, Time, Max Score */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px 120px', gap: '14px', marginBottom: '14px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>Due Date <span className="text-red-500">*</span></label>
-                  <input 
-                    required
-                    type="date"
-                    className="portal-input w-full"
-                    value={newAssignment.dueDate}
-                    onChange={e => setNewAssignment({...newAssignment, dueDate: e.target.value})}
-                    style={{ padding: '8px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>Due Time</label>
-                  <input 
-                    type="time"
-                    className="portal-input w-full"
-                    value={newAssignment.dueTime}
-                    onChange={e => setNewAssignment({...newAssignment, dueTime: e.target.value})}
-                    style={{ padding: '8px 10px', borderRadius: '6px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>Total Marks</label>
-                  <input 
-                    type="number"
-                    min={1}
-                    className="portal-input w-full"
-                    value={newAssignment.maxScore}
-                    onChange={e => setNewAssignment({...newAssignment, maxScore: parseInt(e.target.value) || 100})}
-                    style={{ padding: '8px 10px', borderRadius: '6px' }}
-                  />
-                </div>
-              </div>
+                {/* Card 2: Schedule, Scoring & Policies */}
+                <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 18 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+                    <i className="fas fa-calendar-check" style={{ color: '#10b981', fontSize: '0.85rem' }}></i>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      Schedule, Scoring &amp; Policies
+                    </span>
+                  </div>
 
-              {/* Late Policy & Resubmission Settings */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '14px' }}>
-                <div style={{ background: '#f8fafc', padding: '10px 12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer', color: '#334155' }}>
-                    <input 
-                      type="checkbox" 
-                      checked={newAssignment.allowLate} 
-                      onChange={e => setNewAssignment({...newAssignment, allowLate: e.target.checked})} 
-                    />
-                    <span>Allow Late Submissions</span>
-                  </label>
-                  {newAssignment.allowLate && (
-                    <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Penalty:</span>
-                      <input 
-                        type="number"
-                        min={0}
-                        max={100}
-                        value={newAssignment.latePenaltyPercent}
-                        onChange={e => setNewAssignment({...newAssignment, latePenaltyPercent: parseInt(e.target.value) || 0})}
-                        style={{ width: '60px', padding: '3px 6px', fontSize: '0.8rem', border: '1px solid #cbd5e1', borderRadius: '4px' }}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14, marginBottom: 14 }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>Due Date *</label>
+                      <input
+                        required
+                        type="date"
+                        className="portal-input"
+                        value={newAssignment.dueDate}
+                        onChange={e => setNewAssignment({ ...newAssignment, dueDate: e.target.value })}
                       />
-                      <span style={{ fontSize: '0.78rem', color: '#64748b' }}>% mark deduction</span>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>Due Time</label>
+                      <input
+                        type="time"
+                        className="portal-input"
+                        value={newAssignment.dueTime}
+                        onChange={e => setNewAssignment({ ...newAssignment, dueTime: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>Total Marks</label>
+                      <input
+                        type="number"
+                        min={1}
+                        className="portal-input"
+                        value={newAssignment.maxScore}
+                        onChange={e => setNewAssignment({ ...newAssignment, maxScore: parseInt(e.target.value) || 100 })}
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+                    <div style={{ background: '#f8fafc', padding: '10px 12px', borderRadius: 10, border: '1px solid #e2e8f0' }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.84rem', fontWeight: 600, cursor: 'pointer', color: '#0f172a' }}>
+                        <input
+                          type="checkbox"
+                          checked={newAssignment.allowLate}
+                          onChange={e => setNewAssignment({ ...newAssignment, allowLate: e.target.checked })}
+                        />
+                        <span>Allow Late Submissions</span>
+                      </label>
+                      {newAssignment.allowLate && (
+                        <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Penalty:</span>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            value={newAssignment.latePenaltyPercent}
+                            onChange={e => setNewAssignment({ ...newAssignment, latePenaltyPercent: parseInt(e.target.value) || 0 })}
+                            style={{ width: '58px', padding: '3px 6px', fontSize: '0.8rem', border: '1px solid #cbd5e1', borderRadius: 6 }}
+                          />
+                          <span style={{ fontSize: '0.78rem', color: '#64748b' }}>% mark deduction</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div style={{ background: '#f8fafc', padding: '10px 12px', borderRadius: 10, border: '1px solid #e2e8f0' }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.84rem', fontWeight: 600, cursor: 'pointer', color: '#0f172a' }}>
+                        <input
+                          type="checkbox"
+                          checked={newAssignment.allowResubmission}
+                          onChange={e => setNewAssignment({ ...newAssignment, allowResubmission: e.target.checked })}
+                        />
+                        <span>Allow Resubmissions</span>
+                      </label>
+                      <small style={{ color: '#64748b', fontSize: '0.72rem', display: 'block', marginTop: 4 }}>
+                        Retains previous submission versions for teacher review.
+                      </small>
+                    </div>
+                  </div>
+
+                  <div style={{ background: '#eff6ff', padding: '12px 14px', borderRadius: 10, border: '1px solid #bfdbfe' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.84rem', fontWeight: 700, color: '#1e40af', cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={newAssignment.includeInTermReport}
+                          onChange={e => setNewAssignment({ ...newAssignment, includeInTermReport: e.target.checked })}
+                        />
+                        <span>Include in Continuous Assessment Term Report</span>
+                      </label>
+                      <select
+                        disabled={!newAssignment.includeInTermReport}
+                        value={newAssignment.term}
+                        onChange={e => setNewAssignment({ ...newAssignment, term: e.target.value })}
+                        style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid #93c5fd', fontSize: '0.8rem', background: '#ffffff' }}
+                      >
+                        <option value="Term 1">Term 1</option>
+                        <option value="Term 2">Term 2</option>
+                        <option value="Term 3">Term 3</option>
+                      </select>
+                    </div>
+                    <small style={{ color: '#2563eb', fontSize: '0.74rem', display: 'block', marginTop: 4 }}>
+                      When grades are released, scores automatically feed into the Marks Entry continuous assessment ledger.
+                    </small>
+                  </div>
+                </div>
+
+                {/* Card 3: Instructions, Attachments & Quiz Questions */}
+                <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 18 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+                    <i className="fas fa-paperclip" style={{ color: '#8b5cf6', fontSize: '0.85rem' }}></i>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      Instructions &amp; Resources
+                    </span>
+                  </div>
+
+                  <div style={{ marginBottom: 14 }}>
+                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
+                      Teacher Attachments (Worksheets, Reference Docs — Max 50MB)
+                    </label>
+                    <input
+                      type="file"
+                      multiple
+                      className="portal-input"
+                      onChange={e => setAssignmentFiles(Array.from(e.target.files || []))}
+                      style={{ padding: '7px 10px', fontSize: '0.82rem' }}
+                    />
+                    {assignmentFiles.length > 0 && (
+                      <div style={{ fontSize: '0.75rem', color: '#2563eb', marginTop: 6, fontWeight: 600 }}>
+                        <i className="fas fa-paperclip mr-1"></i>{assignmentFiles.length} file(s) attached
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>Instructions &amp; Description</label>
+                    <textarea
+                      className="portal-input"
+                      rows={3}
+                      value={newAssignment.description}
+                      onChange={e => setNewAssignment({ ...newAssignment, description: e.target.value })}
+                      placeholder="Provide detailed guidance, reference chapters, or questions for learners..."
+                    />
+                  </div>
+
+                  {newAssignment.type === 'quiz' && (
+                    <div style={{ padding: 14, background: '#f8fafc', borderRadius: 10, border: '1px dashed #cbd5e1', marginTop: 14 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                        <h4 style={{ margin: 0, fontSize: '0.88rem', color: '#0f172a', fontWeight: 700 }}><i className="fas fa-question-circle mr-1 text-blue-600"></i> Online Questions ({questions.length})</h4>
+                        <button type="button" onClick={addQuestion} className="portal-btn-secondary" style={{ padding: '5px 12px', fontSize: '0.78rem', borderRadius: 8 }}>+ Add Question</button>
+                      </div>
+
+                      {questions.map((q, idx) => (
+                        <div key={q.id} style={{ marginBottom: 10, padding: 12, background: '#ffffff', borderRadius: 10, border: '1px solid #e2e8f0' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                            <span style={{ fontWeight: 700, fontSize: '0.82rem', color: '#0f172a' }}>Question {idx + 1}</span>
+                            <select
+                              value={q.type}
+                              onChange={e => {
+                                const newQs = [...questions];
+                                newQs[idx].type = e.target.value as Question['type'];
+                                setQuestions(newQs);
+                              }}
+                              style={{ fontSize: '0.75rem', padding: '3px 8px', borderRadius: 6, border: '1px solid #cbd5e1' }}
+                            >
+                              <option value="MCQ">Multiple Choice</option>
+                              <option value="TF">True/False</option>
+                              <option value="WRITTEN">Written Answer</option>
+                            </select>
+                          </div>
+                          <input
+                            className="portal-input"
+                            placeholder="Type question here..."
+                            value={q.text}
+                            onChange={e => {
+                              const newQs = [...questions];
+                              newQs[idx].text = e.target.value;
+                              setQuestions(newQs);
+                            }}
+                            style={{ padding: '7px 10px', fontSize: '0.84rem', marginBottom: 8 }}
+                          />
+
+                          {q.type === 'MCQ' && (
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 6, marginBottom: 8 }}>
+                              {q.options?.map((opt, oIdx) => (
+                                <input
+                                  key={oIdx}
+                                  className="portal-input"
+                                  placeholder={`Option ${oIdx + 1}`}
+                                  value={opt}
+                                  onChange={e => {
+                                    const newQs = [...questions];
+                                    newQs[idx].options![oIdx] = e.target.value;
+                                    setQuestions(newQs);
+                                  }}
+                                  style={{ padding: '5px 8px', fontSize: '0.8rem' }}
+                                />
+                              ))}
+                            </div>
+                          )}
+
+                          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                            <input
+                              className="portal-input"
+                              placeholder="Correct Answer"
+                              value={q.answer}
+                              onChange={e => {
+                                const newQs = [...questions];
+                                newQs[idx].answer = e.target.value;
+                                setQuestions(newQs);
+                              }}
+                              style={{ padding: '5px 8px', fontSize: '0.8rem', flex: 1 }}
+                            />
+                            <input
+                              type="number"
+                              placeholder="Points"
+                              value={q.points}
+                              onChange={e => {
+                                const newQs = [...questions];
+                                newQs[idx].points = parseInt(e.target.value) || 0;
+                                setQuestions(newQs);
+                              }}
+                              style={{ width: '72px', padding: '5px 8px', fontSize: '0.8rem', border: '1px solid #cbd5e1', borderRadius: 6 }}
+                            />
+                            <button type="button" onClick={() => setQuestions(questions.filter(qu => qu.id !== q.id))} style={{ color: '#ef4444', background: '#fee2e2', border: 'none', borderRadius: 6, width: 28, height: 28, fontSize: '0.78rem', cursor: 'pointer' }}>
+                              <i className="fas fa-trash"></i>
+                            </button>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
-
-                <div style={{ background: '#f8fafc', padding: '10px 12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer', color: '#334155' }}>
-                    <input 
-                      type="checkbox" 
-                      checked={newAssignment.allowResubmission} 
-                      onChange={e => setNewAssignment({...newAssignment, allowResubmission: e.target.checked})} 
-                    />
-                    <span>Allow Resubmissions</span>
-                  </label>
-                  <small style={{ color: '#64748b', fontSize: '0.72rem', display: 'block', marginTop: '4px' }}>
-                    Retains previous submission versions for teacher review.
-                  </small>
-                </div>
               </div>
 
-              {/* Continuous Assessment Integration */}
-              <div style={{ background: '#eff6ff', padding: '12px 14px', borderRadius: '8px', border: '1px solid #bfdbfe', marginBottom: '14px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', fontWeight: 600, color: '#1e40af', cursor: 'pointer' }}>
-                    <input 
-                      type="checkbox" 
-                      checked={newAssignment.includeInTermReport} 
-                      onChange={e => setNewAssignment({...newAssignment, includeInTermReport: e.target.checked})} 
-                    />
-                    <span>Include in Continuous Assessment Term Report</span>
-                  </label>
-                  <select
-                    disabled={!newAssignment.includeInTermReport}
-                    value={newAssignment.term}
-                    onChange={e => setNewAssignment({...newAssignment, term: e.target.value})}
-                    style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid #93c5fd', fontSize: '0.8rem' }}
-                  >
-                    <option value="Term 1">Term 1</option>
-                    <option value="Term 2">Term 2</option>
-                    <option value="Term 3">Term 3</option>
-                  </select>
-                </div>
-                <small style={{ color: '#3b82f6', fontSize: '0.75rem', display: 'block', marginTop: '4px' }}>
-                  When grades are released, scores will automatically feed into the Marks Entry continuous assessment ledger.
-                </small>
-              </div>
+              {/* Sticky Footer */}
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                borderTop: '1px solid #e2e8f0',
+                padding: '14px 24px',
+                background: '#ffffff',
+                flexWrap: 'wrap',
+                gap: 12,
+                flexShrink: 0
+              }}>
+                <select
+                  value={newAssignment.status}
+                  onChange={e => setNewAssignment({ ...newAssignment, status: e.target.value })}
+                  style={{ padding: '8px 12px', borderRadius: 10, border: '1px solid #cbd5e1', fontSize: '0.84rem', fontWeight: 600, color: '#0f172a', background: '#f8fafc' }}
+                >
+                  <option value="published">Publish Immediately</option>
+                  <option value="draft">Save as Draft</option>
+                </select>
 
-              {/* File Attachments */}
-              <div style={{ marginBottom: '14px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
-                  Teacher Attachments (Worksheets, Instructions, Reference Docs — Max 50MB)
-                </label>
-                <input 
-                  type="file" 
-                  multiple
-                  className="portal-input w-full" 
-                  onChange={e => setAssignmentFiles(Array.from(e.target.files || []))}
-                  style={{ padding: '6px 10px', fontSize: '0.85rem' }}
-                />
-                {assignmentFiles.length > 0 && (
-                  <div style={{ fontSize: '0.75rem', color: '#2563eb', marginTop: '4px' }}>
-                    <i className="fas fa-paperclip mr-1"></i>{assignmentFiles.length} file(s) attached
-                  </div>
-                )}
-              </div>
-
-              {/* Instructions text */}
-              <div style={{ marginBottom: '14px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>Instructions &amp; Description</label>
-                <textarea 
-                  className="portal-input w-full"
-                  rows={3}
-                  value={newAssignment.description}
-                  onChange={e => setNewAssignment({...newAssignment, description: e.target.value})}
-                  placeholder="Provide detailed guidance, reference chapters, or questions for learners..."
-                  style={{ padding: '8px 12px', borderRadius: '6px' }}
-                />
-              </div>
-
-              {/* Online Quiz Section (if Quiz selected) */}
-              {newAssignment.type === 'quiz' && (
-                <div style={{ padding: 15, background: '#f7fafc', borderRadius: 10, border: '1px dashed #cbd5e0', marginBottom: '16px' }}>
-                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                     <h4 style={{ margin: 0, fontSize: '0.92rem', color: '#1e293b' }}><i className="fas fa-question-circle mr-1 text-blue-600"></i>Online Questions ({questions.length})</h4>
-                     <button type="button" onClick={addQuestion} className="portal-btn-secondary" style={{ padding: '4px 10px', fontSize: '0.8rem' }}>+ Add Question</button>
-                   </div>
-                   
-                   {questions.map((q, idx) => (
-                     <div key={q.id} style={{ marginBottom: 12, padding: 10, background: 'white', borderRadius: 8, border: '1px solid #e2e8f0' }}>
-                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                         <span style={{ fontWeight: 700, fontSize: '0.85rem' }}>Question {idx + 1}</span>
-                         <select 
-                           value={q.type}
-                           onChange={e => {
-                             const newQs = [...questions];
-                             newQs[idx].type = e.target.value as any;
-                             setQuestions(newQs);
-                           }}
-                           style={{ fontSize: '0.75rem', padding: '2px 6px', borderRadius: '4px', border: '1px solid #cbd5e1' }}
-                         >
-                           <option value="MCQ">Multiple Choice</option>
-                           <option value="TF">True/False</option>
-                           <option value="WRITTEN">Written Answer</option>
-                         </select>
-                       </div>
-                       <input 
-                         className="portal-input w-full mb-2" 
-                         placeholder="Type question here..." 
-                         value={q.text}
-                         onChange={e => {
-                           const newQs = [...questions];
-                           newQs[idx].text = e.target.value;
-                           setQuestions(newQs);
-                         }}
-                         style={{ padding: '6px 10px', fontSize: '0.85rem', marginBottom: '6px' }}
-                       />
-                       
-                       {q.type === 'MCQ' && (
-                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', marginBottom: '6px' }}>
-                            {q.options?.map((opt, oIdx) => (
-                              <input 
-                                key={oIdx}
-                                className="portal-input" 
-                                placeholder={`Option ${oIdx + 1}`} 
-                                value={opt}
-                                onChange={e => {
-                                  const newQs = [...questions];
-                                  newQs[idx].options![oIdx] = e.target.value;
-                                  setQuestions(newQs);
-                                }}
-                                style={{ padding: '4px 8px', fontSize: '0.8rem' }}
-                              />
-                            ))}
-                         </div>
-                       )}
-
-                       <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                        <input 
-                          className="portal-input" 
-                          placeholder="Correct Answer" 
-                          value={q.answer}
-                          onChange={e => {
-                            const newQs = [...questions];
-                            newQs[idx].answer = e.target.value;
-                            setQuestions(newQs);
-                          }}
-                          style={{ padding: '4px 8px', fontSize: '0.8rem', flex: 1 }}
-                        />
-                        <input 
-                          type="number"
-                          placeholder="Points" 
-                          value={q.points}
-                          onChange={e => {
-                            const newQs = [...questions];
-                            newQs[idx].points = parseInt(e.target.value) || 0;
-                            setQuestions(newQs);
-                          }}
-                          style={{ width: '70px', padding: '4px 8px', fontSize: '0.8rem', border: '1px solid #cbd5e1', borderRadius: '4px' }}
-                        />
-                        <button type="button" onClick={() => setQuestions(questions.filter(qu => qu.id !== q.id))} style={{ color: '#ef4444', background: 'none', border: 'none', fontSize: '0.8rem', cursor: 'pointer' }}>
-                          <i className="fas fa-trash"></i>
-                        </button>
-                       </div>
-                     </div>
-                   ))}
-                </div>
-              )}
-
-              {/* Publishing Switch & Modal Footer */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '20px', borderTop: '1px solid #e2e8f0', paddingTop: '16px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <select
-                    value={newAssignment.status}
-                    onChange={e => setNewAssignment({...newAssignment, status: e.target.value})}
-                    style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
-                  >
-                    <option value="published">Publish Immediately</option>
-                    <option value="draft">Save as Draft</option>
-                  </select>
-                </div>
-
-                <div style={{ display: 'flex', gap: '10px' }}>
-                  <button type="button" onClick={() => setShowModal(false)} className="portal-btn-secondary" style={{ padding: '8px 16px', borderRadius: '6px' }}>
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <button type="button" onClick={() => setShowModal(false)} className="portal-btn-secondary" style={{ padding: '9px 18px', borderRadius: 10, fontWeight: 600 }}>
                     Cancel
                   </button>
-                  <button 
-                    type="submit" 
+                  <button
+                    type="submit"
                     disabled={loading}
                     className="portal-btn-primary"
-                    style={{ padding: '8px 20px', background: '#2563eb', color: 'white', border: 'none', borderRadius: '6px', fontWeight: 600 }}
+                    style={{ padding: '9px 20px', borderRadius: 10, fontWeight: 700 }}
                   >
                     {loading ? <i className="fas fa-spinner fa-spin"></i> : newAssignment.status === 'draft' ? 'Save Draft' : 'Hand Out Assignment'}
                   </button>
@@ -851,6 +1047,6 @@ export default function TeacherAssignments() {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

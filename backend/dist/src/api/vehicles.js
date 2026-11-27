@@ -47,9 +47,17 @@ router.post('/', auth_1.requireAuth, (0, auth_1.requireRole)('SCHOOL_ADMIN', 'BU
         });
         // Automatically register as general school asset
         try {
+            const school = await prisma_1.default.school.findUnique({
+                where: { id: schoolId },
+                select: { code: true }
+            });
+            const schoolPrefix = school?.code || 'AST';
+            const count = await prisma_1.default.asset.count({ where: { schoolId } });
+            const assetNumber = `${schoolPrefix}-AST-${String(count + 1).padStart(4, '0')}`;
             await prisma_1.default.asset.create({
                 data: {
                     schoolId,
+                    assetNumber,
                     name: `${name} (${number})`,
                     category: 'vehicles',
                     serialNumber: number,

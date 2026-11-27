@@ -16,6 +16,8 @@ const student_schema_1 = require("../schemas/student.schema");
 const multer_1 = __importDefault(require("multer"));
 const xlsx_utils_1 = require("../lib/xlsx-utils");
 const migration_service_1 = require("../services/migration.service");
+const fees_1 = require("./fees");
+const academicMode_1 = require("../utils/academicMode");
 const upload = (0, multer_1.default)({ storage: multer_1.default.memoryStorage() });
 const router = (0, express_1.Router)();
 /**
@@ -233,18 +235,39 @@ router.get('/me/dashboard', auth_1.requireAuth, (0, auth_1.requireRole)('STUDENT
                 class: true,
                 house: { select: { name: true } },
                 hostel: { select: { name: true } },
+                school: { select: { id: true, name: true, type: true, levels: true, settings: true } },
                 user: { select: { avatar: true, name: true } },
-                grades: { include: { subject: { select: { name: true } } } },
-                fees: true,
+                grades: { include: { subject: { select: { id: true, name: true, code: true, credits: true } } } },
+                fees: { include: { feeGroup: { select: { name: true } }, lineItems: true, payments: true }, orderBy: { createdAt: 'desc' } },
                 attendance: { orderBy: { date: 'desc' }, take: 30 },
             },
         });
         if (!student)
             return res.status(404).json({ error: 'Student record not found' });
-        // Compute stats
+        const isTertiary = (0, academicMode_1.isTertiarySchool)(student.school);
+        const releaseConfig = (0, academicMode_1.getAcademicReleaseConfig)(student.school?.settings);
+        const publishedStudentReports = await prisma_1.default.academicReport.findMany({
+            where: {
+                schoolId: student.schoolId,
+                OR: [{ studentId: student.id }, { studentId: req.user.id }],
+                publishedStudent: true
+            },
+            select: { term: true, year: true }
+        });
+        const releasedPeriods = new Set(publishedStudentReports.map(r => `${String(r.term).trim()}::${String(r.year).trim()}`));
+        // Compute stats strictly from released/visible grades
         const attendance = student.attendance || [];
-        const grades = student.grades || [];
-        const fees = student.fees || [];
+        const rawGrades = student.grades || [];
+        const grades = rawGrades.filter((g) => (0, academicMode_1.evaluateMarksVisibility)({
+            isTertiary,
+            config: releaseConfig,
+            classId: student.classId,
+            subjectId: g.subjectId,
+            term: g.term,
+            year: g.year,
+            hasPublishedReportSnapshot: releasedPeriods.has(`${String(g.term).trim()}::${String(g.year).trim()}`)
+        }).visible);
+        const fees = (0, fees_1.buildConsolidatedStudentInvoices)(student.fees || []);
         const present = attendance.filter((a) => ['present', 'late'].includes(a.status)).length;
         const attendanceRate = attendance.length ? Math.round((present / attendance.length) * 100) : 0;
         const avgScore = grades.length
@@ -298,8 +321,9 @@ router.get('/me/dashboard', auth_1.requireAuth, (0, auth_1.requireRole)('STUDENT
                 feeBalance,
                 pendingAssignments: assignments.filter((a) => a.dueDate && new Date(a.dueDate) > new Date()).length
             },
-            grades: student.grades,
-            fees: student.fees,
+            grades,
+            isTertiary,
+            fees,
             attendance: student.attendance || [],
             timetable,
             assignments,
@@ -547,7 +571,7 @@ router.get('/:id', auth_1.requireAuth, async (req, res) => {
                 room: true,
                 healthProfile: true,
                 grades: { include: { subject: { select: { name: true, code: true } } }, orderBy: { createdAt: 'desc' } },
-                fees: { orderBy: { term: 'asc' } },
+                fees: { include: { feeGroup: { select: { name: true } }, lineItems: true, payments: true }, orderBy: { createdAt: 'desc' } },
                 attendance: { orderBy: { date: 'desc' }, take: 30 },
                 bookLoans: { include: { book: { select: { title: true, author: true } } }, orderBy: { borrowedAt: 'desc' } },
                 parents: { include: { parent: { include: { user: true } } } },
@@ -560,7 +584,8 @@ router.get('/:id', auth_1.requireAuth, async (req, res) => {
         const total = attendance.length;
         const present = attendance.filter((a) => a.status === 'present' || a.status === 'late').length;
         const attendanceRate = total ? Math.round((present / total) * 100) : 0;
-        res.json({ ...student, attendanceRate });
+        const consolidatedFees = (0, fees_1.buildConsolidatedStudentInvoices)(student.fees || []);
+        res.json({ ...student, fees: consolidatedFees, attendanceRate });
     }
     catch {
         res.status(500).json({ error: 'Failed to fetch student' });

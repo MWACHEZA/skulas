@@ -143,12 +143,12 @@ export default function FiscalManagementPage() {
   };
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
+    <div style={{ padding: '16px 0', maxWidth: '1400px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       {/* Page Title */}
       <div style={{ marginBottom: 20 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div>
-            <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 14 }}>
+          <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+            <h1 style={{ fontSize: 'clamp(1.25rem, 4vw, 1.6rem)', fontWeight: 800, color: '#0f172a', margin: 0 }}>
               <i className="fas fa-shield-alt" style={{ color: '#0284c7', marginRight: 10 }} />
               ZIMRA Fiscalisation & FDMS Compliance
             </h1>
@@ -180,7 +180,7 @@ export default function FiscalManagementPage() {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 10, borderBottom: '2px solid #e2e8f0', marginBottom: 24 }}>
+      <div style={{ display: 'flex', gap: 8, borderBottom: '2px solid #e2e8f0', marginBottom: 24, overflowX: 'auto', WebkitOverflowScrolling: 'touch', flexWrap: 'nowrap' }}>
         {[
           { id: 'dashboard', label: 'Fiscal Dashboard', icon: 'fa-chart-pie' },
           { id: 'devices', label: 'Registered Devices', icon: 'fa-microchip' },
@@ -190,17 +190,7 @@ export default function FiscalManagementPage() {
             key={tab.id}
             onClick={() => setActiveTab(tab.id as any)}
             style={{
-              padding: '12px 20px',
-              border: 'none',
-              background: 'none',
-              cursor: 'pointer',
-              fontWeight: activeTab === tab.id ? 700 : 500,
-              color: activeTab === tab.id ? '#0284c7' : '#64748b',
-              borderBottom: activeTab === tab.id ? '3px solid #0284c7' : '3px solid transparent',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              fontSize: '0.95rem'
+              padding: '10px 14px', border: 'none', background: 'none', cursor: 'pointer', fontWeight: activeTab === tab.id ? 700 : 500, color: activeTab === tab.id ? '#0284c7' : '#64748b', borderBottom: activeTab === tab.id ? '3px solid #0284c7' : '3px solid transparent', display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.88rem', whiteSpace: 'nowrap', flexShrink: 0
             }}
           >
             <i className={`fas ${tab.icon}`} />
@@ -215,7 +205,7 @@ export default function FiscalManagementPage() {
       {!loading && activeTab === 'dashboard' && dashboardData && (
         <div>
           {/* Summary Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16, marginBottom: 24 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 16, marginBottom: 24 }}>
             <div style={{ background: '#fff', padding: 20, borderRadius: 10, border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
               <div style={{ color: '#64748b', fontSize: '0.85rem', fontWeight: 600, textTransform: 'uppercase' }}>Today's Fiscal Sales</div>
               <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#0f172a', marginTop: 6 }}>
@@ -244,11 +234,11 @@ export default function FiscalManagementPage() {
           </div>
 
           {/* Recent Invoices Table */}
-          <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+          <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
             <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, fontSize: '1.05rem' }}>
               Recent Fiscal Invoices & Live Transmissions
             </div>
-            <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
+            <PaginatedTable style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
               <thead style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569' }}>
                 <tr>
                   <th style={{ padding: '12px 16px' }}>Receipt #</th>
@@ -343,7 +333,7 @@ export default function FiscalManagementPage() {
 
       {/* TAB 2: REGISTERED DEVICES */}
       {!loading && activeTab === 'devices' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 20 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 20 }}>
           {devices.map(dev => (
             <div
               key={dev.id}

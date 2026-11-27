@@ -248,7 +248,7 @@ export default function Holiday() {
         }}
       >
         {/* Month Navigation */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <button
             onClick={prevMonth}
             style={{
@@ -267,7 +267,7 @@ export default function Holiday() {
             <i className="fas fa-chevron-left" style={{ color: '#475569' }} />
           </button>
 
-          <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: '#1e293b', minWidth: 200, textAlign: 'center' }}>
+          <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#1e293b', minWidth: 140, textAlign: 'center' }}>
             {monthName} {currentYear}
           </h2>
 
@@ -369,11 +369,13 @@ export default function Holiday() {
       ) : viewMode === 'calendar' ? (
         /* Interactive Month View Calendar Grid */
         <div className="portal-card" style={{ borderRadius: 12, overflow: 'hidden', border: '1px solid #e2e8f0', padding: 0 }}>
+          <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+          <div style={{ minWidth: 560 }}>
           {/* Day of Week Headers */}
           <div 
             style={{ 
               display: 'grid', 
-              gridTemplateColumns: 'repeat(7, 1fr)', 
+              gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', 
               background: '#f8fafc', 
               borderBottom: '1px solid #e2e8f0',
               textAlign: 'center',
@@ -393,8 +395,8 @@ export default function Holiday() {
           <div 
             style={{ 
               display: 'grid', 
-              gridTemplateColumns: 'repeat(7, 1fr)', 
-              gridAutoRows: 'minmax(110px, auto)' 
+              gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', 
+              gridAutoRows: 'minmax(100px, auto)' 
             }}
           >
             {/* Blank cells before month starts */}
@@ -504,6 +506,8 @@ export default function Holiday() {
               );
             })}
           </div>
+          </div>
+          </div>
         </div>
       ) : (
         /* Agenda List View */
@@ -524,7 +528,7 @@ export default function Holiday() {
               </button>
             </div>
           ) : (
-            <PaginatedTable className="portal-table" style={{ margin: 0 }}>
+            <PaginatedTable className="portal-table" style={{ margin: 0, minWidth: 680 }}>
               <thead>
                 <tr style={{ background: '#f8fafc' }}>
                   <th style={{ padding: '12px 18px' }}>Event Title &amp; Details</th>
@@ -654,98 +658,182 @@ export default function Holiday() {
       {/* Add / Edit Event Modal */}
       {showModal && (
         <div className="portal-modal-overlay">
-          <div className="portal-modal" style={{ maxWidth: 540, borderRadius: 16 }}>
-            <div className="modal-header" style={{ padding: '20px 24px', borderBottom: '1px solid #e2e8f0' }}>
-              <h2 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0 }}>
-                {editingEvent ? 'Edit Scheduled Event' : 'Schedule New Event'}
-              </h2>
-              <button onClick={() => setShowModal(false)} className="close-modal">&times;</button>
+          <div
+            className="portal-modal"
+            style={{
+              maxWidth: 580,
+              width: '95%',
+              borderRadius: 18,
+              overflow: 'hidden',
+              border: '1px solid #e2e8f0',
+              boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.3)',
+              background: '#ffffff'
+            }}
+          >
+            {/* Header */}
+            <div style={{
+              background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+              padding: '20px 24px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <div style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 12,
+                  background: 'rgba(59, 130, 246, 0.18)',
+                  border: '1px solid rgba(96, 165, 250, 0.3)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#60a5fa',
+                  fontSize: '1.05rem'
+                }}>
+                  <i className="fas fa-calendar-plus"></i>
+                </div>
+                <div>
+                  <h2 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: '#ffffff' }}>
+                    {editingEvent ? 'Edit Scheduled Event' : 'Schedule New Event'}
+                  </h2>
+                  <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#94a3b8' }}>
+                    Add institutional events, holidays, or exam dates to the campus calendar
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowModal(false)}
+                style={{
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  color: '#e2e8f0',
+                  width: 34,
+                  height: 34,
+                  borderRadius: '50%',
+                  fontSize: '1.15rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                &times;
+              </button>
             </div>
 
-            <form onSubmit={handleSaveEvent} style={{ padding: 24 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <div>
-                  <label className="portal-label">Event Title *</label>
-                  <input
-                    type="text"
-                    className="portal-input"
-                    placeholder="e.g. Mid-Term Break, Sports Gala, End of Term Exam"
-                    value={modalForm.title}
-                    onChange={e => setModalForm({ ...modalForm, title: e.target.value })}
-                    required
-                    style={{ height: 42, borderRadius: 8 }}
-                  />
-                </div>
+            <form onSubmit={handleSaveEvent}>
+              <div style={{ padding: '22px 24px', background: '#f8fafc', display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {/* Card 1: Event Details */}
+                <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 18 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+                    <i className="fas fa-calendar-day" style={{ color: '#2563eb', fontSize: '0.85rem' }}></i>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      Event Details
+                    </span>
+                  </div>
 
-                <div>
-                  <label className="portal-label">Event Category / Type</label>
-                  <select
-                    className="portal-select"
-                    value={modalForm.category}
-                    onChange={e => setModalForm({ ...modalForm, category: e.target.value })}
-                    style={{ height: 42, borderRadius: 8 }}
-                  >
-                    {Object.entries(EVENT_CATEGORIES).map(([key, cat]) => (
-                      <option key={key} value={key}>{cat.label}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                  <div>
-                    <label className="portal-label">Start Date *</label>
+                  <div style={{ marginBottom: 14 }}>
+                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
+                      Event Title *
+                    </label>
                     <input
-                      type="date"
+                      type="text"
                       className="portal-input"
-                      value={modalForm.startDate}
-                      onChange={e => setModalForm({ ...modalForm, startDate: e.target.value })}
+                      placeholder="e.g. Mid-Term Break, Sports Gala, End of Term Exam"
+                      value={modalForm.title}
+                      onChange={e => setModalForm({ ...modalForm, title: e.target.value })}
                       required
-                      style={{ height: 42, borderRadius: 8 }}
                     />
                   </div>
 
-                  <div>
-                    <label className="portal-label">End Date</label>
-                    <input
-                      type="date"
+                  <div style={{ marginBottom: 14 }}>
+                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
+                      Event Category / Type
+                    </label>
+                    <select
                       className="portal-input"
-                      value={modalForm.endDate}
-                      onChange={e => setModalForm({ ...modalForm, endDate: e.target.value })}
-                      style={{ height: 42, borderRadius: 8 }}
-                    />
+                      value={modalForm.category}
+                      onChange={e => setModalForm({ ...modalForm, category: e.target.value })}
+                    >
+                      {Object.entries(EVENT_CATEGORIES).map(([key, cat]) => (
+                        <option key={key} value={key}>{cat.label}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
+                        Start Date *
+                      </label>
+                      <input
+                        type="date"
+                        className="portal-input"
+                        value={modalForm.startDate}
+                        onChange={e => setModalForm({ ...modalForm, startDate: e.target.value })}
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
+                        End Date
+                      </label>
+                      <input
+                        type="date"
+                        className="portal-input"
+                        value={modalForm.endDate}
+                        onChange={e => setModalForm({ ...modalForm, endDate: e.target.value })}
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <div>
-                  <label className="portal-label">Event Description &amp; Details</label>
-                  <textarea
-                    className="portal-input"
-                    placeholder="Provide details, venue, time, or instructions..."
-                    value={modalForm.content}
-                    onChange={e => setModalForm({ ...modalForm, content: e.target.value })}
-                    style={{ minHeight: 80, borderRadius: 8, padding: '10px 14px' }}
-                  />
-                </div>
+                {/* Card 2: Description & Visibility */}
+                <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 18 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                    <i className="fas fa-bullhorn" style={{ color: '#10b981', fontSize: '0.85rem' }}></i>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      Description &amp; Portal Visibility
+                    </span>
+                  </div>
 
-                <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 8, padding: '12px 14px' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', margin: 0, fontWeight: 700, fontSize: '0.85rem', color: '#166534' }}>
-                    <input
-                      type="checkbox"
-                      checked={modalForm.publishNoticeboard}
-                      onChange={e => setModalForm({ ...modalForm, publishNoticeboard: e.target.checked })}
+                  <div style={{ marginBottom: 14 }}>
+                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
+                      Event Description &amp; Details
+                    </label>
+                    <textarea
+                      className="portal-input"
+                      placeholder="Provide details, venue, time, or instructions..."
+                      value={modalForm.content}
+                      onChange={e => setModalForm({ ...modalForm, content: e.target.value })}
+                      rows={3}
+                      style={{ resize: 'vertical' }}
                     />
-                    Publish instantly across all portals (Student, Parent &amp; Public Noticeboard)
-                  </label>
+                  </div>
+
+                  <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 10, padding: '12px 14px' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', margin: 0, fontWeight: 700, fontSize: '0.83rem', color: '#065f46' }}>
+                      <input
+                        type="checkbox"
+                        checked={modalForm.publishNoticeboard}
+                        onChange={e => setModalForm({ ...modalForm, publishNoticeboard: e.target.checked })}
+                      />
+                      Publish instantly across all portals (Student, Parent &amp; Public Noticeboard)
+                    </label>
+                  </div>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 24, paddingTop: 16, borderTop: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 24px', borderTop: '1px solid #e2e8f0', background: '#ffffff', flexWrap: 'wrap', gap: 10 }}>
                 {editingEvent ? (
                   <button
                     type="button"
                     onClick={() => handleDeleteEvent(editingEvent.id, editingEvent.title)}
                     className="portal-btn-ghost"
-                    style={{ height: 42, padding: '0 16px', borderRadius: 10, color: '#dc2626' }}
+                    style={{ borderRadius: 10, padding: '8px 14px', color: '#dc2626', fontWeight: 600 }}
                   >
                     <i className="fas fa-trash-alt mr-1" /> Delete
                   </button>
@@ -755,8 +843,8 @@ export default function Holiday() {
                   <button
                     type="button"
                     onClick={() => setShowModal(false)}
-                    className="portal-btn-ghost"
-                    style={{ height: 42, padding: '0 18px', borderRadius: 10 }}
+                    className="portal-btn-secondary"
+                    style={{ borderRadius: 10, padding: '9px 18px', fontWeight: 600 }}
                   >
                     Cancel
                   </button>
@@ -764,7 +852,7 @@ export default function Holiday() {
                     type="submit"
                     className="portal-btn-primary"
                     disabled={saving}
-                    style={{ height: 42, padding: '0 24px', borderRadius: 10, fontWeight: 700 }}
+                    style={{ borderRadius: 10, padding: '9px 20px', fontWeight: 700 }}
                   >
                     {saving ? <i className="fas fa-spinner fa-spin mr-2" /> : <i className="fas fa-check mr-2" />}
                     {editingEvent ? 'Save & Publish' : 'Create & Publish'}

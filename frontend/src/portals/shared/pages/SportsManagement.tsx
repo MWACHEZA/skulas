@@ -581,21 +581,21 @@ export default function SportsManagement() {
   };
 
   return (
-    <div className="portal-container" style={{ padding: '24px', maxWidth: '1440px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '16px 0', maxWidth: '1440px', margin: '0 auto' }}>
       {/* Header Banner */}
       <div style={{
         background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
         borderRadius: '20px',
-        padding: '28px',
+        padding: '22px 20px',
         color: '#ffffff',
         marginBottom: '24px',
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
         flexWrap: 'wrap',
-        gap: '20px'
+        gap: '16px'
       }}>
-        <div>
+        <div style={{ flex: '1 1 240px', minWidth: 0 }}>
           <span style={{
             background: 'rgba(255,255,255,0.15)',
             borderRadius: '8px',
@@ -607,15 +607,15 @@ export default function SportsManagement() {
           }}>
             Physical Education & Athletics
           </span>
-          <h1 style={{ margin: '8px 0 0', fontSize: '1.8rem', fontWeight: 900, color: '#ffffff' }}>
+          <h1 style={{ margin: '8px 0 0', fontSize: 'clamp(1.35rem, 4vw, 1.8rem)', fontWeight: 900, color: '#ffffff' }}>
             <i className="fas fa-running mr-3" style={{ color: '#38bdf8' }}></i>
             Sports & Athletics Hub
           </h1>
-          <p style={{ margin: '6px 0 0', opacity: 0.85, fontSize: '0.95rem' }}>
+          <p style={{ margin: '6px 0 0', opacity: 0.85, fontSize: '0.92rem' }}>
             Coordinate school teams, assign masters, manage captains, and maintain equipment assets.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
           <ExportButton
             data={(activeTab === 'teams' ? filteredSports.map((s: any) => ({
               'Sport': s.name,
@@ -646,7 +646,7 @@ export default function SportsManagement() {
                 else if (activeTab === 'houses') handleOpenAddHouseModal();
                 else handleOpenAddEquipmentModal();
               }}
-              style={{ padding: '0 24px', fontWeight: 900, height: '46px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}
+              style={{ padding: '0 18px', fontWeight: 900, height: '42px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap' }}
             >
               <i className="fas fa-plus"></i>
               {activeTab === 'teams' ? 'Register Sport' : activeTab === 'houses' ? 'Add House' : 'Add Equipment'}
@@ -719,19 +719,20 @@ export default function SportsManagement() {
         flexWrap: 'wrap',
         gap: '16px'
       }}>
-        <div style={{ display: 'flex', gap: '8px', background: '#f1f5f9', padding: '4px', borderRadius: '12px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', background: '#f1f5f9', padding: '4px', borderRadius: '12px', maxWidth: '100%' }}>
           <button
             onClick={() => setActiveTab('teams')}
             style={{
-              padding: '8px 18px',
+              padding: '8px 12px',
               borderRadius: '9px',
               border: 'none',
               fontWeight: 800,
-              fontSize: '0.88rem',
+              fontSize: '0.84rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: '8px',
+              gap: '6px',
+              whiteSpace: 'nowrap',
               background: activeTab === 'teams' ? '#ffffff' : 'transparent',
               color: activeTab === 'teams' ? '#0f172a' : '#64748b',
               boxShadow: activeTab === 'teams' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
@@ -742,15 +743,16 @@ export default function SportsManagement() {
           <button
             onClick={() => setActiveTab('houses')}
             style={{
-              padding: '8px 18px',
+              padding: '8px 12px',
               borderRadius: '9px',
               border: 'none',
               fontWeight: 800,
-              fontSize: '0.88rem',
+              fontSize: '0.84rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: '8px',
+              gap: '6px',
+              whiteSpace: 'nowrap',
               background: activeTab === 'houses' ? '#ffffff' : 'transparent',
               color: activeTab === 'houses' ? '#0f172a' : '#64748b',
               boxShadow: activeTab === 'houses' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
@@ -761,15 +763,16 @@ export default function SportsManagement() {
           <button
             onClick={() => setActiveTab('inventory')}
             style={{
-              padding: '8px 18px',
+              padding: '8px 12px',
               borderRadius: '9px',
               border: 'none',
               fontWeight: 800,
-              fontSize: '0.88rem',
+              fontSize: '0.84rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: '8px',
+              gap: '6px',
+              whiteSpace: 'nowrap',
               background: activeTab === 'inventory' ? '#ffffff' : 'transparent',
               color: activeTab === 'inventory' ? '#0f172a' : '#64748b',
               boxShadow: activeTab === 'inventory' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
@@ -779,7 +782,7 @@ export default function SportsManagement() {
           </button>
         </div>
 
-        <div style={{ flex: 1, minWidth: '280px', maxWidth: '420px' }}>
+        <div style={{ flex: '1 1 220px', minWidth: 0 }}>
           <SearchInput
             placeholder={`Search ${activeTab === 'teams' ? 'sports' : activeTab === 'houses' ? 'houses' : 'equipment'}...`}
             value={searchQuery}
@@ -792,15 +795,15 @@ export default function SportsManagement() {
       {activeTab === 'teams' && (
         <div style={{ display: 'grid', gap: '32px' }}>
           <div className="portal-card animate-in">
-            <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3><i className="fas fa-list mr-2"></i> Registered School Sports</h3>
-              <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                <div className="portal-badge" style={{ background: 'var(--portal-primary)', color: 'white' }}>{sports.length} Active</div>
+            <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+              <h3 style={{ margin: 0 }}><i className="fas fa-list mr-2"></i> Registered School Sports</h3>
+              <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <div className="portal-badge" style={{ background: 'var(--portal-primary)', color: 'white', whiteSpace: 'nowrap' }}>{sports.length} Active</div>
                 {isAdmin && (
                   <button
                     className="portal-btn-primary"
                     onClick={handleOpenAddSportModal}
-                    style={{ padding: '0 32px', fontWeight: 900, height: '52px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}
+                    style={{ padding: '0 18px', fontWeight: 900, height: '40px', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap', fontSize: '0.88rem' }}
                   >
                     <i className="fas fa-plus"></i> Register Sport
                   </button>
@@ -808,7 +811,7 @@ export default function SportsManagement() {
               </div>
             </div>
 
-            <div style={{ padding: '24px' }}>
+            <div style={{ padding: '16px' }}>
               {loadingSports ? (
                 <div style={{ padding: '24px 0' }}>
                   <SkeletonLoader type="card" count={4} />
@@ -818,7 +821,7 @@ export default function SportsManagement() {
                   No sports matching "{searchQuery}" found. {isAdmin && "Click 'Register Sport' to add one."}
                 </div>
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '24px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '20px' }}>
                   {filteredSports.map(sport => {
                     const logoUrl = sport.icon ? `${api.defaults.baseURL}/api/storage/media/${user?.schoolCode}/${sport.icon}` : null;
                     return (
@@ -848,17 +851,17 @@ export default function SportsManagement() {
                           )}
 
                           <div style={{ display: 'grid', gap: '8px', fontSize: '0.85rem', color: '#475569' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}>
                               <span style={{ color: '#94a3b8' }}><i className="fas fa-user-shield mr-2"></i>Sport Master</span>
-                              <strong style={{ color: '#1e293b' }}>{sport.sportMaster || 'Not Assigned'}</strong>
+                              <strong style={{ color: '#1e293b', wordBreak: 'break-word' }}>{sport.sportMaster || 'Not Assigned'}</strong>
                             </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}>
                               <span style={{ color: '#94a3b8' }}><i className="fas fa-user mr-2"></i>Captains</span>
-                              <strong style={{ color: '#1e293b', textAlign: 'right' }}>{sport.captain || 'Not Assigned'}</strong>
+                              <strong style={{ color: '#1e293b', textAlign: 'right', wordBreak: 'break-word' }}>{sport.captain || 'Not Assigned'}</strong>
                             </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}>
                               <span style={{ color: '#94a3b8' }}><i className="fas fa-user-astronaut mr-2"></i>Coaches</span>
-                              <strong style={{ color: '#1e293b', textAlign: 'right' }}>{sport.coach || 'Not Assigned'}</strong>
+                              <strong style={{ color: '#1e293b', textAlign: 'right', wordBreak: 'break-word' }}>{sport.coach || 'Not Assigned'}</strong>
                             </div>
                           </div>
 
@@ -900,15 +903,15 @@ export default function SportsManagement() {
       {activeTab === 'houses' && (
         <div style={{ display: 'grid', gap: '32px' }}>
           <div className="portal-card animate-in">
-            <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3><i className="fas fa-home mr-2"></i> Registered School Houses</h3>
-              <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                <div className="portal-badge" style={{ background: 'var(--portal-primary)', color: 'white' }}>{houses.length} Total</div>
+            <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+              <h3 style={{ margin: 0 }}><i className="fas fa-home mr-2"></i> Registered School Houses</h3>
+              <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <div className="portal-badge" style={{ background: 'var(--portal-primary)', color: 'white', whiteSpace: 'nowrap' }}>{houses.length} Total</div>
                 {isAdmin && (
                   <button
                     className="portal-btn-primary"
                     onClick={handleOpenAddHouseModal}
-                    style={{ padding: '0 32px', fontWeight: 900, height: '52px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}
+                    style={{ padding: '0 18px', fontWeight: 900, height: '40px', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap', fontSize: '0.88rem' }}
                   >
                     <i className="fas fa-plus"></i> Add House
                   </button>
@@ -916,7 +919,7 @@ export default function SportsManagement() {
               </div>
             </div>
 
-            <div style={{ padding: '24px' }}>
+            <div style={{ padding: '16px' }}>
               {loadingHouses ? (
                 <div style={{ padding: '24px 0' }}>
                   <SkeletonLoader type="card" count={4} />
@@ -926,7 +929,7 @@ export default function SportsManagement() {
                   No school houses matching "{searchQuery}" found.
                 </div>
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '24px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '20px' }}>
                   {filteredHouses.map(house => {
                     const logoUrl = house.logo ? `${api.defaults.baseURL}/api/storage/media/${user?.schoolCode}/${house.logo}` : null;
                     return (
@@ -994,18 +997,18 @@ export default function SportsManagement() {
       {activeTab === 'inventory' && (
         <div style={{ display: 'grid', gap: '32px' }}>
           <div className="portal-card animate-in">
-            <div className="portal-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
-              <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800 }}><i className="fas fa-boxes mr-2"></i>Sporting Assets &amp; Kit Log</h3>
+            <div className="portal-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+              <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}><i className="fas fa-boxes mr-2"></i>Sporting Assets &amp; Kit Log</h3>
               {isAdmin && (
-                <div style={{ display: 'flex', gap: '12px' }}>
-                  <button className="portal-btn-primary" onClick={handleOpenAddEquipmentModal} style={{ padding: '0 32px', fontWeight: 900, height: '52px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}><i className="fas fa-plus"></i> Add Equipment</button>
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                  <button className="portal-btn-primary" onClick={handleOpenAddEquipmentModal} style={{ padding: '0 18px', fontWeight: 900, height: '40px', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap', fontSize: '0.88rem' }}><i className="fas fa-plus"></i> Add Equipment</button>
                 </div>
               )}
             </div>
 
             <div className="management-table-card" style={{ boxShadow: 'none', border: '1px solid #f1f5f9' }}>
               <div className="table-responsive">
-                <PaginatedTable className="management-table">
+                <PaginatedTable className="management-table" style={{ minWidth: 640 }}>
                   <thead>
                     <tr>
                       <th>Item Name</th>
@@ -1087,7 +1090,7 @@ export default function SportsManagement() {
             </div>
             <div className="portal-modal-body" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
               <form onSubmit={handleSportSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                <div style={{ display: 'flex', gap: '24px', alignItems: 'center' }}>
+                <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
                   <div style={{
                     width: '72px', height: '72px', borderRadius: '12px', background: '#f8fafc', border: '2px dashed #cbd5e1',
                     overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center'
@@ -1104,7 +1107,7 @@ export default function SportsManagement() {
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '15px' }}>
                   <div className="portal-form-group">
                     <label className="portal-label">Sport Name *</label>
                     <input
@@ -1181,7 +1184,7 @@ export default function SportsManagement() {
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                     {sportCoaches.map((coach, index) => (
-                      <div key={index} style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr auto', gap: '10px', alignItems: 'center', padding: '10px', background: '#f1f5f9', borderRadius: '8px' }}>
+                      <div key={index} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px', alignItems: 'center', padding: '10px', background: '#f1f5f9', borderRadius: '8px' }}>
                         <SearchableCombobox
                           placeholder="Select coach..."
                           searchPlaceholder="Search staff..."
@@ -1207,7 +1210,7 @@ export default function SportsManagement() {
                 {/* Age Groups Divisions */}
                 <div className="portal-form-group">
                   <label className="portal-label">Age Groups / Divisions</label>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', marginTop: '5px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: '10px', marginTop: '5px' }}>
                     {COMMON_AGE_GROUPS.map((group, idx) => (
                       <label key={idx} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', cursor: 'pointer', color: '#475569' }}>
                         <input
@@ -1231,9 +1234,9 @@ export default function SportsManagement() {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '10px', flexWrap: 'wrap' }}>
                   <button type="button" className="portal-btn-ghost" onClick={() => setShowSportModal(false)}>Cancel</button>
-                  <button type="submit" className="portal-btn-primary" disabled={savingSport} style={{ padding: '0 32px', fontWeight: 900, height: '52px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <button type="submit" className="portal-btn-primary" disabled={savingSport} style={{ padding: '0 24px', fontWeight: 900, height: '44px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                     {savingSport ? <i className="fas fa-spinner fa-spin"></i> : <i className="fas fa-save"></i>}
                     {editingSportId ? 'UPDATE' : 'SAVE'} SPORT
                   </button>
@@ -1259,7 +1262,7 @@ export default function SportsManagement() {
             </div>
             <div className="portal-modal-body">
               <form onSubmit={handleHouseSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                <div style={{ display: 'flex', gap: '24px', alignItems: 'center' }}>
+                <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
                   <div style={{
                     width: '72px', height: '72px', borderRadius: '50%', background: '#f8fafc', border: '2px dashed #cbd5e1',
                     overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center'
@@ -1322,9 +1325,9 @@ export default function SportsManagement() {
                   ></textarea>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '10px', flexWrap: 'wrap' }}>
                   <button type="button" className="portal-btn-ghost" onClick={() => setShowHouseModal(false)}>Cancel</button>
-                  <button type="submit" className="portal-btn-primary" disabled={savingHouse} style={{ padding: '0 32px', fontWeight: 900, height: '52px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <button type="submit" className="portal-btn-primary" disabled={savingHouse} style={{ padding: '0 24px', fontWeight: 900, height: '44px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                     {savingHouse ? <i className="fas fa-spinner fa-spin"></i> : <i className="fas fa-save"></i>}
                     {editingHouseId ? 'UPDATE' : 'SAVE'} {t('house').toUpperCase()}
                   </button>
@@ -1421,9 +1424,9 @@ export default function SportsManagement() {
                   </select>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '10px', flexWrap: 'wrap' }}>
                   <button type="button" className="portal-btn-ghost" onClick={() => setShowEquipmentModal(false)}>Cancel</button>
-                  <button type="submit" className="portal-btn-primary" disabled={savingEquipment} style={{ padding: '0 32px', fontWeight: 900, height: '52px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <button type="submit" className="portal-btn-primary" disabled={savingEquipment} style={{ padding: '0 24px', fontWeight: 900, height: '44px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                     {savingEquipment ? <i className="fas fa-spinner fa-spin"></i> : <i className="fas fa-save"></i>}
                     {editingEquipmentId ? 'UPDATE' : 'SAVE'} EQUIPMENT
                   </button>

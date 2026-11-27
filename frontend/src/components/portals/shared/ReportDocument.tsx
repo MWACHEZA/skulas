@@ -95,25 +95,32 @@ const ReportDocument: React.FC<Props> = ({ data, template }) => {
   const reportType = data.type || 'ACADEMIC';
   const school = template.school;
 
+  const schoolType = data.schoolType || school?.type || '';
+  const isTertiary = /tertiary|university|varsity|polytechnic|poly|college|seminary|theological|medical|nursing|vocational|technical|institute/i.test(schoolType);
+  const isUniversity = isTertiary;
+  const isMedical = /nursing|medical/i.test(schoolType);
+  const isK12 = !isTertiary;
+
   const getTitle = () => {
-    const type = data.schoolType || school?.type || '';
-    const isUniversity = /university|varsity/i.test(type);
-    const isMedical = /nursing|medical/i.test(type);
+    if ((data as any).customTitle) return (data as any).customTitle;
     switch (reportType) {
       case 'STAFF':  return 'STAFF EMPLOYMENT RECORD';
       case 'ASSETS': return 'ASSET INVENTORY REPORT';
       case 'FEES':   return 'FEE STATUS STATEMENT';
       default:
-        if (isUniversity) return 'OFFICIAL ACADEMIC TRANSCRIPT';
-        return isMedical ? 'COMPETENCY ASSESSMENT REPORT' : 'ACADEMIC PROGRESS REPORT';
+        if (isTertiary) return isMedical && !schoolType.toLowerCase().includes('tertiary') ? 'COMPETENCY TRANSCRIPT' : 'OFFICIAL ACADEMIC TRANSCRIPT';
+        return 'OFFICIAL TERM REPORT CARD';
     }
   };
 
   const calculateGradePoint = (score: number) => {
     if (score >= 75) return 4.0;
+    if (score >= 70) return 3.5;
     if (score >= 65) return 3.0;
-    if (score >= 60) return 2.0;
-    if (score >= 50) return 1.0;
+    if (score >= 60) return 2.5;
+    if (score >= 55) return 2.0;
+    if (score >= 50) return 1.5;
+    if (score >= 40) return 1.0;
     return 0.0;
   };
 
@@ -125,8 +132,6 @@ const ReportDocument: React.FC<Props> = ({ data, template }) => {
   };
 
   const getLetterGrade = (score: number) => {
-    const type = data.schoolType || school?.type || '';
-    const isUniversity = /university|varsity/i.test(type);
     if (isUniversity) {
       if (score >= 75) return '1st';
       if (score >= 65) return '2.1';
@@ -138,7 +143,7 @@ const ReportDocument: React.FC<Props> = ({ data, template }) => {
     if (score >= 60) return 'B';
     if (score >= 50) return 'C';
     if (score >= 40) return 'D';
-    return 'U';
+    return 'F';
   };
 
   const getTeacherName = (g: ReportGrade) => {
@@ -168,12 +173,8 @@ const ReportDocument: React.FC<Props> = ({ data, template }) => {
     : 0;
   const band        = validGrades.length > 0 ? getPerformanceBand(avgScore) : null;
 
-  const schoolType = data.schoolType || school?.type || '';
-  const isTertiary = /university|varsity|polytechnic|college|seminary|medical|nursing|tertiary/i.test(schoolType);
-  const isK12 = !isTertiary;
-  const isUniversity = /university|varsity/i.test(schoolType);
   const gpaData = validGrades.reduce((acc, g) => {
-    const credits = g.credits || 0;
+    const credits = g.credits || 3;
     acc.totalPoints += calculateGradePoint(g.score) * credits;
     acc.totalCredits += credits;
     return acc;
@@ -415,7 +416,9 @@ const ReportDocument: React.FC<Props> = ({ data, template }) => {
                 )}
                 <th style={{ padding: '9px 10px', textAlign: 'center', fontWeight: 700 }}>SCORE (%)</th>
                 <th style={{ padding: '9px 10px', textAlign: 'center', fontWeight: 700 }}>GRADE</th>
-                <th style={{ padding: '9px 10px', textAlign: 'left', fontWeight: 700 }}>CLASS TEACHER</th>
+                <th style={{ padding: '9px 10px', textAlign: 'left', fontWeight: 700 }}>
+                  {isUniversity ? 'LECTURER' : 'TEACHER'}
+                </th>
                 <th style={{ padding: '9px 10px', textAlign: 'left', borderRadius: '0 6px 6px 0', fontWeight: 700 }}>REMARKS</th>
               </tr>
             </thead>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../../../lib/api';
 import { SkeletonLoader, PaginatedTable } from '../../../components/shared';
+import '../../../components/portals/portal.css';
 
 export type HospitalizationTab = 'admitted' | 'bed-map' | 'discharge';
 
@@ -110,10 +111,10 @@ export default function ClinicHospitalizationPage() {
   };
 
   return (
-    <div className="portal-container" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '16px 12px', maxWidth: '1400px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       {/* Header */}
       <div className="portal-page-header" style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 10 }}>
+        <h1 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <i className="fas fa-procedures" style={{ color: 'var(--portal-primary, #4f46e5)' }} />
           Hospitalization & Sick Bay Management
         </h1>
@@ -141,7 +142,7 @@ export default function ClinicHospitalizationPage() {
       )}
 
       {/* Tabs */}
-      <div className="portal-tabs" style={{ display: 'flex', gap: 8, borderBottom: '1px solid #e2e8f0', marginBottom: 20 }}>
+      <div className="portal-tabs portal-scroll-tabs" style={{ borderBottom: '1px solid #e2e8f0', marginBottom: 20, paddingBottom: 4 }}>
         <button
           onClick={() => handleTabChange('admitted')}
           style={{
@@ -202,8 +203,8 @@ export default function ClinicHospitalizationPage() {
 
       {/* TAB 1: Currently Admitted Patients */}
       {activeTab === 'admitted' && (
-        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 24 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: '20px 16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
             <h2 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#1e293b' }}>Inpatients in Sick Bay</h2>
             <button
               onClick={loadData}
@@ -224,10 +225,11 @@ export default function ClinicHospitalizationPage() {
               <p style={{ fontSize: '0.85rem', color: '#94a3b8' }}>Patients can be admitted from the Active Consult Desk.</p>
             </div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
+            <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+              <div className="portal-table-scroll-hint"><i className="fas fa-arrows-left-right" /> Swipe table horizontally</div>
+              <PaginatedTable style={{ width: '100%', minWidth: 740, borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
                 <thead>
-                  <tr style={{ borderBottom: '2px solid #f1f5f9', color: '#475569' }}>
+                  <tr style={{ borderBottom: '2px solid #f1f5f9', color: '#475569', whiteSpace: 'nowrap' }}>
                     <th style={{ padding: '12px 16px' }}>Bed</th>
                     <th style={{ padding: '12px 16px' }}>Student Patient</th>
                     <th style={{ padding: '12px 16px' }}>Hostel / Class</th>
@@ -302,8 +304,8 @@ export default function ClinicHospitalizationPage() {
 
       {/* TAB 2: Sick Bay Bed Map */}
       {activeTab === 'bed-map' && (
-        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 24 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: '20px 16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
             <div>
               <h2 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#1e293b' }}>Visual Sick Bay Bed Layout</h2>
               <p style={{ color: '#64748b', fontSize: '0.85rem', marginTop: 4 }}>
@@ -322,7 +324,7 @@ export default function ClinicHospitalizationPage() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))', gap: 16 }}>
             {beds.map((bed) => {
               const isOccupied = bed.status === 'OCCUPIED';
               const activeAdmission = bed.admissions?.[0];
@@ -379,7 +381,7 @@ export default function ClinicHospitalizationPage() {
 
       {/* TAB 3: Discharge & Historical Overview */}
       {activeTab === 'discharge' && (
-        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 24 }}>
+        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: '20px 16px' }}>
           <h2 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#1e293b', marginBottom: 8 }}>Inpatient Discharge Log & Bed History</h2>
           <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 20 }}>
             Every inpatient admission is recorded and attendance records are automatically excused for the duration of the admission.
@@ -395,8 +397,8 @@ export default function ClinicHospitalizationPage() {
 
       {/* MODAL: Record Monitoring Log */}
       {selectedAdmission && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: '#fff', borderRadius: 12, padding: 24, width: '100%', maxWidth: 500, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
+          <div style={{ background: '#fff', borderRadius: 12, padding: 24, width: '100%', maxWidth: 500, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
             <h3 style={{ fontSize: '1.2rem', fontWeight: 600, marginBottom: 12 }}>
               Record Inpatient Vitals — {selectedAdmission.student?.name}
             </h3>
@@ -405,7 +407,7 @@ export default function ClinicHospitalizationPage() {
             </p>
 
             <form onSubmit={handleSaveMonitoring}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 12, marginBottom: 14 }}>
                 <div>
                   <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
                     Temperature (°C)
@@ -493,8 +495,8 @@ export default function ClinicHospitalizationPage() {
 
       {/* MODAL: Discharge Patient */}
       {dischargeAdmission && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: '#fff', borderRadius: 12, padding: 24, width: '100%', maxWidth: 480, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
+          <div style={{ background: '#fff', borderRadius: 12, padding: 24, width: '100%', maxWidth: 480, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
             <h3 style={{ fontSize: '1.2rem', fontWeight: 600, marginBottom: 12 }}>
               Discharge Patient — {dischargeAdmission.student?.name}
             </h3>

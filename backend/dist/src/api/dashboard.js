@@ -7,6 +7,7 @@ const express_1 = require("express");
 const prisma_1 = __importDefault(require("../lib/prisma"));
 const auth_1 = require("../middleware/auth");
 const library_reminder_job_1 = require("../jobs/library-reminder-job");
+const academicMode_1 = require("../utils/academicMode");
 const router = (0, express_1.Router)();
 /**
  * @route   GET /api/dashboard/admin
@@ -490,27 +491,73 @@ router.get('/ancillary', auth_1.requireAuth, async (req, res) => {
     const schoolId = req.user.schoolId;
     const userId = req.user.id;
     try {
-        const openTicketsCount = await prisma_1.default.supportTicket.count({
-            where: { schoolId, status: 'open' }
+        const [openTicketsCount, pendingProcurementsCount, assignedTasksCount, supportTickets, assetIncidents] = await Promise.all([
+            prisma_1.default.supportTicket.count({
+                where: { schoolId, status: 'open' }
+            }),
+            prisma_1.default.requisition.count({
+                where: { schoolId, status: 'PENDING' }
+            }),
+            prisma_1.default.shiftAssignment.count({
+                where: { schoolId, userId }
+            }),
+            prisma_1.default.supportTicket.findMany({
+                where: { schoolId },
+                orderBy: { createdAt: 'desc' },
+                take: 20
+            }),
+            prisma_1.default.assetIncident.findMany({
+                where: { schoolId },
+                include: {
+                    asset: { select: { id: true, name: true, location: true, category: true } }
+                },
+                orderBy: { createdAt: 'desc' },
+                take: 20
+            })
+        ]);
+        const hardwareKeywords = ['hardware', 'maintenance', 'repair', 'repairs', 'facility', 'equipment', 'plumbing', 'electrical', 'carpentry', 'furniture'];
+        const formattedSupportTickets = supportTickets.map(t => {
+            const catLower = (t.category || '').toLowerCase();
+            const isHardware = hardwareKeywords.some(kw => catLower.includes(kw));
+            return {
+                id: t.id,
+                ticketNumber: t.id.slice(0, 8).toUpperCase(),
+                title: t.title,
+                subject: t.title,
+                description: t.description,
+                category: t.category || (isHardware ? 'Hardware / Equipment' : 'IT Support'),
+                categoryGroup: isHardware ? 'HARDWARE_REPAIR' : 'IT_SUPPORT',
+                status: t.status || 'open',
+                priority: t.priority || 'medium',
+                createdAt: t.createdAt,
+                type: isHardware ? 'Hardware & Maintenance' : 'IT Support & Systems'
+            };
         });
-        const pendingProcurementsCount = await prisma_1.default.requisition.count({
-            where: { schoolId, status: 'PENDING' }
-        });
-        const assignedTasksCount = await prisma_1.default.shiftAssignment.count({
-            where: { schoolId, userId }
-        });
-        const recentTickets = await prisma_1.default.supportTicket.findMany({
-            where: { schoolId },
-            orderBy: { createdAt: 'desc' },
-            take: 5
-        });
+        const formattedIncidents = assetIncidents.map(inc => ({
+            id: inc.id,
+            ticketNumber: 'REP-' + inc.id.slice(0, 6).toUpperCase(),
+            title: inc.asset?.name ? `${inc.asset.name} - ${inc.issueType}` : inc.details,
+            subject: inc.asset?.name ? `${inc.asset.name}${inc.asset.location ? ` (${inc.asset.location})` : ''}: ${inc.details}` : inc.details,
+            description: inc.details,
+            category: inc.issueType || 'Equipment Repair',
+            categoryGroup: 'HARDWARE_REPAIR',
+            status: inc.status === 'RESOLVED' ? 'closed' : 'open',
+            priority: 'high',
+            createdAt: inc.createdAt,
+            type: 'Hardware & Maintenance'
+        }));
+        const combinedTickets = [...formattedSupportTickets, ...formattedIncidents].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        const openRepairsCount = combinedTickets.filter(t => t.categoryGroup === 'HARDWARE_REPAIR' && t.status.toLowerCase() === 'open').length;
+        const openItCount = combinedTickets.filter(t => t.categoryGroup === 'IT_SUPPORT' && t.status.toLowerCase() === 'open').length;
         res.json({
             stats: {
                 openTicketsCount,
+                openRepairsCount,
+                openItCount,
                 pendingProcurementsCount,
                 assignedTasksCount
             },
-            recentTickets
+            recentTickets: combinedTickets
         });
     }
     catch (error) {
@@ -539,6 +586,9 @@ router.get('/parent', auth_1.requireAuth, async (req, res) => {
                         id: true,
                         code: true,
                         name: true,
+                        type: true,
+                        levels: true,
+                        settings: true,
                         branding: true,
                         schoolSetting: true
                     }
@@ -558,6 +608,9 @@ router.get('/parent', auth_1.requireAuth, async (req, res) => {
                             id: true,
                             code: true,
                             name: true,
+                            type: true,
+                            levels: true,
+                            settings: true,
                             branding: true,
                             schoolSetting: true
                         }
@@ -636,13 +689,38 @@ router.get('/parent', auth_1.requireAuth, async (req, res) => {
                 }
             }
         }
-        // 1B. Academics Aggregation
-        const grades = await prisma_1.default.grade.findMany({
-            where: { studentId: student.id },
-            include: { subject: true },
-            orderBy: { updatedAt: 'desc' }
-        });
-        const activeTerm = schoolSetting?.currentTerm || 'Term 1';
+        // 1B. Academics Aggregation (respecting Subject Teacher + Class Teacher release gate)
+        const isTertiary = (0, academicMode_1.isTertiarySchool)(student.school);
+        const releaseConfig = (0, academicMode_1.getAcademicReleaseConfig)(student.school?.settings);
+        const [allGradesRaw, publishedReportsForStudent] = await Promise.all([
+            prisma_1.default.grade.findMany({
+                where: { studentId: student.id },
+                include: { subject: true },
+                orderBy: { updatedAt: 'desc' }
+            }),
+            prisma_1.default.academicReport.findMany({
+                where: {
+                    schoolId: student.schoolId,
+                    OR: [
+                        { studentId: student.id },
+                        ...(student.userId ? [{ studentId: student.userId }] : [])
+                    ],
+                    publishedParent: true
+                },
+                select: { id: true, term: true, year: true }
+            })
+        ]);
+        const releasedPeriods = new Set(publishedReportsForStudent.map(r => `${String(r.term).trim()}::${String(r.year).trim()}`));
+        const grades = allGradesRaw.filter(g => (0, academicMode_1.evaluateMarksVisibility)({
+            isTertiary,
+            config: releaseConfig,
+            classId: student.classId,
+            subjectId: g.subjectId,
+            term: g.term,
+            year: g.year,
+            hasPublishedReportSnapshot: releasedPeriods.has(`${String(g.term).trim()}::${String(g.year).trim()}`)
+        }).visible);
+        const activeTerm = schoolSetting?.currentTerm || (isTertiary ? 'Semester 1' : 'Term 1');
         const termGrades = grades.filter(g => g.term === activeTerm);
         const otherTermGrades = grades.filter(g => g.term !== activeTerm);
         const calcAverage = (list) => {
@@ -651,12 +729,22 @@ router.get('/parent', auth_1.requireAuth, async (req, res) => {
             const totalPct = list.reduce((acc, g) => acc + (g.score / (g.maxScore || 100)) * 100, 0);
             return Math.round(totalPct / list.length);
         };
-        const currentAverage = calcAverage(termGrades.length ? termGrades : grades) ?? 76;
-        const previousAverage = calcAverage(otherTermGrades) ?? 72;
-        const trendArrow = currentAverage > previousAverage ? 'up' : currentAverage < previousAverage ? 'down' : 'flat';
-        const latestGrade = grades[0];
-        const latestAssessment = latestGrade?.subject?.name ? `${latestGrade.subject.name} Assessment` : 'Mid-Term Mathematics';
-        const latestScore = latestGrade ? Math.round((latestGrade.score / (latestGrade.maxScore || 100)) * 100) : 84;
+        const currentAverage = calcAverage(termGrades.length ? termGrades : grades);
+        const previousAverage = calcAverage(otherTermGrades);
+        const trendArrow = currentAverage !== null && previousAverage !== null
+            ? currentAverage > previousAverage
+                ? 'up'
+                : currentAverage < previousAverage
+                    ? 'down'
+                    : 'flat'
+            : 'flat';
+        const latestGrade = grades[0] || null;
+        const latestAssessment = latestGrade?.subject?.name
+            ? `${latestGrade.subject.name} Assessment`
+            : allGradesRaw.length > 0
+                ? 'Awaiting teacher release'
+                : 'No assessments released yet';
+        const latestScore = latestGrade ? Math.round((latestGrade.score / (latestGrade.maxScore || 100)) * 100) : null;
         // 1C. Attendance Aggregation
         const attendances = await prisma_1.default.attendance.findMany({
             where: { studentId: student.id },
@@ -808,25 +896,95 @@ router.get('/parent', auth_1.requireAuth, async (req, res) => {
                 }
             });
         }
-        // Action item: Parental Consent / Trip Approval
-        actionItems.push({
-            id: 'action-consent-museum',
-            type: 'APPROVAL',
-            icon: 'fas fa-file-signature text-warning',
-            label: 'Excursion Consent: National Museum History Trip',
-            description: 'Parental consent and medical release signature required for Form 3 field excursion.',
-            dueDate: 'Due by 28 Mar 2026',
-            isOverdue: false,
-            actionUrl: '/parent/approvals',
-            actionModal: 'TRIP_APPROVAL',
-            payload: {
-                tripTitle: 'National Museum History Excursion',
-                date: '28 March 2026',
-                destination: 'National History Museum & Botanical Gardens',
-                transport: 'School Bus #4 (Departs 08:30 AM)',
-                costCovered: 'Included in term activity fee'
-            }
-        });
+        // Action items: Real Parental Consents (Trip Excursions, Exeats, Medical Consents)
+        const [pendingTripConsents, pendingExeats, pendingMedicalConsents] = await Promise.all([
+            prisma_1.default.tripConsent.findMany({
+                where: {
+                    schoolId: student.schoolId,
+                    studentId: student.id,
+                    status: 'pending',
+                    trip: { status: 'PUBLISHED' }
+                },
+                include: { trip: true },
+                orderBy: { createdAt: 'desc' }
+            }).catch(() => []),
+            prisma_1.default.exeat.findMany({
+                where: {
+                    schoolId: student.schoolId,
+                    studentId: student.id,
+                    status: 'pending_parent'
+                },
+                orderBy: { createdAt: 'desc' }
+            }).catch(() => []),
+            prisma_1.default.medicalConsent.findMany({
+                where: {
+                    schoolId: student.schoolId,
+                    studentId: student.id,
+                    status: 'pending'
+                },
+                orderBy: { createdAt: 'desc' }
+            }).catch(() => [])
+        ]);
+        for (const tc of pendingTripConsents) {
+            const trip = tc.trip;
+            if (!trip)
+                continue;
+            const deadlineDate = trip.consentDeadline ? new Date(trip.consentDeadline) : new Date(trip.date);
+            const isConsentOverdue = deadlineDate < now;
+            const dueStr = `Due by ${deadlineDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+            const tripDateStr = new Date(trip.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+            const costText = trip.cost > 0
+                ? `${trip.currency || currency} ${Number(trip.cost).toFixed(2)} (billed upon approval)`
+                : 'Included in school activity fee (No additional charge)';
+            actionItems.push({
+                id: `action-consent-${tc.id}`,
+                type: 'APPROVAL',
+                icon: 'fas fa-file-signature text-warning',
+                label: `Excursion Consent: ${trip.title}`,
+                description: trip.purpose || `Parental consent and release signature required for excursion to ${trip.destination}.`,
+                dueDate: dueStr,
+                isOverdue: isConsentOverdue,
+                actionUrl: '/parent/approvals',
+                actionModal: 'TRIP_APPROVAL',
+                payload: {
+                    consentId: tc.id,
+                    tripId: trip.id,
+                    tripTitle: trip.title,
+                    date: tripDateStr,
+                    destination: trip.destination,
+                    transport: trip.transport || 'School Transport',
+                    cost: trip.cost || 0,
+                    currency: trip.currency || currency,
+                    costCovered: costText,
+                    blankFormUrl: trip.riskAssessmentFile || null,
+                    purpose: trip.purpose || ''
+                }
+            });
+        }
+        for (const ex of pendingExeats) {
+            actionItems.push({
+                id: `action-exeat-${ex.id}`,
+                type: 'APPROVAL',
+                icon: 'fas fa-door-open text-warning',
+                label: `Boarding Exeat Approval: ${ex.type ? ex.type.toUpperCase() : 'EXEAT'}`,
+                description: ex.reason || `Hostel exeat authorization requested for ${student.name}.`,
+                dueDate: `Departing ${new Date(ex.departureAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`,
+                isOverdue: false,
+                actionUrl: '/parent/approvals'
+            });
+        }
+        for (const mc of pendingMedicalConsents) {
+            actionItems.push({
+                id: `action-medical-${mc.id}`,
+                type: 'APPROVAL',
+                icon: 'fas fa-notes-medical text-danger',
+                label: `Medical Consent Required: ${mc.consentType || 'Clinical Care'}`,
+                description: 'Clinic medical authorization required.',
+                dueDate: 'Urgent',
+                isOverdue: true,
+                actionUrl: '/parent/approvals'
+            });
+        }
         // Action item: Library Book Due / Overdue
         if (booksDueCount > 0) {
             actionItems.push({
@@ -840,95 +998,178 @@ router.get('/parent', auth_1.requireAuth, async (req, res) => {
                 actionUrl: '/parent/academics'
             });
         }
-        // ── SECTION 3: THIS WEEK TIMELINE (Mon–Fri) ──
-        const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+        // ── SECTION 3: THIS WEEK TIMELINE (Real System Events) ──
         const timeline = [];
-        // Query School Events this week
-        const schoolEvents = await prisma_1.default.schoolEvent.findMany({
-            where: {
-                schoolId: student.schoolId,
-                date: { gte: startOfWeek, lte: endOfWeek }
-            },
-            orderBy: { date: 'asc' }
-        }).catch(() => []);
-        if (schoolEvents.length > 0) {
-            schoolEvents.slice(0, 5).forEach(e => {
-                const evDate = new Date(e.date);
-                timeline.push({
-                    day: evDate.toLocaleDateString('en-GB', { weekday: 'short' }),
-                    date: evDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
-                    event: e.title,
-                    type: 'EVENT'
-                });
+        const endOfWeekExtended = new Date(startOfWeek);
+        endOfWeekExtended.setDate(startOfWeek.getDate() + 6);
+        endOfWeekExtended.setHours(23, 59, 59, 999);
+        const [schoolEvents, holidays, publishedTrips, classAssignments, classExams] = await Promise.all([
+            prisma_1.default.schoolEvent.findMany({
+                where: { schoolId: student.schoolId },
+                orderBy: { date: 'asc' },
+                take: 20
+            }).catch(() => []),
+            prisma_1.default.holiday.findMany({
+                where: { schoolId: student.schoolId },
+                orderBy: { startDate: 'asc' },
+                take: 20
+            }).catch(() => []),
+            prisma_1.default.schoolTrip.findMany({
+                where: { schoolId: student.schoolId, status: 'PUBLISHED' },
+                orderBy: { date: 'asc' },
+                take: 10
+            }).catch(() => []),
+            student.classId
+                ? prisma_1.default.assignment.findMany({
+                    where: { classId: student.classId },
+                    orderBy: { dueDate: 'asc' },
+                    take: 10
+                }).catch(() => [])
+                : Promise.resolve([]),
+            student.classId
+                ? prisma_1.default.cbtExam.findMany({
+                    where: { schoolId: student.schoolId, classId: student.classId, isPublished: true },
+                    orderBy: { startTime: 'asc' },
+                    take: 10
+                }).catch(() => [])
+                : Promise.resolve([])
+        ]);
+        const rawTimelineItems = [];
+        schoolEvents.forEach((e) => {
+            if (!e.date)
+                return;
+            const cat = String(e.category || '').toUpperCase();
+            rawTimelineItems.push({
+                rawDate: new Date(e.date),
+                event: e.title,
+                type: cat.includes('SPORT') ? 'SPORTS' : cat.includes('EXAM') ? 'EXAM' : 'EVENT'
             });
-        }
-        else {
-            // Default high-value child-specific calendar timeline highlights for the week
-            timeline.push({ day: 'Mon', date: `${startOfWeek.getDate()} ${startOfWeek.toLocaleDateString('en-GB', { month: 'short' })}`, event: 'Form 3 Weekly Assembly & Roll Call', type: 'EVENT' }, { day: 'Tue', date: `${startOfWeek.getDate() + 1} ${startOfWeek.toLocaleDateString('en-GB', { month: 'short' })}`, event: 'Inter-House Athletics Preparation (Chitepo vs Takawira)', type: 'SPORTS' }, { day: 'Wed', date: `${startOfWeek.getDate() + 2} ${startOfWeek.toLocaleDateString('en-GB', { month: 'short' })}`, event: 'Continuous Assessment: Chemistry Practical Test', type: 'EXAM' }, { day: 'Fri', date: `${startOfWeek.getDate() + 4} ${startOfWeek.toLocaleDateString('en-GB', { month: 'short' })}`, event: 'Library Book Return & Weekend Study Pack Issuance', type: 'EVENT' });
-        }
-        // ── SECTION 4: RECENT MESSAGES (Top 2 merged) ──
-        const recentMessagesRaw = req.user?.id ? await prisma_1.default.message.findMany({
-            where: { recipientId: req.user.id },
-            orderBy: { createdAt: 'desc' },
-            take: 2
-        }).catch(() => []) : [];
-        const recentAnnouncementsRaw = await prisma_1.default.announcement.findMany({
-            where: {
-                schoolId: student.schoolId,
-                visiblePortals: { hasSome: ['PARENT', 'ALL'] }
-            },
-            orderBy: { publishedAt: 'desc' },
-            take: 2
-        }).catch(() => []);
+        });
+        holidays.forEach((h) => {
+            const d = h.startDate || h.date;
+            if (!d)
+                return;
+            const cat = String(h.type || '').toUpperCase();
+            rawTimelineItems.push({
+                rawDate: new Date(d),
+                event: h.title,
+                type: cat.includes('SPORT') ? 'SPORTS' : cat.includes('EXAM') ? 'EXAM' : 'EVENT'
+            });
+        });
+        publishedTrips.forEach((t) => {
+            if (!t.date)
+                return;
+            rawTimelineItems.push({
+                rawDate: new Date(t.date),
+                event: `Excursion: ${t.title} (${t.destination})`,
+                type: String(t.type || '').toLowerCase() === 'sports' ? 'SPORTS' : 'EVENT'
+            });
+        });
+        classAssignments.forEach((a) => {
+            if (!a.dueDate)
+                return;
+            rawTimelineItems.push({
+                rawDate: new Date(a.dueDate),
+                event: `Assignment Due: ${a.title}`,
+                type: 'EXAM'
+            });
+        });
+        classExams.forEach((ex) => {
+            const d = ex.startTime || ex.createdAt;
+            if (!d)
+                return;
+            rawTimelineItems.push({
+                rawDate: new Date(d),
+                event: `Assessment: ${ex.title}`,
+                type: 'EXAM'
+            });
+        });
+        // Deduplicate by title + date
+        const seenTimeline = new Set();
+        const uniqueTimeline = rawTimelineItems.filter(item => {
+            const key = `${item.event.toLowerCase().trim()}_${item.rawDate.toISOString().slice(0, 10)}`;
+            if (seenTimeline.has(key))
+                return false;
+            seenTimeline.add(key);
+            return true;
+        });
+        const thisWeekItems = uniqueTimeline
+            .filter(item => item.rawDate >= startOfWeek && item.rawDate <= endOfWeekExtended)
+            .sort((a, b) => a.rawDate.getTime() - b.rawDate.getTime());
+        const chosenTimeline = thisWeekItems.length > 0
+            ? thisWeekItems
+            : uniqueTimeline.sort((a, b) => b.rawDate.getTime() - a.rawDate.getTime()).slice(0, 5);
+        chosenTimeline.slice(0, 6).forEach(item => {
+            timeline.push({
+                day: item.rawDate.toLocaleDateString('en-GB', { weekday: 'short' }),
+                date: item.rawDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+                event: item.event,
+                type: item.type
+            });
+        });
+        // ── SECTION 4: RECENT NOTICES & ANNOUNCEMENTS (From System Database) ──
+        const [recentAnnouncementsRaw, recentNoticeboardRaw] = await Promise.all([
+            prisma_1.default.announcement.findMany({
+                where: {
+                    schoolId: student.schoolId,
+                    OR: [
+                        { visiblePortals: { hasSome: ['PARENT', 'ALL'] } },
+                        { audience: { in: ['ALL', 'ALL_PARENTS'] } }
+                    ]
+                },
+                orderBy: { publishedAt: 'desc' },
+                take: 4
+            }).catch(() => []),
+            prisma_1.default.noticeboard.findMany({
+                where: {
+                    schoolId: student.schoolId
+                },
+                orderBy: { date: 'desc' },
+                take: 4
+            }).catch(() => [])
+        ]);
         const mergedComms = [
-            ...recentMessagesRaw.map(m => ({
-                id: m.id,
-                senderName: 'Mr. Ndlovu',
-                senderRole: 'Class Teacher (Form 3B)',
-                preview: m.body ? (m.body.length > 70 ? m.body.slice(0, 67) + '...' : m.body) : 'Student class participation update for this week.',
-                timestamp: new Date(m.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
-                type: 'MESSAGE',
-                actionType: 'REPLY',
-                actionUrl: '/parent/messages',
-                rawDate: new Date(m.createdAt)
-            })),
-            ...recentAnnouncementsRaw.map(a => ({
-                id: a.id,
-                senderName: 'Principal\'s Office',
-                senderRole: 'Administration',
-                preview: a.title ? (a.title.length > 70 ? a.title.slice(0, 67) + '...' : a.title) : 'Upcoming school circular and term calendar notice.',
-                timestamp: new Date(a.publishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
-                type: 'NOTICE',
-                actionType: 'VIEW',
-                actionUrl: '/parent/notices',
-                rawDate: new Date(a.publishedAt)
-            }))
+            ...recentAnnouncementsRaw.map((a) => {
+                const text = a.title || a.content || '';
+                return {
+                    id: a.id,
+                    senderName: "Principal's Office",
+                    senderRole: 'Administration',
+                    preview: text.length > 85 ? text.slice(0, 82) + '...' : text,
+                    timestamp: new Date(a.publishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+                    type: 'NOTICE',
+                    actionType: 'VIEW',
+                    actionUrl: '/parent/notices',
+                    rawDate: new Date(a.publishedAt)
+                };
+            }),
+            ...recentNoticeboardRaw.map((n) => {
+                const text = n.title || n.notice || '';
+                const d = n.date || n.createdAt || new Date();
+                return {
+                    id: `notice-${n.id}`,
+                    senderName: n.author || 'School Noticeboard',
+                    senderRole: 'Official Notice',
+                    preview: text.length > 85 ? text.slice(0, 82) + '...' : text,
+                    timestamp: new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+                    type: 'NOTICE',
+                    actionType: 'VIEW',
+                    actionUrl: '/parent/notices',
+                    rawDate: new Date(d)
+                };
+            })
         ];
-        if (mergedComms.length === 0) {
-            mergedComms.push({
-                id: 'def-comm-1',
-                senderName: 'Mr. Ndlovu',
-                senderRole: 'Class Teacher (Form 3B)',
-                preview: 'Tatenda showed excellent engagement during the Chemistry laboratory practicals today.',
-                timestamp: 'Yesterday',
-                type: 'MESSAGE',
-                actionType: 'REPLY',
-                actionUrl: '/parent/messages',
-                rawDate: new Date(Date.now() - 86400000)
-            }, {
-                id: 'def-comm-2',
-                senderName: 'Bursar\'s Office',
-                senderRole: 'School Administration',
-                preview: 'Parent consultations timetable for Term 1 has been finalized. Booking slots now open.',
-                timestamp: '20 Mar',
-                type: 'NOTICE',
-                actionType: 'VIEW',
-                actionUrl: '/parent/notices',
-                rawDate: new Date(Date.now() - 172800000)
-            });
-        }
-        mergedComms.sort((a, b) => b.rawDate.getTime() - a.rawDate.getTime());
-        const top2Messages = mergedComms.slice(0, 2).map(({ rawDate, ...rest }) => rest);
+        // Deduplicate notices with identical preview text
+        const seenPreviews = new Set();
+        const dedupedComms = mergedComms.filter(item => {
+            const key = `${item.type}_${item.preview.toLowerCase().trim()}`;
+            if (seenPreviews.has(key))
+                return false;
+            seenPreviews.add(key);
+            return true;
+        });
+        dedupedComms.sort((a, b) => b.rawDate.getTime() - a.rawDate.getTime());
+        const top2Messages = dedupedComms.slice(0, 4).map(({ rawDate, ...rest }) => rest);
         // ── COMPLETE DASHBOARD RESPONSE ──
         const summary = {
             child: {

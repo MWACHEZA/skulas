@@ -4,6 +4,12 @@ import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
 import { validate } from '../middleware/validation';
 import { BulkGradeSchema } from '../schemas/academic.schema';
 import { logAction } from '../utils/audit';
+import {
+  isTertiarySchool,
+  getAcademicReleaseConfig,
+  buildSubjectReleaseKey,
+  buildTertiaryCourseKey
+} from '../utils/academicMode';
 
 const router = Router();
 
@@ -394,6 +400,43 @@ router.post('/bulk', requireAuth, requireRole('TEACHER', 'SCHOOL_ADMIN'), async 
       });
 
       await prisma.$transaction(updateOps);
+    }
+
+    // Initialize release lock if not already configured so marks remain hidden until released by teachers
+    try {
+      const schoolRec = await prisma.school.findUnique({
+        where: { id: schoolId },
+        select: { type: true, levels: true, settings: true }
+      });
+      if (schoolRec) {
+        const settingsJson = (schoolRec.settings as Record<string, any>) || {};
+        const releaseCfg = getAcademicReleaseConfig(settingsJson);
+        const isTertiary = isTertiarySchool(schoolRec);
+        let dirty = false;
+
+        if (isTertiary) {
+          const tKey = buildTertiaryCourseKey(String(subjectId), String(term), String(year));
+          if (!releaseCfg.tertiaryCourseMarks[tKey]) {
+            releaseCfg.tertiaryCourseMarks[tKey] = { released: false };
+            dirty = true;
+          }
+        } else {
+          const sKey = buildSubjectReleaseKey(classId || 'all', String(subjectId), String(term), String(year));
+          if (!releaseCfg.subjectMarks[sKey]) {
+            releaseCfg.subjectMarks[sKey] = { subjectTeacherReleased: false, classTeacherReleased: false };
+            dirty = true;
+          }
+        }
+
+        if (dirty) {
+          await prisma.school.update({
+            where: { id: schoolId },
+            data: { settings: { ...settingsJson, academicRelease: releaseCfg } as any }
+          });
+        }
+      }
+    } catch {
+      // Non-blocking
     }
 
     res.json({ success: true });

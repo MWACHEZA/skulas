@@ -542,6 +542,12 @@ export class BursarService {
               where: { id: specificInv.id },
               data: { status: newStatus }
             });
+            if (specificInv.sourceModule === 'trips' && specificInv.sourceId) {
+              await db.tripConsent.updateMany({
+                where: { id: specificInv.sourceId, schoolId },
+                data: { paymentStatus: newStatus === 'paid' ? 'paid' : 'partial' }
+              });
+            }
           }
         }
       }
@@ -581,6 +587,12 @@ export class BursarService {
             where: { id: inv.id },
             data: { status: newStatus }
           });
+          if (inv.sourceModule === 'trips' && inv.sourceId) {
+            await db.tripConsent.updateMany({
+              where: { id: inv.sourceId, schoolId },
+              data: { paymentStatus: newStatus === 'paid' ? 'paid' : 'partial' }
+            });
+          }
         }
       }
 

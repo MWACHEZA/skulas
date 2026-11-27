@@ -1,4 +1,37 @@
 "use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
@@ -12,14 +45,191 @@ const ledger_events_1 = require("../services/ledger-events");
 const bursar_service_1 = require("../services/bursar.service");
 const credit_note_service_1 = require("../services/credit-note.service");
 const router = (0, express_1.Router)();
+async function canConfigureUniformRequirements(req) {
+    const role = req.user?.role;
+    if (!role)
+        return false;
+    if (['SCHOOL_ADMIN', 'SUPER_ADMIN', 'BURSAR'].includes(role))
+        return true;
+    if (role === 'TEACHER') {
+        const tokenSec = Array.isArray(req.user?.secondaryRoles)
+            ? req.user.secondaryRoles
+            : Array.isArray(req.user?.metadata?.secondaryRoles)
+                ? req.user.metadata.secondaryRoles
+                : [];
+        if (tokenSec.some(r => String(r).toLowerCase().includes('senior teacher'))) {
+            return true;
+        }
+        if (req.user?.id) {
+            const dbUser = await prisma_1.default.user.findUnique({
+                where: { id: req.user.id },
+                select: { metadata: true }
+            }).catch(() => null);
+            const meta = dbUser?.metadata || {};
+            const dbSec = Array.isArray(meta.secondaryRoles) ? meta.secondaryRoles : [];
+            if (dbSec.some(r => String(r).toLowerCase().includes('senior teacher'))) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+// ═══════════ UNIFORM REQUIREMENTS CHECKLIST (Admin & Senior Teacher) ═══════════
+router.get('/requirements', auth_1.requireAuth, async (req, res) => {
+    try {
+        const schoolId = req.user?.schoolId || req.query.schoolId || req.headers['x-school-id'];
+        if (!schoolId)
+            return res.status(400).json({ error: 'School ID is required' });
+        const school = await prisma_1.default.school.findUnique({
+            where: { id: schoolId },
+            select: { settings: true }
+        });
+        const settings = school?.settings || {};
+        const requirements = Array.isArray(settings.uniformRequirements) ? settings.uniformRequirements : [];
+        res.json({ success: true, requirements });
+    }
+    catch (error) {
+        res.status(500).json({ error: 'Failed to fetch uniform requirements: ' + error.message });
+    }
+});
+router.post('/requirements', auth_1.requireAuth, async (req, res) => {
+    try {
+        const allowed = await canConfigureUniformRequirements(req);
+        if (!allowed) {
+            return res.status(403).json({ error: 'Only School Administrators or Teachers with the Senior Teacher secondary role can configure the uniform requirements checklist.' });
+        }
+        const schoolId = req.user.schoolId;
+        const { name, category = 'Uniform', requiredQty = 1, gender = 'UNISEX', classLevel = 'All', isSeasonal = false, seasonNotes = '', linkedProductId = null } = req.body;
+        if (!name || !String(name).trim()) {
+            return res.status(400).json({ error: 'Requirement item name is required' });
+        }
+        const school = await prisma_1.default.school.findUnique({
+            where: { id: schoolId },
+            select: { settings: true }
+        });
+        const settings = school?.settings || {};
+        const currentList = Array.isArray(settings.uniformRequirements) ? settings.uniformRequirements : [];
+        const newItem = {
+            id: `req-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name: String(name).trim(),
+            category: String(category || 'Uniform'),
+            requiredQty: Math.max(1, Number(requiredQty) || 1),
+            gender: String(gender || 'UNISEX'),
+            classLevel: String(classLevel || 'All'),
+            isSeasonal: Boolean(isSeasonal),
+            seasonNotes: String(seasonNotes || '').trim() || (isSeasonal ? 'Required winter dress code' : 'Standard daily curriculum dress code'),
+            linkedProductId: linkedProductId || null,
+            createdAt: new Date().toISOString(),
+            createdBy: req.user?.id || null
+        };
+        const updatedList = [...currentList, newItem];
+        await prisma_1.default.school.update({
+            where: { id: schoolId },
+            data: {
+                settings: {
+                    ...settings,
+                    uniformRequirements: updatedList
+                }
+            }
+        });
+        res.status(201).json({ success: true, requirement: newItem, requirements: updatedList });
+    }
+    catch (error) {
+        res.status(500).json({ error: 'Failed to create uniform requirement: ' + error.message });
+    }
+});
+router.put('/requirements/:id', auth_1.requireAuth, async (req, res) => {
+    try {
+        const allowed = await canConfigureUniformRequirements(req);
+        if (!allowed) {
+            return res.status(403).json({ error: 'Only School Administrators or Teachers with the Senior Teacher secondary role can update the uniform requirements checklist.' });
+        }
+        const schoolId = req.user.schoolId;
+        const reqId = String(req.params.id);
+        const school = await prisma_1.default.school.findUnique({
+            where: { id: schoolId },
+            select: { settings: true }
+        });
+        const settings = school?.settings || {};
+        const currentList = Array.isArray(settings.uniformRequirements) ? settings.uniformRequirements : [];
+        const idx = currentList.findIndex(item => item.id === reqId);
+        if (idx === -1) {
+            return res.status(404).json({ error: 'Requirement item not found' });
+        }
+        const existing = currentList[idx];
+        const updatedItem = {
+            ...existing,
+            ...(req.body.name !== undefined && { name: String(req.body.name).trim() }),
+            ...(req.body.category !== undefined && { category: String(req.body.category) }),
+            ...(req.body.requiredQty !== undefined && { requiredQty: Math.max(1, Number(req.body.requiredQty) || 1) }),
+            ...(req.body.gender !== undefined && { gender: String(req.body.gender) }),
+            ...(req.body.classLevel !== undefined && { classLevel: String(req.body.classLevel) }),
+            ...(req.body.isSeasonal !== undefined && { isSeasonal: Boolean(req.body.isSeasonal) }),
+            ...(req.body.seasonNotes !== undefined && { seasonNotes: String(req.body.seasonNotes).trim() }),
+            ...(req.body.linkedProductId !== undefined && { linkedProductId: req.body.linkedProductId || null }),
+            updatedAt: new Date().toISOString()
+        };
+        currentList[idx] = updatedItem;
+        await prisma_1.default.school.update({
+            where: { id: schoolId },
+            data: {
+                settings: {
+                    ...settings,
+                    uniformRequirements: currentList
+                }
+            }
+        });
+        res.json({ success: true, requirement: updatedItem, requirements: currentList });
+    }
+    catch (error) {
+        res.status(500).json({ error: 'Failed to update uniform requirement: ' + error.message });
+    }
+});
+router.delete('/requirements/:id', auth_1.requireAuth, async (req, res) => {
+    try {
+        const allowed = await canConfigureUniformRequirements(req);
+        if (!allowed) {
+            return res.status(403).json({ error: 'Only School Administrators or Teachers with the Senior Teacher secondary role can delete uniform requirements.' });
+        }
+        const schoolId = req.user.schoolId;
+        const reqId = String(req.params.id);
+        const school = await prisma_1.default.school.findUnique({
+            where: { id: schoolId },
+            select: { settings: true }
+        });
+        const settings = school?.settings || {};
+        const currentList = Array.isArray(settings.uniformRequirements) ? settings.uniformRequirements : [];
+        const updatedList = currentList.filter(item => item.id !== reqId);
+        await prisma_1.default.school.update({
+            where: { id: schoolId },
+            data: {
+                settings: {
+                    ...settings,
+                    uniformRequirements: updatedList
+                }
+            }
+        });
+        res.json({ success: true, requirements: updatedList });
+    }
+    catch (error) {
+        res.status(500).json({ error: 'Failed to delete uniform requirement: ' + error.message });
+    }
+});
 // ═══════════ UNIFORM ITEMS ═══════════
 router.get('/items', auth_1.requireAuth, async (req, res) => {
     try {
         const schoolId = req.user.schoolId;
-        const rawItems = await prisma_1.default.uniformItem.findMany({
-            where: { schoolId },
-            orderBy: { name: 'asc' }
-        });
+        const [rawItems, rawProducts] = await Promise.all([
+            prisma_1.default.uniformItem.findMany({
+                where: { schoolId },
+                orderBy: { name: 'asc' }
+            }),
+            prisma_1.default.uniformProduct.findMany({
+                where: { schoolId },
+                include: { category: true },
+                orderBy: { name: 'asc' }
+            })
+        ]);
         // Compute stock levels from movements (no more mutable stockLevel field)
         const stockLevels = await prisma_1.default.uniformStockMovement.groupBy({
             by: ['itemId'],
@@ -27,11 +237,24 @@ router.get('/items', auth_1.requireAuth, async (req, res) => {
             _sum: { quantity: true }
         });
         const stockMap = new Map(stockLevels.map(s => [s.itemId, s._sum.quantity ?? 0]));
-        const items = rawItems.map(item => ({
+        const legacyItems = rawItems.map(item => ({
             ...item,
             stockLevel: stockMap.get(item.id) ?? 0
         }));
-        res.json(items);
+        const productItems = rawProducts.map(prod => ({
+            id: prod.id,
+            name: prod.size && prod.size !== 'Standard' ? `${prod.name} (${prod.size})` : prod.name,
+            size: prod.size,
+            gender: prod.gender,
+            category: prod.category?.name || 'Uniform',
+            sellingPrice: prod.sellingPrice,
+            costPrice: prod.costPrice,
+            stockLevel: prod.stockQty,
+            reorderLevel: prod.minStockAlert,
+            barcode: prod.barcode,
+            schoolId: prod.schoolId
+        }));
+        res.json([...productItems, ...legacyItems]);
     }
     catch (error) {
         res.status(500).json({ error: 'Failed to fetch uniform items' });
@@ -612,17 +835,54 @@ router.post('/supplier-payments', auth_1.requireAuth, (0, auth_1.requireRole)('B
         res.status(400).json({ error: error.message || 'Failed to record payment' });
     }
 });
-// ═══════════ SUPPLIERS (PROXY TO PROCUREMENT) ═══════════
+// ═══════════ SUPPLIERS (UNIFIED WITH SUPPLIER MANAGEMENT & PROCUREMENT) ═══════════
 router.get('/suppliers', auth_1.requireAuth, async (req, res) => {
     try {
         const schoolId = req.user.schoolId;
-        const suppliers = await prisma_1.default.supplier.findMany({
+        const rawSuppliers = await prisma_1.default.supplier.findMany({
             where: {
                 schools: { some: { schoolId } }
             },
             include: {
-                user: true
-            }
+                user: true,
+                schools: {
+                    where: { schoolId }
+                }
+            },
+            orderBy: { companyName: 'asc' }
+        });
+        const suppliers = rawSuppliers.map(s => {
+            const schoolLink = s.schools && s.schools.length > 0 ? s.schools[0] : null;
+            const meta = s.user?.metadata || {};
+            return {
+                ...s,
+                companyName: s.companyName || meta.companyName || s.user?.name || 'Vendor',
+                contactName: s.contactName || meta.contactName || s.user?.name || '',
+                email: s.email || s.user?.email || meta.contactEmail || '',
+                phone: s.phone || s.user?.phone || meta.mobileNumber || '',
+                address: s.address || meta.address || '',
+                regNo: meta.regNo || meta.vendorNo || '',
+                incorpYear: meta.incorpYear || '',
+                category: meta.category || 'Uniforms & Apparel',
+                specialization: meta.specialization || '',
+                designation: meta.designation || meta.contactPosition || '',
+                itemsSupplied: meta.itemsSupplied || '',
+                bankName: meta.bankName || (Array.isArray(meta.bankAccounts) && meta.bankAccounts[0]?.bankName) || '',
+                branchCode: meta.branchCode || (Array.isArray(meta.bankAccounts) && meta.bankAccounts[0]?.branchCode) || '',
+                accountNumber: meta.accountNumber || (Array.isArray(meta.bankAccounts) && meta.bankAccounts[0]?.accountNumber) || '',
+                prazNo: s.prazCert || meta.prazNo || meta.prazReg || '',
+                prazCert: s.prazCert || meta.prazNo || meta.prazReg || '',
+                prazExpiry: meta.prazExpiry || '',
+                taxNumber: s.taxClearance || meta.taxNumber || '',
+                taxClearance: s.taxClearance || meta.taxNumber || '',
+                taxExpiry: meta.taxExpiry || '',
+                nssaExpiry: meta.nssaExpiry || '',
+                docs: meta.docs || {},
+                metadata: meta,
+                approvalStatus: schoolLink ? schoolLink.status : 'APPROVED',
+                schoolSpecificId: schoolLink?.schoolSpecificId,
+                schoolSupplierId: schoolLink?.id
+            };
         });
         res.json(suppliers);
     }
@@ -630,35 +890,233 @@ router.get('/suppliers', auth_1.requireAuth, async (req, res) => {
         res.status(500).json({ error: 'Failed to fetch suppliers' });
     }
 });
+router.patch('/suppliers/:id/approve', auth_1.requireAuth, (0, auth_1.requireRole)('BURSAR', 'SCHOOL_ADMIN'), async (req, res) => {
+    try {
+        const schoolId = req.user.schoolId;
+        const supplierId = String(req.params.id);
+        const schoolSupplier = await prisma_1.default.schoolSupplier.findFirst({
+            where: { schoolId, supplierId }
+        });
+        if (!schoolSupplier) {
+            return res.status(404).json({ error: 'Vendor connection not found for this institution' });
+        }
+        const updated = await prisma_1.default.schoolSupplier.update({
+            where: { id: schoolSupplier.id },
+            data: {
+                status: 'APPROVED',
+                schoolSpecificId: schoolSupplier.schoolSpecificId || ('VND-' + Math.random().toString(36).substr(2, 5).toUpperCase())
+            }
+        });
+        res.json({ success: true, schoolSupplier: updated });
+    }
+    catch (error) {
+        res.status(500).json({ error: error.message || 'Failed to approve supplier' });
+    }
+});
 router.post('/suppliers', auth_1.requireAuth, (0, auth_1.requireRole)('BURSAR', 'SCHOOL_ADMIN'), async (req, res) => {
     try {
         const schoolId = req.user.schoolId;
-        const { companyName, contactName, phone, email, address } = req.body;
+        const { companyName, contactName, designation, phone, email, address, regNo, incorpYear, category = 'Uniforms & Apparel', specialization, itemsSupplied, bankName, branchCode, accountNumber, prazNo, prazExpiry, taxNumber, taxExpiry, nssaExpiry, docs } = req.body;
+        if (!companyName || !String(companyName).trim()) {
+            return res.status(400).json({ error: 'Company / Enterprise Name is required' });
+        }
+        const cleanCompany = String(companyName).trim();
+        const cleanContact = String(contactName || cleanCompany).trim();
+        const cleanEmail = (email && String(email).trim())
+            ? String(email).trim().toLowerCase()
+            : `vendor.${cleanCompany.toLowerCase().replace(/[^a-z0-9]+/g, '')}.${Date.now().toString().slice(-4)}@supplier.acadex.co.zw`;
+        const globalId = `SUP-GLB-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+        const schoolSpecificId = `SUP-AX-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+        const metadataPayload = {
+            companyName: cleanCompany,
+            contactName: cleanContact,
+            designation: designation || 'Sales & Procurement Liaison',
+            contactPosition: designation || 'Sales & Procurement Liaison',
+            contactEmail: cleanEmail,
+            mobileNumber: phone || '',
+            regNo: regNo || '',
+            incorpYear: incorpYear || String(new Date().getFullYear()),
+            category: category || 'Uniforms & Apparel',
+            specialization: specialization || itemsSupplied || 'Institutional Apparel & Supplies',
+            itemsSupplied: itemsSupplied || '',
+            address: address || '',
+            bankName: bankName || '',
+            branchCode: branchCode || '',
+            accountNumber: accountNumber || '',
+            bankAccounts: bankName || accountNumber ? [{
+                    accountType: 'Corporate Current',
+                    bankName: bankName || '',
+                    bankBranch: branchCode || '',
+                    branchCode: branchCode || '',
+                    accountName: cleanCompany,
+                    accountNumber: accountNumber || ''
+                }] : [],
+            prazRegistered: prazNo ? 'Yes' : 'Pending',
+            prazNo: prazNo || '',
+            prazReg: prazNo || '',
+            prazExpiry: prazExpiry || '',
+            taxNumber: taxNumber || '',
+            taxClearance: taxNumber || '',
+            taxExpiry: taxExpiry || '',
+            nssaExpiry: nssaExpiry || '',
+            globalId,
+            docs: docs || {}
+        };
         const result = await prisma_1.default.$transaction(async (tx) => {
-            const supplier = await tx.supplier.create({
-                data: {
-                    globalId: `SUP-${Math.random().toString(36).substr(2, 9).toUpperCase()}`,
-                    companyName,
-                    contactName,
-                    phone,
-                    email,
-                    address
-                }
+            // Check if a user or supplier with this email already exists
+            let existingUser = await tx.user.findUnique({ where: { email: cleanEmail } });
+            if (!existingUser) {
+                const bcrypt = await Promise.resolve().then(() => __importStar(require('bcryptjs')));
+                const passwordHash = await bcrypt.hash('Password', 10);
+                existingUser = await tx.user.create({
+                    data: {
+                        email: cleanEmail,
+                        password: passwordHash,
+                        name: cleanContact,
+                        role: 'SUPPLIER',
+                        schoolId,
+                        phone: phone || null,
+                        staffId: schoolSpecificId,
+                        status: 'ACTIVE',
+                        mustChangePassword: true,
+                        metadata: metadataPayload
+                    }
+                });
+            }
+            else {
+                existingUser = await tx.user.update({
+                    where: { id: existingUser.id },
+                    data: {
+                        name: cleanContact || existingUser.name,
+                        phone: phone || existingUser.phone,
+                        metadata: {
+                            ...(existingUser.metadata || {}),
+                            ...metadataPayload
+                        }
+                    }
+                });
+            }
+            let supplier = await tx.supplier.findUnique({ where: { email: cleanEmail } });
+            if (!supplier) {
+                supplier = await tx.supplier.create({
+                    data: {
+                        globalId,
+                        companyName: cleanCompany,
+                        contactName: cleanContact,
+                        phone: phone || null,
+                        email: cleanEmail,
+                        address: address || null,
+                        taxClearance: taxNumber || null,
+                        prazCert: prazNo || null,
+                        userId: existingUser.id
+                    }
+                });
+            }
+            else {
+                supplier = await tx.supplier.update({
+                    where: { id: supplier.id },
+                    data: {
+                        companyName: cleanCompany,
+                        contactName: cleanContact,
+                        phone: phone || supplier.phone,
+                        address: address || supplier.address,
+                        taxClearance: taxNumber || supplier.taxClearance,
+                        prazCert: prazNo || supplier.prazCert,
+                        userId: supplier.userId || existingUser.id
+                    }
+                });
+            }
+            const existingLink = await tx.schoolSupplier.findFirst({
+                where: { schoolId, supplierId: supplier.id }
             });
-            await tx.schoolSupplier.create({
-                data: {
-                    schoolId,
-                    supplierId: supplier.id,
-                    status: 'APPROVED',
-                    schoolSpecificId: `VND-${Math.random().toString(36).substr(2, 5).toUpperCase()}`
-                }
-            });
-            return supplier;
+            if (!existingLink) {
+                await tx.schoolSupplier.create({
+                    data: {
+                        schoolId,
+                        supplierId: supplier.id,
+                        status: 'APPROVED',
+                        schoolSpecificId
+                    }
+                });
+            }
+            return {
+                ...supplier,
+                ...metadataPayload,
+                approvalStatus: 'APPROVED',
+                schoolSpecificId: existingLink?.schoolSpecificId || schoolSpecificId
+            };
         });
         res.status(201).json(result);
     }
     catch (error) {
         res.status(400).json({ error: error.message || 'Failed to create supplier' });
+    }
+});
+router.patch('/suppliers/:id', auth_1.requireAuth, (0, auth_1.requireRole)('BURSAR', 'SCHOOL_ADMIN'), async (req, res) => {
+    try {
+        const schoolId = req.user.schoolId;
+        const supplierId = String(req.params.id);
+        const { companyName, contactName, designation, phone, email, address, regNo, incorpYear, category, specialization, itemsSupplied, bankName, branchCode, accountNumber, prazNo, prazExpiry, taxNumber, taxExpiry, nssaExpiry, docs } = req.body;
+        const existing = await prisma_1.default.supplier.findUnique({
+            where: { id: supplierId },
+            include: { user: true }
+        });
+        if (!existing) {
+            return res.status(404).json({ error: 'Supplier not found' });
+        }
+        const updated = await prisma_1.default.$transaction(async (tx) => {
+            const supp = await tx.supplier.update({
+                where: { id: supplierId },
+                data: {
+                    ...(companyName !== undefined && { companyName: String(companyName).trim() }),
+                    ...(contactName !== undefined && { contactName: String(contactName).trim() }),
+                    ...(phone !== undefined && { phone: String(phone).trim() }),
+                    ...(email !== undefined && String(email).trim() && { email: String(email).trim().toLowerCase() }),
+                    ...(address !== undefined && { address: String(address).trim() }),
+                    ...(taxNumber !== undefined && { taxClearance: String(taxNumber).trim() }),
+                    ...(prazNo !== undefined && { prazCert: String(prazNo).trim() })
+                }
+            });
+            if (existing.userId && existing.user) {
+                const prevMeta = existing.user.metadata || {};
+                const nextMeta = {
+                    ...prevMeta,
+                    ...(companyName !== undefined && { companyName }),
+                    ...(contactName !== undefined && { contactName }),
+                    ...(designation !== undefined && { designation, contactPosition: designation }),
+                    ...(phone !== undefined && { mobileNumber: phone }),
+                    ...(email !== undefined && { contactEmail: email }),
+                    ...(address !== undefined && { address }),
+                    ...(regNo !== undefined && { regNo }),
+                    ...(incorpYear !== undefined && { incorpYear }),
+                    ...(category !== undefined && { category }),
+                    ...(specialization !== undefined && { specialization }),
+                    ...(itemsSupplied !== undefined && { itemsSupplied }),
+                    ...(bankName !== undefined && { bankName }),
+                    ...(branchCode !== undefined && { branchCode }),
+                    ...(accountNumber !== undefined && { accountNumber }),
+                    ...(prazNo !== undefined && { prazNo, prazReg: prazNo, prazRegistered: prazNo ? 'Yes' : 'Pending' }),
+                    ...(prazExpiry !== undefined && { prazExpiry }),
+                    ...(taxNumber !== undefined && { taxNumber, taxClearance: taxNumber }),
+                    ...(taxExpiry !== undefined && { taxExpiry }),
+                    ...(nssaExpiry !== undefined && { nssaExpiry }),
+                    ...(docs !== undefined && { docs: { ...(prevMeta.docs || {}), ...docs } })
+                };
+                await tx.user.update({
+                    where: { id: existing.userId },
+                    data: {
+                        ...(contactName !== undefined && { name: String(contactName).trim() }),
+                        ...(phone !== undefined && { phone: String(phone).trim() }),
+                        metadata: nextMeta
+                    }
+                });
+            }
+            return supp;
+        });
+        res.json({ success: true, supplier: updated });
+    }
+    catch (error) {
+        res.status(400).json({ error: error.message || 'Failed to update supplier' });
     }
 });
 /**
@@ -769,65 +1227,114 @@ router.get('/parent-summary', auth_1.requireAuth, async (req, res) => {
                 }
             }
         }
-        // 2. Fetch real database UniformItems for this school
-        const rawItems = await prisma_1.default.uniformItem.findMany({
-            where: { schoolId: effectiveSchoolId },
-            orderBy: { name: 'asc' }
-        });
-        // Compute live stock levels from UniformStockMovement
+        // 2. Fetch real database UniformProducts AND UniformItems AND configured School Requirements
+        const [rawProducts, rawItems, schoolRecord] = await Promise.all([
+            prisma_1.default.uniformProduct.findMany({
+                where: { schoolId: effectiveSchoolId },
+                include: { category: true },
+                orderBy: { name: 'asc' }
+            }),
+            prisma_1.default.uniformItem.findMany({
+                where: { schoolId: effectiveSchoolId },
+                orderBy: { name: 'asc' }
+            }),
+            prisma_1.default.school.findUnique({
+                where: { id: effectiveSchoolId },
+                select: { settings: true }
+            })
+        ]);
+        // Compute live stock levels for legacy UniformItems from UniformStockMovement
         const stockMovements = await prisma_1.default.uniformStockMovement.groupBy({
             by: ['itemId'],
             where: { schoolId: effectiveSchoolId },
             _sum: { quantity: true }
         });
         const stockMap = new Map(stockMovements.map(s => [s.itemId, s._sum.quantity ?? 0]));
-        // 3. Build dynamic requirements directly from school's real database items
-        const requirements = rawItems.map((item, idx) => {
-            const nameLower = item.name.toLowerCase();
-            let ownedQty = ownedMap.get(item.id) || 0;
-            if (ownedQty === 0) {
+        // 3. Build Requirements Checklist from configured school.settings.uniformRequirements
+        const schoolSettings = schoolRecord?.settings || {};
+        const configuredReqs = Array.isArray(schoolSettings.uniformRequirements)
+            ? schoolSettings.uniformRequirements
+            : [];
+        const studentGender = String(student.gender || '').toUpperCase();
+        const filteredReqs = configuredReqs.filter((reqItem) => {
+            const reqGender = String(reqItem.gender || 'UNISEX').toUpperCase();
+            if (reqGender !== 'UNISEX' && reqGender !== 'ALL' && studentGender) {
+                if (reqGender === 'BOYS' && !['MALE', 'M', 'BOY', 'BOYS'].includes(studentGender))
+                    return false;
+                if (reqGender === 'GIRLS' && !['FEMALE', 'F', 'GIRL', 'GIRLS'].includes(studentGender))
+                    return false;
+            }
+            const reqClass = String(reqItem.classLevel || 'All').trim().toLowerCase();
+            if (reqClass && reqClass !== 'all' && gradeLevel) {
+                const gLower = gradeLevel.toLowerCase();
+                if (!gLower.includes(reqClass) && !reqClass.includes(gLower))
+                    return false;
+            }
+            return true;
+        });
+        const requirements = filteredReqs.map((reqItem) => {
+            const nameLower = String(reqItem.name || '').toLowerCase();
+            let ownedQty = (reqItem.linkedProductId && ownedMap.get(reqItem.linkedProductId)) || ownedMap.get(reqItem.id) || 0;
+            if (ownedQty === 0 && nameLower) {
                 ownedMap.forEach((qty, key) => {
                     if (nameLower.includes(key) || key.includes(nameLower)) {
                         ownedQty += qty;
                     }
                 });
             }
-            const isShirtOrSock = nameLower.includes('shirt') || nameLower.includes('sock');
-            const requiredQty = isShirtOrSock ? 2 : 1;
+            const requiredQty = Math.max(1, Number(reqItem.requiredQty) || 1);
             const isFulfilled = ownedQty >= requiredQty;
-            const isSeasonal = nameLower.includes('winter') ||
-                nameLower.includes('jersey') ||
-                nameLower.includes('knitwear') ||
-                nameLower.includes('blazer') ||
-                nameLower.includes('tracksuit');
-            let category = 'Uniform';
-            if (nameLower.includes('sport') || nameLower.includes('tracksuit') || nameLower.includes('physical')) {
-                category = 'Sports';
-            }
-            else if (nameLower.includes('tie') || nameLower.includes('sock') || nameLower.includes('cap') || nameLower.includes('belt')) {
-                category = 'Accessories';
-            }
+            const isSeasonal = Boolean(reqItem.isSeasonal);
             return {
-                id: item.id,
-                name: item.name,
-                category,
+                id: reqItem.id,
+                name: reqItem.name,
+                category: reqItem.category || 'Uniform',
                 requiredQty,
                 ownedQty,
                 isSeasonal,
-                seasonNotes: isSeasonal ? 'Required winter dress code' : 'Standard daily curriculum dress code',
+                seasonNotes: reqItem.seasonNotes || (isSeasonal ? 'Required winter dress code' : 'Standard daily curriculum dress code'),
+                linkedProductId: reqItem.linkedProductId || null,
                 status: isFulfilled ? 'FULFILLED' : 'MISSING'
             };
         });
-        // 4. Shop Catalog: real items from database
-        const missingReqIds = new Set(requirements.filter(r => r.status === 'MISSING').map(r => r.id));
-        const shopItems = rawItems.map(item => ({
-            id: item.id,
-            name: item.name,
-            price: item.sellingPrice,
-            costPrice: item.costPrice,
-            stockLevel: stockMap.get(item.id) ?? 20,
-            isMissingForChild: missingReqIds.has(item.id)
-        }));
+        // 4. Shop Catalog: real items from database (UniformProduct + UniformItem)
+        const missingReqNames = requirements
+            .filter(r => r.status === 'MISSING')
+            .map(r => String(r.name || '').toLowerCase());
+        const missingLinkedIds = new Set(requirements
+            .filter(r => r.status === 'MISSING' && r.linkedProductId)
+            .map(r => r.linkedProductId));
+        const productShopItems = rawProducts.map(prod => {
+            const pNameLower = prod.name.toLowerCase();
+            const isMissing = missingLinkedIds.has(prod.id) ||
+                missingReqNames.some(rn => rn && (pNameLower.includes(rn) || rn.includes(pNameLower)));
+            return {
+                id: prod.id,
+                name: prod.size && prod.size !== 'Standard' ? `${prod.name} (${prod.size})` : prod.name,
+                price: prod.sellingPrice,
+                costPrice: prod.costPrice,
+                stockLevel: prod.stockQty,
+                size: prod.size,
+                gender: prod.gender,
+                category: prod.category?.name || 'Uniform',
+                isMissingForChild: isMissing
+            };
+        });
+        const legacyShopItems = rawItems.map(item => {
+            const iNameLower = item.name.toLowerCase();
+            const isMissing = missingLinkedIds.has(item.id) ||
+                missingReqNames.some(rn => rn && (iNameLower.includes(rn) || rn.includes(iNameLower)));
+            return {
+                id: item.id,
+                name: item.name,
+                price: item.sellingPrice,
+                costPrice: item.costPrice,
+                stockLevel: stockMap.get(item.id) ?? 0,
+                category: 'Uniform',
+                isMissingForChild: isMissing
+            };
+        });
+        const shopItems = [...productShopItems, ...legacyShopItems];
         // Prioritize missing items first
         shopItems.sort((a, b) => {
             if (a.isMissingForChild && !b.isMissingForChild)
@@ -897,51 +1404,112 @@ router.post('/parent-order', auth_1.requireAuth, async (req, res) => {
         if (!schoolId) {
             schoolId = student.schoolId;
         }
-        const totalAmount = items.reduce((sum, it) => sum + (it.price * (it.quantity || 1)), 0);
+        const totalAmount = items.reduce((sum, it) => sum + ((Number(it.price) || 0) * (Number(it.quantity) || 1)), 0);
         const orderRef = reference || `ORD-${Date.now().toString().slice(-6)}`;
-        const sale = await prisma_1.default.uniformSale.create({
-            data: {
-                schoolId,
-                studentId,
-                paymentMode: paymentMode || 'Paynow',
-                reference: orderRef,
-                totalAmount,
-                items: {
-                    create: items.map((it) => ({
-                        itemId: it.id,
-                        quantity: it.quantity || 1,
-                        unitPrice: it.price || 0
-                    }))
-                }
-            },
-            include: {
-                items: {
-                    include: { item: true }
-                }
-            }
-        });
-        // Record stock movements (SALE_OUT) for each ordered item
-        for (const it of items) {
-            if (it.id) {
-                await prisma_1.default.uniformStockMovement.create({
+        // Separate items into UniformProduct vs legacy UniformItem
+        const itemIds = items.map((it) => String(it.id)).filter(Boolean);
+        const [matchingProducts, matchingLegacyItems] = await Promise.all([
+            prisma_1.default.uniformProduct.findMany({ where: { schoolId, id: { in: itemIds } } }),
+            prisma_1.default.uniformItem.findMany({ where: { schoolId, id: { in: itemIds } } })
+        ]);
+        const productMap = new Map(matchingProducts.map(p => [p.id, p]));
+        const legacyMap = new Map(matchingLegacyItems.map(i => [i.id, i]));
+        const productOrderItems = items.filter((it) => productMap.has(String(it.id)));
+        const legacyOrderItems = items.filter((it) => legacyMap.has(String(it.id)));
+        // 1. Handle UniformProduct orders via UniformIssuance + UniformStockLedger
+        if (productOrderItems.length > 0) {
+            const issuanceTotal = productOrderItems.reduce((sum, it) => sum + ((Number(it.price) || 0) * (Number(it.quantity) || 1)), 0);
+            await prisma_1.default.$transaction(async (tx) => {
+                const issuance = await tx.uniformIssuance.create({
                     data: {
-                        schoolId,
-                        itemId: it.id,
-                        quantity: -(it.quantity || 1),
-                        movementType: 'SALE_OUT',
-                        reference: orderRef,
-                        sourceType: 'uniform_sale',
-                        sourceId: sale.id,
-                        unitCost: it.costPrice || 0,
-                        totalCost: (it.costPrice || 0) * (it.quantity || 1)
+                        schoolId: schoolId,
+                        studentId,
+                        term: 'Current Term',
+                        year: new Date().getFullYear(),
+                        items: productOrderItems.map((it) => {
+                            const prod = productMap.get(String(it.id));
+                            const qty = Number(it.quantity) || 1;
+                            const unitPrice = Number(it.price) || prod.sellingPrice;
+                            return {
+                                productId: prod.id,
+                                productName: prod.name,
+                                size: it.size || prod.size,
+                                qty,
+                                unitPrice,
+                                lineTotal: qty * unitPrice
+                            };
+                        }),
+                        totalAmount: issuanceTotal,
+                        paymentStatus: 'PAID',
+                        collectionStatus: 'PENDING',
+                        issuedById: req.user?.id || null,
+                        notes: `Ordered via Parent Portal (${paymentMode || 'Portal Payment'}) Ref: ${orderRef}`
                     }
-                }).catch(err => console.warn('Could not record stock movement for parent sale:', err));
+                });
+                for (const it of productOrderItems) {
+                    const prod = productMap.get(String(it.id));
+                    const qty = Number(it.quantity) || 1;
+                    const newStock = Math.max(0, prod.stockQty - qty);
+                    await tx.uniformProduct.update({
+                        where: { id: prod.id },
+                        data: { stockQty: newStock }
+                    });
+                    await tx.uniformStockLedger.create({
+                        data: {
+                            schoolId: schoolId,
+                            productId: prod.id,
+                            type: 'issue',
+                            qtyChange: -qty,
+                            referenceId: issuance.id,
+                            balanceAfter: newStock,
+                            unitCost: prod.costPrice || 0,
+                            notes: `Parent Portal Order ${orderRef}`
+                        }
+                    });
+                }
+            });
+        }
+        // 2. Handle legacy UniformItem orders via UniformSale + UniformStockMovement
+        if (legacyOrderItems.length > 0) {
+            const legacyTotal = legacyOrderItems.reduce((sum, it) => sum + ((Number(it.price) || 0) * (Number(it.quantity) || 1)), 0);
+            const sale = await prisma_1.default.uniformSale.create({
+                data: {
+                    schoolId,
+                    studentId,
+                    paymentMode: paymentMode || 'Paynow',
+                    reference: orderRef,
+                    totalAmount: legacyTotal,
+                    items: {
+                        create: legacyOrderItems.map((it) => ({
+                            itemId: it.id,
+                            quantity: Number(it.quantity) || 1,
+                            unitPrice: Number(it.price) || 0
+                        }))
+                    }
+                }
+            });
+            for (const it of legacyOrderItems) {
+                if (it.id) {
+                    await prisma_1.default.uniformStockMovement.create({
+                        data: {
+                            schoolId,
+                            itemId: it.id,
+                            quantity: -(Number(it.quantity) || 1),
+                            movementType: 'SALE_OUT',
+                            reference: orderRef,
+                            sourceType: 'uniform_sale',
+                            sourceId: sale.id,
+                            unitCost: Number(it.costPrice) || 0,
+                            totalCost: (Number(it.costPrice) || 0) * (Number(it.quantity) || 1)
+                        }
+                    }).catch(err => console.warn('Could not record stock movement for parent sale:', err));
+                }
             }
         }
         res.json({
             success: true,
-            orderNumber: sale.reference,
-            totalAmount: sale.totalAmount,
+            orderNumber: orderRef,
+            totalAmount,
             status: 'Ready for collection ✓'
         });
     }
@@ -1021,6 +1589,7 @@ router.post('/products', auth_1.requireAuth, (0, auth_1.requireRole)('BURSAR', '
         const { name, categoryId, gender = 'UNISEX', size = 'Standard', ageRange, costPrice = 0, sellingPrice = 0, stockQty = 0, minStockAlert = 5, barcode } = req.body;
         if (!name)
             return res.status(400).json({ error: 'Product name is required' });
+        const finalBarcode = (barcode && String(barcode).trim()) || `UNI-${Math.floor(100000 + Math.random() * 900000)}`;
         const product = await prisma_1.default.$transaction(async (tx) => {
             const created = await tx.uniformProduct.create({
                 data: {
@@ -1034,7 +1603,7 @@ router.post('/products', auth_1.requireAuth, (0, auth_1.requireRole)('BURSAR', '
                     sellingPrice: Number(sellingPrice) || 0,
                     stockQty: Number(stockQty) || 0,
                     minStockAlert: Number(minStockAlert) || 5,
-                    barcode: barcode || null
+                    barcode: finalBarcode
                 }
             });
             if (Number(stockQty) > 0) {
@@ -1401,9 +1970,10 @@ router.post('/issuances/:id/return', auth_1.requireAuth, (0, auth_1.requireRole)
                 const journal = await tx.journalEntry.findFirst({
                     where: {
                         schoolId,
-                        sourceModule: 'invoicing',
-                        reference: issuance.invoice.id,
-                        isReversed: false
+                        isReversed: false,
+                        ...(issuance.invoice.journalEntryId
+                            ? { id: issuance.invoice.journalEntryId }
+                            : { sourceType: 'invoice', sourceId: issuance.invoice.id })
                     }
                 });
                 if (journal) {

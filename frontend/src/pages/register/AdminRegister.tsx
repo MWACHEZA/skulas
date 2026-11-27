@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
+import TurnstileWidget from '../../components/shared/TurnstileWidget';
+import { PolicyConsentCheckbox } from '../../components/shared';
 import '../../styles/registration.css';
 
 const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
@@ -11,6 +13,9 @@ export default function AdminRegister() {
   const { showToast } = useToast();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
@@ -66,13 +71,17 @@ export default function AdminRegister() {
       showToast('Invalid System Authorization Code', 'error'); return;
     }
 
+    if (!termsAccepted) { showToast('You must accept the Terms of Service and Privacy Policy to register.', 'warning'); return; }
+    if (!turnstileToken) { showToast('Please complete the security verification challenge.', 'warning'); return; }
     setLoading(true);
     try {
-      const payload = { ...formData, name: `${formData.firstName} ${formData.lastName}`, role: 'SCHOOL_ADMIN' };
+      const payload = { ...formData, name: `${formData.firstName} ${formData.lastName}`, role: 'SCHOOL_ADMIN', turnstileToken, termsAccepted: true };
       await api.post('/api/auth/register-user', payload);
       showToast('Administrator privileges granted successfully!', 'success');
       navigate('/admin/login');
     } catch (err: any) {
+      setTurnstileToken('');
+      setTurnstileResetKey(k => k + 1);
       showToast(err.response?.data?.error || 'Registration failed', 'error');
     } finally {
       setLoading(false);
@@ -83,7 +92,9 @@ export default function AdminRegister() {
     <div className="register-page-wrapper">
       <div className="register-container">
         <div className="register-header" style={{ background: '#1a1a2e' }}>
-          <img src="/images/logo.png" alt="Logo" />
+          <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.15)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+            <i className="fas fa-user-shield" style={{ fontSize: '1.75rem', color: '#ffffff' }} />
+          </div>
           <h2>Admin Registration</h2>
           <p>Create a restricted access account</p>
         </div>
@@ -126,6 +137,8 @@ export default function AdminRegister() {
                   </select>
                 </div>
                 <div className="form-group"><label>Department</label><input type="text" name="department" value={formData.department} onChange={handleInputChange} /></div>
+<PolicyConsentCheckbox checked={termsAccepted} onChange={setTermsAccepted} />
+                <TurnstileWidget onVerify={setTurnstileToken} resetKey={turnstileResetKey} />
                 <div className="btn-row">
                   <button type="button" className="btn-prev" onClick={prevStep}>Back</button>
                   <button type="button" className="btn-next" onClick={nextStep}>Next</button>

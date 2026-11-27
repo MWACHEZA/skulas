@@ -1,112 +1,171 @@
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useToast } from '../../../context/ToastContext';
 import { SearchInput, ExportButton } from '../../../components/shared';
+import api from '../../../lib/api';
 
 export default function AlumniNetworkDirectory() {
   const { showToast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedIndustry, setSelectedIndustry] = useState('All Industries');
+  const [selectedYear, setSelectedYear] = useState('All Years');
+  const [alumni, setAlumni] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const [alumni] = useState([
-    { name: 'John Mupfumi', class: 'Class of 2010', profession: 'Software Engineer', location: 'Harare', industry: 'Technology' },
-    { name: 'Sithembile Ncube', class: 'Class of 2012', profession: 'Medical Doctor', location: 'Bulawayo', industry: 'Healthcare' },
-    { name: 'Tatenda Chigumira', class: 'Class of 2008', profession: 'Civil Engineer', location: 'Johannesburg', industry: 'Engineering' },
-    { name: 'Rufaro Dube', class: 'Class of 2015', profession: 'Commercial Lawyer', location: 'London', industry: 'Law' },
-  ]);
+  useEffect(() => {
+    fetchDirectory();
+  }, []);
 
-  const filteredAlumni = alumni.filter(a => {
-    const term = searchTerm.toLowerCase();
-    const matchSearch =
-      a.name.toLowerCase().includes(term) ||
-      a.profession.toLowerCase().includes(term) ||
-      a.location.toLowerCase().includes(term) ||
-      a.class.toLowerCase().includes(term);
-    const matchIndustry =
-      selectedIndustry === 'All Industries' || a.industry.toLowerCase() === selectedIndustry.toLowerCase();
-    return matchSearch && matchIndustry;
-  });
+  const fetchDirectory = async () => {
+    setLoading(true);
+    try {
+      const { data } = await api.get('/api/alumni/directory');
+      setAlumni(Array.isArray(data) ? data : []);
+    } catch {
+      showToast('Failed to load alumni directory', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const availableYears = useMemo(() => {
+    const years = Array.from(new Set(alumni.map(a => a.graduationYear).filter(Boolean)));
+    return ['All Years', ...years.sort((a, b) => b - a).map(String)];
+  }, [alumni]);
+
+  const filteredAlumni = useMemo(() => {
+    return alumni.filter(a => {
+      const term = searchTerm.toLowerCase();
+      const matchSearch =
+        !searchTerm ||
+        (a.name || '').toLowerCase().includes(term) ||
+        (a.employer || '').toLowerCase().includes(term) ||
+        (a.jobTitle || '').toLowerCase().includes(term) ||
+        (a.currentCity || '').toLowerCase().includes(term);
+
+      const matchYear =
+        selectedYear === 'All Years' ||
+        String(a.graduationYear) === selectedYear;
+
+      return matchSearch && matchYear;
+    });
+  }, [alumni, searchTerm, selectedYear]);
 
   return (
     <>
       <div className="portal-page-header">
         <h1>Global Alumni Directory</h1>
-        <p>Explore the network of alumni worldwide and connect for mentorship or professional opportunities.</p>
+        <p>Explore verified alumni who have consented to appear in the school network. Details are filtered by member privacy preferences.</p>
       </div>
 
-      <div style={{ marginBottom: 24, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+      <div style={{ marginBottom: 20, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 260, maxWidth: 450 }}>
           <SearchInput
             value={searchTerm}
             onChange={setSearchTerm}
-            placeholder="Search by name, profession, or city..."
+            placeholder="Search verified alumni by name, city, employer..."
           />
         </div>
         <select
-          className="portal-select"
-          value={selectedIndustry}
-          onChange={e => setSelectedIndustry(e.target.value)}
-          style={{ padding: '0 16px', height: '42px', borderRadius: 8, border: '1px solid #cbd5e1' }}
+          className="portal-input"
+          value={selectedYear}
+          onChange={e => setSelectedYear(e.target.value)}
+          style={{ width: 140, padding: '8px 12px' }}
         >
-          <option>All Industries</option>
-          <option>Healthcare</option>
-          <option>Technology</option>
-          <option>Engineering</option>
-          <option>Finance</option>
-          <option>Law</option>
+          {availableYears.map(yr => (
+            <option key={yr} value={yr}>{yr === 'All Years' ? 'All Classes' : `Class of ${yr}`}</option>
+          ))}
         </select>
         <ExportButton
           data={filteredAlumni.map(a => ({
-            name: a.name,
-            class: a.class,
-            profession: a.profession,
-            industry: a.industry,
-            location: a.location
+            'Name': a.name,
+            'Class of': a.graduationYear || 'Protected',
+            'House': a.house || '-',
+            'Occupation': a.jobTitle || a.employer || '-',
+            'City': a.currentCity || '-',
+            'Email': a.email || 'Protected',
+            'Phone': a.phone || 'Protected'
           }))}
           columns={[
-            { header: 'Alumnus Name', key: 'name', width: 25 },
-            { header: 'Graduation Class', key: 'class', width: 18 },
-            { header: 'Profession / Job Title', key: 'profession', width: 24 },
-            { header: 'Industry', key: 'industry', width: 18 },
-            { header: 'City / Location', key: 'location', width: 18 }
+            { header: 'Alumnus Name', key: 'Name', width: 24 },
+            { header: 'Class of', key: 'Class of', width: 14 },
+            { header: 'House', key: 'House', width: 14 },
+            { header: 'Occupation', key: 'Occupation', width: 22 },
+            { header: 'City', key: 'City', width: 18 },
+            { header: 'Email', key: 'Email', width: 24 }
           ]}
-          filename="alumni-directory"
-          title="Global Alumni Network Directory"
-          subtitle={`Total Alumni: ${filteredAlumni.length}`}
+          filename="alumni-network-directory"
+          title="Consented Alumni Network Directory"
+          subtitle={`Total Members: ${filteredAlumni.length}`}
         />
       </div>
 
-      {filteredAlumni.length === 0 ? (
+      {loading ? (
+        <div className="portal-card" style={{ padding: 60, textAlign: 'center' }}>
+          <i className="fas fa-spinner fa-spin fa-2x" style={{ color: '#0284c7', marginBottom: 16 }} />
+          <p>Loading alumni directory...</p>
+        </div>
+      ) : filteredAlumni.length === 0 ? (
         <div className="portal-card" style={{ padding: 60, textAlign: 'center', color: '#64748b' }}>
-          <i className="fas fa-user-friends fa-3x" style={{ color: '#cbd5e1', marginBottom: 16 }}></i>
+          <i className="fas fa-user-friends fa-3x" style={{ color: '#cbd5e1', marginBottom: 16 }} />
           <h3>No alumni found</h3>
-          <p>No alumni matching "{searchTerm}" in {selectedIndustry}.</p>
+          <p>No verified alumni matching "{searchTerm}" have opted into public directory listing.</p>
         </div>
       ) : (
         <div className="portal-grid-2">
-          {filteredAlumni.map((a, idx) => (
-            <div key={idx} className="portal-card" style={{ marginBottom: 0 }}>
-              <div className="portal-card-body" style={{ display: 'flex', gap: 20, alignItems: 'center' }}>
-                <div style={{ 
-                  width: 60, 
-                  height: 60, 
-                  borderRadius: 12, 
-                  background: '#f0f4f8', 
-                  display: 'flex', 
-                  alignItems: 'center', 
+          {filteredAlumni.map(a => (
+            <div key={a.id} className="portal-card" style={{ marginBottom: 0 }}>
+              <div className="portal-card-body" style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+                <div style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: 12,
+                  background: '#f0f4f8',
+                  display: 'flex',
+                  alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: '1.2rem',
-                  color: 'var(--school-primary, #3182ce)',
+                  fontSize: '1.25rem',
+                  color: '#0284c7',
                   fontWeight: 700,
                   flexShrink: 0
                 }}>
-                  {a.name.split(' ').map(n => n[0]).join('')}
+                  {a.name ? a.name.charAt(0).toUpperCase() : 'A'}
                 </div>
-                <div style={{ flex: 1 }}>
-                  <h3 style={{ margin: '0 0 4px', fontSize: '1.05rem' }}>{a.name}</h3>
-                  <div style={{ fontSize: '0.85rem', color: '#4a5568', fontWeight: 500 }}>{a.profession}</div>
-                  <div style={{ fontSize: '0.8rem', color: '#718096', marginTop: 2 }}>{a.location} &bull; <span style={{ fontWeight: 600 }}>{a.class}</span></div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>{a.name}</h4>
+                    {a.graduationYear && (
+                      <span className="portal-badge primary" style={{ fontSize: '0.72rem' }}>
+                        Class of {a.graduationYear}
+                      </span>
+                    )}
+                  </div>
+
+                  <div style={{ fontSize: '0.82rem', color: '#475569', marginTop: 4 }}>
+                    {a.jobTitle || a.employer ? (
+                      <div><i className="fas fa-briefcase" style={{ width: 16, color: '#64748b' }} /> {a.jobTitle ? `${a.jobTitle}${a.employer ? ` at ${a.employer}` : ''}` : a.employer}</div>
+                    ) : null}
+                    {a.currentCity && (
+                      <div style={{ marginTop: 2 }}><i className="fas fa-map-marker-alt" style={{ width: 16, color: '#64748b' }} /> {a.currentCity}{a.currentCountry ? `, ${a.currentCountry}` : ''}</div>
+                    )}
+                    {a.house && (
+                      <div style={{ marginTop: 2 }}><i className="fas fa-shield-alt" style={{ width: 16, color: '#64748b' }} /> {a.house} House</div>
+                    )}
+                  </div>
+
+                  {(a.email || a.phone) && (
+                    <div style={{ display: 'flex', gap: 12, marginTop: 8, fontSize: '0.75rem' }}>
+                      {a.email && (
+                        <a href={`mailto:${a.email}`} style={{ color: '#0284c7', textDecoration: 'none' }}>
+                          <i className="fas fa-envelope" style={{ marginRight: 4 }} /> Contact
+                        </a>
+                      )}
+                      {a.phone && (
+                        <a href={`tel:${a.phone}`} style={{ color: '#16a34a', textDecoration: 'none' }}>
+                          <i className="fas fa-phone" style={{ marginRight: 4 }} /> Call
+                        </a>
+                      )}
+                    </div>
+                  )}
                 </div>
-                <button className="portal-btn-primary" style={{ padding: '8px 16px', fontSize: '0.8rem' }} onClick={() => showToast(`Connection request sent to ${a.name}`, 'success')}>Connect</button>
               </div>
             </div>
           ))}

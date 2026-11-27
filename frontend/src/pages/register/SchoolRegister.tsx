@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
+import TurnstileWidget from '../../components/shared/TurnstileWidget';
+import { PolicyConsentCheckbox } from '../../components/shared';
 import '../../styles/landing.css'; // Reuse landing styles for premium feel
 
 const SCHOOL_TYPES = [
@@ -39,6 +41,9 @@ export default function SchoolRegister() {
   const { showToast } = useToast();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [schoolCode, setSchoolCode] = useState('');
 
   // Pre-select plan from URL
@@ -137,6 +142,8 @@ export default function SchoolRegister() {
   const prevStep = () => setStep(s => s - 1);
 
   const handleSubmit = async () => {
+    if (!termsAccepted) { showToast('You must accept the Terms of Service and Privacy Policy to register.', 'warning'); return; }
+    if (!turnstileToken) { showToast('Please complete the security verification challenge.', 'warning'); return; }
     setLoading(true);
     try {
       const payload = {
@@ -153,13 +160,17 @@ export default function SchoolRegister() {
         phone: formData.phone,
         website: formData.website,
         branding: formData.branding,
-        studentCount: formData.studentCount
+        studentCount: formData.studentCount,
+        turnstileToken,
+        termsAccepted: true
       };
       const { data } = await api.post('/api/auth/register', payload);
       setSchoolCode(data.schoolCode);
       setStep(5);
       showToast('School registered successfully!', 'success');
     } catch (err: any) {
+      setTurnstileToken('');
+      setTurnstileResetKey(k => k + 1);
       showToast(err.response?.data?.error || 'Registration failed', 'error');
     } finally {
       setLoading(false);
@@ -461,6 +472,8 @@ export default function SchoolRegister() {
                 </div>
               </div>
 
+<PolicyConsentCheckbox checked={termsAccepted} onChange={setTermsAccepted} />
+              <TurnstileWidget onVerify={setTurnstileToken} resetKey={turnstileResetKey} />
               <div className="hero-btns" style={{ marginTop: '3rem' }}>
                 <button onClick={prevStep} className="btn-premium btn-outline-premium">← Back</button>
                 <button onClick={handleSubmit} disabled={loading} className="btn-premium btn-primary-premium" style={{ flex: 1, position: 'relative' }}>

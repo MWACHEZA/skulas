@@ -9,3 +9,7 @@ scratch/
 .DS_Store
 storage/
 backend/storage/
+*.dll.node.tmp*
+*.pem
+*.key
+*.p12

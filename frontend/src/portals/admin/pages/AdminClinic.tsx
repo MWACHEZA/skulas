@@ -22,7 +22,7 @@ export default function AdminClinic() {
   };
 
   return (
-    <div className="portal-container" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '16px 0', maxWidth: '1400px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       {/* Page Header */}
       <div className="portal-page-header" style={{ marginBottom: '20px' }}>
         <div className="header-content">
@@ -46,7 +46,10 @@ export default function AdminClinic() {
           marginBottom: '24px',
           background: '#fff',
           padding: '8px 12px 0 12px',
-          borderRadius: '8px 8px 0 0'
+          borderRadius: '8px 8px 0 0',
+          overflowX: 'auto',
+          WebkitOverflowScrolling: 'touch',
+          flexWrap: 'nowrap'
         }}
       >
         <button
@@ -65,7 +68,9 @@ export default function AdminClinic() {
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            transition: 'all 0.2s'
+            transition: 'all 0.2s',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-stethoscope"></i>
@@ -88,7 +93,9 @@ export default function AdminClinic() {
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            transition: 'all 0.2s'
+            transition: 'all 0.2s',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-pills"></i>
@@ -111,7 +118,9 @@ export default function AdminClinic() {
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            transition: 'all 0.2s'
+            transition: 'all 0.2s',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-chart-line"></i>

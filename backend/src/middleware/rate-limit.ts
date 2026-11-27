@@ -1,12 +1,13 @@
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { Request } from 'express';
+import { getClientIp } from '../lib/client-ip';
 
 /**
  * Helper to identify client by IP + short token fingerprint so users on shared school Wi-Fi/NAT
- * do not exhaust each other's rate limits.
+ * do not exhaust each other's rate limits. Uses trusted client IP extraction (ignores spoofed XFF).
  */
 const getClientKey = (req: Request): string => {
-  const ip = ipKeyGenerator(req.ip || req.socket.remoteAddress || 'unknown');
+  const ip = ipKeyGenerator(getClientIp(req));
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ') && authHeader.length > 24) {
     return `${ip}:${authHeader.slice(-16)}`;
@@ -48,6 +49,7 @@ export const mutationLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: getClientKey,
+  validate: { keyGeneratorIpFallback: false },
   skip: (req) => ['GET', 'HEAD', 'OPTIONS'].includes(req.method.toUpperCase()),
   message: {
     error: 'Too many write actions in a short period. Please slow down and try again.'
@@ -60,6 +62,8 @@ export const mutationLimiter = rateLimit({
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: process.env.NODE_ENV === 'production' ? 60 : 500,
+  keyGenerator: (req) => ipKeyGenerator(getClientIp(req)),
+  validate: { keyGeneratorIpFallback: false },
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -73,6 +77,8 @@ export const authLimiter = rateLimit({
 export const strictLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: process.env.NODE_ENV === 'production' ? 20 : 200,
+  keyGenerator: (req) => ipKeyGenerator(getClientIp(req)),
+  validate: { keyGeneratorIpFallback: false },
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -89,6 +95,7 @@ export const uploadLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: getClientKey,
+  validate: { keyGeneratorIpFallback: false },
   message: {
     error: 'Upload limit reached for this hour. Please try again later.'
   }

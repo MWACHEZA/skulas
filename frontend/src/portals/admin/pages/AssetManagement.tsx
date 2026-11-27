@@ -1,22 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import SharedAssetManagement from '../../shared/pages/SharedAssetManagement';
 import AdminAssetMaintenance from './AssetMaintenance';
+import '../../../components/portals/portal.css';
 
 export default function AdminAssetManagement() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const currentTab = (searchParams.get('tab') as 'registry' | 'maintenance') || 'registry';
-  const [activeTab, setActiveTab] = useState<'registry' | 'maintenance'>(currentTab);
-
-  useEffect(() => {
-    const tabParam = searchParams.get('tab') as 'registry' | 'maintenance';
-    if (tabParam && ['registry', 'maintenance'].includes(tabParam)) {
-      setActiveTab(tabParam);
-    }
-  }, [searchParams]);
+  const rawTab = searchParams.get('tab');
+  const activeTab: 'registry' | 'maintenance' = rawTab === 'maintenance' ? 'maintenance' : 'registry';
 
   const handleTabChange = (tab: 'registry' | 'maintenance') => {
-    setActiveTab(tab);
     setSearchParams({ tab });
   };
 
@@ -24,14 +17,18 @@ export default function AdminAssetManagement() {
     <div>
       {/* Level 1 Tabs for Assets */}
       <div
+        className="portal-scroll-tabs"
         style={{
           display: 'flex',
           gap: 8,
           borderBottom: '2px solid #e2e8f0',
           marginBottom: 20,
           background: '#fff',
-          padding: '12px 20px 0 20px',
-          borderRadius: '8px 8px 0 0'
+          padding: '12px 14px 0 14px',
+          borderRadius: '8px 8px 0 0',
+          overflowX: 'auto',
+          WebkitOverflowScrolling: 'touch',
+          flexWrap: 'nowrap'
         }}
       >
         <button
@@ -49,7 +46,9 @@ export default function AdminAssetManagement() {
             fontSize: '0.95rem',
             display: 'flex',
             alignItems: 'center',
-            gap: 8
+            gap: 8,
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-boxes" />
@@ -71,7 +70,9 @@ export default function AdminAssetManagement() {
             fontSize: '0.95rem',
             display: 'flex',
             alignItems: 'center',
-            gap: 8
+            gap: 8,
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <i className="fas fa-tools" />
@@ -79,7 +80,8 @@ export default function AdminAssetManagement() {
         </button>
       </div>
 
-      <div>
+      <div
+>
         {activeTab === 'registry' && <SharedAssetManagement />}
         {activeTab === 'maintenance' && <AdminAssetMaintenance />}
       </div>

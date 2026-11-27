@@ -1,10 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Pagination } from '../../../components/shared/Pagination';
 import api from '../../../lib/api';
 import { useToast } from '../../../context/ToastContext';
 import { formatCurrency } from '../../../utils/formatters';
 import '../../../styles/portal.css';
-import { useTerminology } from '../../../hooks/useTerminology';
 import SkeletonLoader from '../../../components/shared/SkeletonLoader';
 
 const exportToCSV = (title: string, headers: string[], dataRows: string[][]) => {
@@ -67,6 +66,7 @@ interface LedgerItem {
 
 interface Ledger {
   id: string;
+  invoiceNumber?: string;
   description: string;
   studentId?: string;
   studentName?: string;
@@ -85,7 +85,6 @@ interface Ledger {
 }
 
 export default function StudentLedgersPage() {
-  const { t } = useTerminology();
   const { showToast } = useToast();
   const [ledgers, setLedgers] = useState<Ledger[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,11 +95,7 @@ export default function StudentLedgersPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
-  useEffect(() => {
-    fetchLedgers();
-  }, []);
-
-  const fetchLedgers = async () => {
+  const fetchLedgers = useCallback(async () => {
     try {
       setLoading(true);
       const { data } = await api.get('/api/fees/ledgers');
@@ -110,9 +105,14 @@ export default function StudentLedgersPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [showToast]);
+
+  useEffect(() => {
+    fetchLedgers();
+  }, [fetchLedgers]);
 
   const getCleanInvoiceNo = (l: Ledger) => {
+    if (l.invoiceNumber) return l.invoiceNumber;
     const match = l.description?.match(/\[(INV-[^\]]+)\]/);
     if (match) return match[1];
     const year = new Date(l.createdAt).getFullYear();
@@ -401,7 +401,33 @@ export default function StudentLedgersPage() {
                             {invoiceNo}
                           </td>
                           <td style={{ padding: '14px 18px', color: '#1e293b', fontWeight: 600 }}>
-                            {ledger.description || 'Term Tuition & Statutory Levies'}
+                            <div>
+                              {(ledger.description || 'Term Tuition & Statutory Levies').replace(/\s*\([^)]*\)\s*$/, '')}
+                            </div>
+                            {ledger.lineItems && ledger.lineItems.length > 0 && (
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                                {ledger.lineItems.map((it, idx) => (
+                                  <span
+                                    key={it.id || idx}
+                                    style={{
+                                      fontSize: '0.74rem',
+                                      fontWeight: 600,
+                                      background: '#f8fafc',
+                                      color: '#334155',
+                                      border: '1px solid #e2e8f0',
+                                      padding: '2px 8px',
+                                      borderRadius: 6,
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: 4
+                                    }}
+                                  >
+                                    <span>{it.item}:</span>
+                                    <strong style={{ color: '#0f172a' }}>{formatCurrency(it.amount)}</strong>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                           </td>
                           <td style={{ padding: '14px 18px' }}>
                             <div style={{ fontWeight: 700, color: '#0f172a' }}>{studentName}</div>

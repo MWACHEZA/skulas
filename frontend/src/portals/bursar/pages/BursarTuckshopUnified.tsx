@@ -1,27 +1,20 @@
-import React, { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import BursarTuckshopSales from './TuckshopSales';
 import BursarTuckshopInventory from './TuckshopInventory';
 import BursarTuckshopReports from './TuckshopReports';
 import TillCashupComponent from './TillCashupComponent';
-import FinanceWallets from '../../admin/pages/FinanceWallets';
 
-export type TuckshopTab = 'sales' | 'cashup' | 'inventory' | 'wallets' | 'reports';
+export type TuckshopTab = 'sales' | 'cashup' | 'inventory' | 'reports';
 
 export default function BursarTuckshopUnified() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const currentTab = (searchParams.get('tab') as TuckshopTab) || 'sales';
-  const [activeTab, setActiveTab] = useState<TuckshopTab>(currentTab);
-
-  useEffect(() => {
-    const tabParam = searchParams.get('tab') as TuckshopTab;
-    if (tabParam && ['sales', 'cashup', 'inventory', 'wallets', 'reports'].includes(tabParam)) {
-      setActiveTab(tabParam);
-    }
-  }, [searchParams]);
+  const tabParam = searchParams.get('tab') as TuckshopTab | null;
+  const activeTab: TuckshopTab =
+    tabParam && ['sales', 'cashup', 'inventory', 'reports'].includes(tabParam)
+      ? tabParam
+      : 'sales';
 
   const handleTabChange = (tab: TuckshopTab) => {
-    setActiveTab(tab);
     setSearchParams({ tab });
   };
 
@@ -32,10 +25,10 @@ export default function BursarTuckshopUnified() {
           <div>
             <h1 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 10, margin: 0 }}>
               <i className="fas fa-shopping-basket" style={{ color: 'var(--school-primary, #0284c7)' }} />
-              Tuckshop, Tills & Student Wallets
+              Tuckshop, Canteen & POS Tills
             </h1>
             <p style={{ color: '#64748b', fontSize: '0.95rem', marginTop: 4, margin: '4px 0 0 0' }}>
-              Touchscreen POS counter, till session cash-up reconciliation, inventory procurement, and student wallet deposits.
+              Touchscreen POS counter (Bank Card & Cash), till session cash-up reconciliation, and store inventory procurement.
             </p>
           </div>
           <Link
@@ -69,7 +62,8 @@ export default function BursarTuckshopUnified() {
           marginBottom: 24,
           background: '#fff',
           padding: '8px 12px 0 12px',
-          borderRadius: '8px 8px 0 0'
+          borderRadius: '8px 8px 0 0',
+          overflowX: 'auto'
         }}
       >
         <button
@@ -87,7 +81,8 @@ export default function BursarTuckshopUnified() {
             fontSize: '0.95rem',
             display: 'flex',
             alignItems: 'center',
-            gap: 8
+            gap: 8,
+            whiteSpace: 'nowrap'
           }}
         >
           <i className="fas fa-cash-register" />
@@ -109,7 +104,8 @@ export default function BursarTuckshopUnified() {
             fontSize: '0.95rem',
             display: 'flex',
             alignItems: 'center',
-            gap: 8
+            gap: 8,
+            whiteSpace: 'nowrap'
           }}
         >
           <i className="fas fa-calculator" />
@@ -131,33 +127,12 @@ export default function BursarTuckshopUnified() {
             fontSize: '0.95rem',
             display: 'flex',
             alignItems: 'center',
-            gap: 8
+            gap: 8,
+            whiteSpace: 'nowrap'
           }}
         >
           <i className="fas fa-boxes" />
           Tuckshop Stock Inventory
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleTabChange('wallets')}
-          style={{
-            padding: '10px 18px',
-            border: 'none',
-            background: 'none',
-            cursor: 'pointer',
-            fontWeight: activeTab === 'wallets' ? 700 : 500,
-            color: activeTab === 'wallets' ? '#0284c7' : '#64748b',
-            borderBottom: activeTab === 'wallets' ? '3px solid #0284c7' : '3px solid transparent',
-            marginBottom: -2,
-            fontSize: '0.95rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8
-          }}
-        >
-          <i className="fas fa-wallet" />
-          Student Wallets & Top-Ups
         </button>
 
         <button
@@ -175,7 +150,8 @@ export default function BursarTuckshopUnified() {
             fontSize: '0.95rem',
             display: 'flex',
             alignItems: 'center',
-            gap: 8
+            gap: 8,
+            whiteSpace: 'nowrap'
           }}
         >
           <i className="fas fa-chart-bar" />
@@ -187,7 +163,6 @@ export default function BursarTuckshopUnified() {
         {activeTab === 'sales' && <BursarTuckshopSales />}
         {activeTab === 'cashup' && <TillCashupComponent />}
         {activeTab === 'inventory' && <BursarTuckshopInventory />}
-        {activeTab === 'wallets' && <FinanceWallets />}
         {activeTab === 'reports' && <BursarTuckshopReports />}
       </div>
     </div>

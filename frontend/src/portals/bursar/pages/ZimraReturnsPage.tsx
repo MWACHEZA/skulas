@@ -70,10 +70,10 @@ export default function ZimraReturnsPage() {
   };
 
   return (
-    <div style={{ padding: 24, maxWidth: 1400, margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-        <div>
-          <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+    <div style={{ padding: '16px 0', maxWidth: 1400, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20, flexWrap: 'wrap', gap: 14 }}>
+        <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+          <h1 style={{ fontSize: 'clamp(1.25rem, 4vw, 1.6rem)', fontWeight: 800, color: '#0f172a', margin: 0, lineHeight: 1.25 }}>
             <i className="fas fa-landmark" style={{ color: '#0284c7', marginRight: 10 }} />
             Statutory Returns & Ministry EMIS Compliance
           </h1>
@@ -94,7 +94,7 @@ export default function ZimraReturnsPage() {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 10, borderBottom: '2px solid #e2e8f0', marginBottom: 24 }}>
+      <div style={{ display: 'flex', gap: 8, borderBottom: '2px solid #e2e8f0', marginBottom: 24, overflowX: 'auto', WebkitOverflowScrolling: 'touch', flexWrap: 'nowrap' }}>
         {[
           { id: 'vat2', label: 'ZIMRA Form VAT2', icon: 'fa-percentage' },
           { id: 'p2', label: 'Form P2 & NSSA', icon: 'fa-users' },
@@ -105,17 +105,7 @@ export default function ZimraReturnsPage() {
             key={tab.id}
             onClick={() => setActiveTab(tab.id as any)}
             style={{
-              padding: '12px 20px',
-              border: 'none',
-              background: 'none',
-              cursor: 'pointer',
-              fontWeight: activeTab === tab.id ? 700 : 500,
-              color: activeTab === tab.id ? '#0284c7' : '#64748b',
-              borderBottom: activeTab === tab.id ? '3px solid #0284c7' : '3px solid transparent',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              fontSize: '0.95rem'
+              padding: '10px 14px', border: 'none', background: 'none', cursor: 'pointer', fontWeight: activeTab === tab.id ? 700 : 500, color: activeTab === tab.id ? '#0284c7' : '#64748b', borderBottom: activeTab === tab.id ? '3px solid #0284c7' : '3px solid transparent', display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.88rem', whiteSpace: 'nowrap', flexShrink: 0
             }}
           >
             <i className={`fas ${tab.icon}`} />
@@ -128,8 +118,8 @@ export default function ZimraReturnsPage() {
 
       {/* TAB 1: VAT2 RETURN */}
       {!loading && activeTab === 'vat2' && vatData && (
-        <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', padding: 24 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+        <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', padding: '16px', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
             <div>
               <h3 style={{ margin: 0, fontWeight: 800 }}>ZIMRA FORM VAT2 — Value Added Tax Return</h3>
               <div style={{ color: '#64748b', fontSize: '0.85rem', marginTop: 4 }}>
@@ -156,7 +146,7 @@ export default function ZimraReturnsPage() {
             </button>
           </div>
 
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.95rem' }}>
+          <table style={{ width: '100%', minWidth: 540, borderCollapse: 'collapse', fontSize: '0.92rem' }}>
             <thead>
               <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
                 <th style={{ padding: 12, textAlign: 'left' }}>Line</th>
@@ -201,8 +191,8 @@ export default function ZimraReturnsPage() {
 
       {/* TAB 2: P2 & NSSA RETURN */}
       {!loading && activeTab === 'p2' && p2Data && (
-        <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', padding: 24 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+        <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', padding: '16px', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
             <div>
               <h3 style={{ margin: 0, fontWeight: 800 }}>ZIMRA Form P2 (PAYE) & NSSA Remittance Schedule</h3>
               <div style={{ color: '#64748b', fontSize: '0.85rem', marginTop: 4 }}>Period: {p2Data.period}</div>
@@ -227,7 +217,7 @@ export default function ZimraReturnsPage() {
             </button>
           </div>
 
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.95rem' }}>
+          <table style={{ width: '100%', minWidth: 540, borderCollapse: 'collapse', fontSize: '0.92rem' }}>
             <tbody>
               <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
                 <td style={{ padding: 12, fontWeight: 600 }}>Total Gross Remuneration (Salaries & Allowances)</td>
@@ -258,7 +248,7 @@ export default function ZimraReturnsPage() {
 
       {/* TAB 3: EMIS DATA EXTRACT */}
       {!loading && activeTab === 'emis' && emisData && (
-        <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', padding: 24 }}>
+        <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', padding: '16px', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
           <h3 style={{ margin: '0 0 16px 0', fontWeight: 800 }}>Ministry of Primary & Secondary Education EMIS Report</h3>
 
           {/* Enrolment Matrix */}
@@ -286,7 +276,7 @@ export default function ZimraReturnsPage() {
 
           {/* Fees Summary */}
           <h4 style={{ margin: '16px 0 8px 0', color: '#334155' }}>2. Fees Billed vs Collected (Annual Ministry Return)</h4>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 14 }}>
             <div style={{ background: '#f8fafc', padding: 14, borderRadius: 8, border: '1px solid #e2e8f0' }}>
               <div style={{ fontSize: '0.8rem', color: '#64748b' }}>Total Fees Billed:</div>
               <div style={{ fontSize: '1.2rem', fontWeight: 800 }}>${emisData.feesSummary?.totalBilled?.toFixed(2)}</div>
@@ -315,10 +305,10 @@ export default function ZimraReturnsPage() {
 
       {/* TAB 4: STUDENT CLEARANCE */}
       {!loading && activeTab === 'clearance' && (
-        <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', padding: 24 }}>
+        <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', padding: '16px', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
           <h3 style={{ margin: '0 0 16px 0', fontWeight: 800 }}>Student Transfer & Leaving Clearance Checklist</h3>
-          <form onSubmit={handleCheckClearance} style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 20 }}>
-            <div style={{ flex: 1 }}>
+          <form onSubmit={handleCheckClearance} style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 20, flexWrap: 'wrap' }}>
+            <div style={{ flex: '1 1 min(100%, 240px)', minWidth: 0 }}>
               <SearchInput
                 value={studentSearchId}
                 onChange={setStudentSearchId}
@@ -359,7 +349,7 @@ export default function ZimraReturnsPage() {
               {/* Checklist items */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {/* Library */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 12, background: '#f8fafc', borderRadius: 6 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 12, background: '#f8fafc', borderRadius: 6, flexWrap: 'wrap', gap: 10 }}>
                   <div>
                     <strong>Library Sign-Off:</strong>{' '}
                     {clearanceData.checks?.library?.cleared ? (
@@ -379,7 +369,7 @@ export default function ZimraReturnsPage() {
                 </div>
 
                 {/* Fees */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 12, background: '#f8fafc', borderRadius: 6 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 12, background: '#f8fafc', borderRadius: 6, flexWrap: 'wrap', gap: 10 }}>
                   <div>
                     <strong>Fees / Finance Sign-Off:</strong>{' '}
                     {clearanceData.checks?.fees?.cleared ? (
@@ -399,7 +389,7 @@ export default function ZimraReturnsPage() {
                 </div>
 
                 {/* Hostel */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 12, background: '#f8fafc', borderRadius: 6 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 12, background: '#f8fafc', borderRadius: 6, flexWrap: 'wrap', gap: 10 }}>
                   <div>
                     <strong>Hostel & Kit Sign-Off:</strong>{' '}
                     {clearanceData.checks?.hostel?.cleared ? (

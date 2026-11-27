@@ -464,7 +464,7 @@ export default function AdminStudents() {
       <div className="portal-card" style={{ marginBottom: '24px' }}>
         {/* Top Action Bar */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: '16px' }}>
-          <div style={{ flex: 1, minWidth: '280px', maxWidth: '480px' }}>
+          <div style={{ flex: '1 1 260px', minWidth: 0, width: '100%' }}>
             <SearchInput
               value={searchInput}
               onChange={setSearchInput}
@@ -473,9 +473,9 @@ export default function AdminStudents() {
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', width: '100%', flex: '1 1 auto', justifyContent: 'flex-start' }}>
             {/* Toggle switch for Leader column */}
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600, color: '#475569', background: '#f8fafc', padding: '6px 12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+            <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600, color: '#475569', background: '#f8fafc', padding: '8px 12px', height: '40px', borderRadius: '8px', border: '1px solid #e2e8f0', flex: '1 1 auto' }}>
               <input
                 type="checkbox"
                 checked={showLeaderColumn}
@@ -487,7 +487,7 @@ export default function AdminStudents() {
             </label>
 
             {/* Leaders Only Quick Filter */}
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600, color: leadersOnly ? '#2563eb' : '#475569', background: leadersOnly ? '#eff6ff' : '#f8fafc', padding: '6px 12px', borderRadius: '8px', border: leadersOnly ? '1px solid #93c5fd' : '1px solid #e2e8f0' }}>
+            <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600, color: leadersOnly ? '#2563eb' : '#475569', background: leadersOnly ? '#eff6ff' : '#f8fafc', padding: '8px 12px', height: '40px', borderRadius: '8px', border: leadersOnly ? '1px solid #93c5fd' : '1px solid #e2e8f0', flex: '1 1 auto' }}>
               <input
                 type="checkbox"
                 checked={leadersOnly}
@@ -510,7 +510,7 @@ export default function AdminStudents() {
             <button 
               className="portal-btn-secondary" 
               onClick={() => setIsImportModalOpen(true)} 
-              style={{ padding: '0 16px', fontWeight: 700, height: '40px', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}
+              style={{ padding: '0 16px', fontWeight: 700, height: '40px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', flex: '1 1 auto' }}
             >
               <i className="fas fa-file-import"></i> Bulk Import
             </button>
@@ -518,7 +518,7 @@ export default function AdminStudents() {
             <button 
               className="portal-btn-primary" 
               onClick={() => setIsCreateModalOpen(true)} 
-              style={{ padding: '0 24px', fontWeight: 800, height: '40px', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}
+              style={{ padding: '0 24px', fontWeight: 800, height: '40px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', flex: '1 1 auto' }}
             >
               <i className="fas fa-user-plus"></i> New Student
             </button>

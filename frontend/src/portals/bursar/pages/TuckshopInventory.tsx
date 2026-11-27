@@ -111,6 +111,7 @@ export default function TuckshopInventory() {
     sku: ''
   });
   const [restockAmount, setRestockAmount] = useState('');
+  const [barcodeMode, setBarcodeMode] = useState<'FACTORY' | 'AUTO'>('FACTORY');
 
   useEffect(() => {
     fetchItems();
@@ -189,22 +190,35 @@ export default function TuckshopInventory() {
     }
   };
 
+  const handleDeleteItem = async (item: TuckshopItem) => {
+    if (!window.confirm(`Remove "${item.name}" from your Tuckshop database inventory?`)) return;
+    try {
+      await api.delete(`/api/tuckshop/items/${item.id}`);
+      toast.success(`"${item.name}" removed from inventory`);
+      fetchItems();
+    } catch (e) {
+      console.error('Failed to delete item', e);
+      toast.error('Failed to delete item');
+    }
+  };
+
   const openNewItemModal = () => {
     setSelectedItem(null);
-    const newBarcode = `TCK-${Math.floor(100000 + Math.random() * 900000)}`;
+    setBarcodeMode('FACTORY');
     setFormData({
       name: '',
       category: 'Snack',
       price: '',
       stock: '0',
-      barcode: newBarcode,
-      sku: newBarcode
+      barcode: '',
+      sku: ''
     });
     setShowItemModal(true);
   };
 
   const openEditModal = (item: TuckshopItem) => {
     setSelectedItem(item);
+    setBarcodeMode(item.barcode && item.barcode.startsWith('TCK-') ? 'AUTO' : 'FACTORY');
     setFormData({
       name: item.name,
       category: item.category,
@@ -230,7 +244,12 @@ export default function TuckshopInventory() {
   const categories = ['ALL', 'Snack', 'Drink', 'Bakery', 'Stationery', 'Uniform', 'Other'];
 
   const filteredItems = items.filter(item => {
-    const matchesCat = selectedCategory === 'ALL' || item.category.toLowerCase() === selectedCategory.toLowerCase();
+    const itemCat = (item.category || '').toLowerCase();
+    const selCat = selectedCategory.toLowerCase();
+    const matchesCat = selectedCategory === 'ALL' ||
+      itemCat === selCat ||
+      (selCat === 'snack' && itemCat.includes('snack')) ||
+      (selCat === 'drink' && (itemCat.includes('drink') || itemCat.includes('beverage')));
     const q = searchQuery.toLowerCase().trim();
     const matchesSearch = !q ||
       item.name.toLowerCase().includes(q) ||
@@ -421,6 +440,14 @@ export default function TuckshopInventory() {
                             <i className="fas fa-tag mr-1" /> Label
                           </button>
                         )}
+                        <button
+                          className="portal-btn-secondary"
+                          style={{ padding: '4px 10px', fontSize: '0.8rem', color: '#dc2626', borderColor: '#fecaca', background: '#fff5f5' }}
+                          onClick={() => handleDeleteItem(item)}
+                          title="Delete item from database"
+                        >
+                          <i className="fas fa-trash-alt" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -454,30 +481,89 @@ export default function TuckshopInventory() {
                 </div>
 
                 <div style={{ marginBottom: 14 }}>
-                  <label className="portal-label">Barcode / SKU Identifier</label>
+                  <label className="portal-label">Barcode Type &amp; Scanner Sync</label>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBarcodeMode('FACTORY');
+                        if (formData.barcode.startsWith('TCK-')) {
+                          setFormData(prev => ({ ...prev, barcode: '', sku: '' }));
+                        }
+                      }}
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        border: barcodeMode === 'FACTORY' ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                        background: barcodeMode === 'FACTORY' ? '#eff6ff' : '#ffffff',
+                        color: barcodeMode === 'FACTORY' ? '#1d4ed8' : '#475569',
+                        fontWeight: 700,
+                        fontSize: '0.78rem',
+                        cursor: 'pointer',
+                        textAlign: 'left'
+                      }}
+                    >
+                      <div><i className="fas fa-barcode mr-1" /> Existing Factory Barcode</div>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 500, color: '#64748b', marginTop: 2 }}>
+                        Keep packet barcode (drinks, crisps, pens)
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBarcodeMode('AUTO');
+                        if (!formData.barcode) {
+                          generateRandomBarcode();
+                        }
+                      }}
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        border: barcodeMode === 'AUTO' ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                        background: barcodeMode === 'AUTO' ? '#eff6ff' : '#ffffff',
+                        color: barcodeMode === 'AUTO' ? '#1d4ed8' : '#475569',
+                        fontWeight: 700,
+                        fontSize: '0.78rem',
+                        cursor: 'pointer',
+                        textAlign: 'left'
+                      }}
+                    >
+                      <div><i className="fas fa-magic mr-1" /> Auto-Generate Sticker (TCK-)</div>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 500, color: '#64748b', marginTop: 2 }}>
+                        For unbarcoded items (pies, sandwiches)
+                      </div>
+                    </button>
+                  </div>
+
                   <div style={{ display: 'flex', gap: 8 }}>
                     <div style={{ position: 'relative', flex: 1 }}>
-                      <i className="fas fa-barcode" style={{ position: 'absolute', left: 12, top: 12, color: '#64748b' }} />
+                      <i className="fas fa-barcode" style={{ position: 'absolute', left: 12, top: 12, color: '#2563eb' }} />
                       <input
                         type="text"
-                        readOnly
                         className="portal-input"
-                        style={{ paddingLeft: 34, fontFamily: 'monospace', fontWeight: 600, backgroundColor: '#f8fafc', color: '#334155', cursor: 'not-allowed' }}
-                        placeholder="Click Auto-Gen to generate barcode..."
+                        style={{ paddingLeft: 34, fontFamily: 'monospace', fontWeight: 700, backgroundColor: '#ffffff', color: '#0f172a' }}
+                        placeholder={barcodeMode === 'FACTORY' ? 'Scan factory barcode on packet (e.g. 6001106110123) or type here...' : 'School barcode (e.g. TCK-482910)...'}
                         value={formData.barcode}
+                        onChange={e => setFormData({ ...formData, barcode: e.target.value, sku: formData.sku || e.target.value })}
                       />
                     </div>
                     <button
                       type="button"
                       className="portal-btn-secondary"
-                      onClick={generateRandomBarcode}
+                      onClick={() => {
+                        setBarcodeMode('AUTO');
+                        generateRandomBarcode();
+                      }}
                       style={{ whiteSpace: 'nowrap', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: 6 }}
                     >
                       <i className="fas fa-magic" /> Auto-Gen
                     </button>
                   </div>
-                  <small style={{ color: '#64748b', fontSize: '0.78rem', marginTop: 4, display: 'block' }}>
-                    Scan packaged retail goods (e.g. chips, drinks) or auto-generate for tuckshop-made foods (sandwiches, pies).
+                  <small style={{ color: '#047857', fontSize: '0.76rem', marginTop: 6, display: 'block', fontWeight: 600 }}>
+                    {barcodeMode === 'FACTORY'
+                      ? '✓ Keep the original barcode on packaged goods! Scan or type the factory barcode above — your POS scanner will recognize it directly without sticking a new label.'
+                      : '✓ Use Auto-Gen only for homemade or unpackaged items that do not have a manufacturer barcode, then click "Label" to print a sticker.'}
                   </small>
                 </div>
 

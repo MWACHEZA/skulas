@@ -5,7 +5,19 @@ import { useToast } from '../../../context/ToastContext';
 import { SearchInput, ExportButton, SearchableCombobox, Pagination, usePagination, type ComboboxOption, PaginatedTable, SkeletonLoader } from '../../../components/shared';
 import '../../../styles/portal.css';
 
-type UniformTab = 'stock' | 'kits' | 'issue' | 'alerts' | 'reports';
+type UniformTab = 'stock' | 'requirements' | 'kits' | 'issue' | 'alerts' | 'reports';
+
+interface UniformRequirementItem {
+  id: string;
+  name: string;
+  category: string;
+  requiredQty: number;
+  gender: string;
+  classLevel: string;
+  isSeasonal: boolean;
+  seasonNotes: string;
+  linkedProductId?: string | null;
+}
 
 interface UniformProduct {
   id: string;
@@ -69,6 +81,7 @@ export default function AdminUniformsInventory() {
   const [products, setProducts] = useState<UniformProduct[]>([]);
   const [categories, setCategories] = useState<UniformCategory[]>([]);
   const [kits, setKits] = useState<UniformKit[]>([]);
+  const [requirementsList, setRequirementsList] = useState<UniformRequirementItem[]>([]);
   const [ledgerEntries, setLedgerEntries] = useState<StockLedgerEntry[]>([]);
   const [lowStockAlerts, setLowStockAlerts] = useState<UniformProduct[]>([]);
 
@@ -79,7 +92,22 @@ export default function AdminUniformsInventory() {
   // Modals & Forms
   const [showAddProductModal, setShowAddProductModal] = useState(false);
   const [showAddKitModal, setShowAddKitModal] = useState(false);
+  const [showRequirementModal, setShowRequirementModal] = useState(false);
+  const [editingRequirementId, setEditingRequirementId] = useState<string | null>(null);
+  const [requirementForm, setRequirementForm] = useState({
+    name: '',
+    category: 'Uniform',
+    requiredQty: 1,
+    gender: 'UNISEX',
+    classLevel: 'All',
+    isSeasonal: false,
+    seasonNotes: 'Standard daily curriculum dress code',
+    linkedProductId: ''
+  });
   const [submitting, setSubmitting] = useState(false);
+  const [showInlineCategory, setShowInlineCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [creatingCategory, setCreatingCategory] = useState(false);
 
   const generateUniformBarcode = () => `UNI-${Math.floor(100000 + Math.random() * 900000)}`;
 
@@ -157,17 +185,19 @@ export default function AdminUniformsInventory() {
   const fetchInitialData = useCallback(async () => {
     setLoading(true);
     try {
-      const [prodsRes, catsRes, kitsRes, alertsRes] = await Promise.all([
+      const [prodsRes, catsRes, kitsRes, alertsRes, reqsRes] = await Promise.all([
         api.get('/api/uniforms/products'),
         api.get('/api/uniforms/categories'),
         api.get('/api/uniforms/kits'),
-        api.get('/api/uniforms/low-stock-alerts')
+        api.get('/api/uniforms/low-stock-alerts'),
+        api.get('/api/uniforms/requirements').catch(() => ({ data: { requirements: [] } }))
       ]);
 
       setProducts(Array.isArray(prodsRes.data) ? prodsRes.data : []);
       setCategories(Array.isArray(catsRes.data) ? catsRes.data : []);
       setKits(Array.isArray(kitsRes.data) ? kitsRes.data : []);
       setLowStockAlerts(Array.isArray(alertsRes.data) ? alertsRes.data : []);
+      setRequirementsList(Array.isArray(reqsRes.data?.requirements) ? reqsRes.data.requirements : []);
 
       if (activeTab === 'reports') {
         const ledgerRes = await api.get('/api/uniforms/stock-ledger');
@@ -226,6 +256,29 @@ export default function AdminUniformsInventory() {
       showToast(error.response?.data?.error || 'Failed to save product', 'error');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleCreateCategory = async () => {
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) {
+      showToast('Please enter a category name', 'warning');
+      return;
+    }
+    setCreatingCategory(true);
+    try {
+      const res = await api.post('/api/uniforms/categories', { name: trimmed });
+      const created: UniformCategory = res.data;
+      setCategories(prev => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+      setProductForm(prev => ({ ...prev, categoryId: created.id }));
+      setNewCategoryName('');
+      setShowInlineCategory(false);
+      showToast(`Category "${created.name}" added`, 'success');
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { error?: string } } };
+      showToast(error.response?.data?.error || 'Failed to add category', 'error');
+    } finally {
+      setCreatingCategory(false);
     }
   };
 
@@ -334,6 +387,85 @@ export default function AdminUniformsInventory() {
     }
   };
 
+  // Requirement Checklist Handlers (Admin & Senior Teacher)
+  const openAddRequirementModal = () => {
+    setEditingRequirementId(null);
+    setRequirementForm({
+      name: '',
+      category: 'Uniform',
+      requiredQty: 1,
+      gender: 'UNISEX',
+      classLevel: 'All',
+      isSeasonal: false,
+      seasonNotes: 'Standard daily curriculum dress code',
+      linkedProductId: ''
+    });
+    setShowRequirementModal(true);
+  };
+
+  const openEditRequirementModal = (item: UniformRequirementItem) => {
+    setEditingRequirementId(item.id);
+    setRequirementForm({
+      name: item.name,
+      category: item.category || 'Uniform',
+      requiredQty: item.requiredQty || 1,
+      gender: item.gender || 'UNISEX',
+      classLevel: item.classLevel || 'All',
+      isSeasonal: Boolean(item.isSeasonal),
+      seasonNotes: item.seasonNotes || 'Standard daily curriculum dress code',
+      linkedProductId: item.linkedProductId || ''
+    });
+    setShowRequirementModal(true);
+  };
+
+  const handleSaveRequirement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!requirementForm.name.trim()) {
+      showToast('Requirement item name is required', 'warning');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const payload = {
+        ...requirementForm,
+        linkedProductId: requirementForm.linkedProductId || null
+      };
+      if (editingRequirementId) {
+        const res = await api.put(`/api/uniforms/requirements/${editingRequirementId}`, payload);
+        if (Array.isArray(res.data?.requirements)) {
+          setRequirementsList(res.data.requirements);
+        }
+        showToast('Dress code requirement updated!', 'success');
+      } else {
+        const res = await api.post('/api/uniforms/requirements', payload);
+        if (Array.isArray(res.data?.requirements)) {
+          setRequirementsList(res.data.requirements);
+        }
+        showToast('Dress code requirement added to checklist!', 'success');
+      }
+      setShowRequirementModal(false);
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { error?: string } } };
+      showToast(error.response?.data?.error || 'Failed to save requirement item', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteRequirement = async (id: string) => {
+    if (!window.confirm('Remove this item from the official dress code requirements checklist?')) return;
+    try {
+      const res = await api.delete(`/api/uniforms/requirements/${id}`);
+      if (Array.isArray(res.data?.requirements)) {
+        setRequirementsList(res.data.requirements);
+      }
+      showToast('Requirement item removed.', 'info');
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { error?: string } } };
+      showToast(error.response?.data?.error || 'Failed to delete requirement item', 'error');
+    }
+  };
+
   // Filtered Products
   const filteredProducts = products.filter(p => {
     const matchesSearch = p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -347,24 +479,24 @@ export default function AdminUniformsInventory() {
   const ledgerPage = usePagination(ledgerEntries, 15);
 
   return (
-    <div className="portal-container" style={{ padding: '24px', maxWidth: '1440px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '16px 0', maxWidth: '1440px', margin: '0 auto' }}>
       {/* Header */}
-      <div className="portal-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
-        <div>
-          <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '1.6rem', fontWeight: 700, color: '#1e293b' }}>
-            <i className="fas fa-tshirt" style={{ color: '#0284c7' }}></i>
-            Uniforms Store, Kits & Stock Ledger
+      <div className="portal-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px', flexWrap: 'wrap', gap: '14px' }}>
+        <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+          <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: 'clamp(1.3rem, 4vw, 1.6rem)', fontWeight: 700, color: '#1e293b' }}>
+            <i className="fas fa-tshirt" style={{ color: '#0284c7', flexShrink: 0 }}></i>
+            <span>Uniforms Store, Kits & Stock Ledger</span>
           </h1>
-          <p style={{ color: '#64748b', fontSize: '0.95rem', marginTop: '4px' }}>
+          <p style={{ color: '#64748b', fontSize: '0.92rem', marginTop: '4px' }}>
             Grade-based uniform bundle kit creation, barcode sizing, Bursar automatic invoicing, and double-entry stock ledger.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '10px' }}>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <button
             type="button"
             className="btn btn-outline"
             onClick={() => window.open('/pos', '_blank')}
-            style={{ padding: '10px 16px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '6px', cursor: 'pointer', fontWeight: 600, color: '#334155' }}
+            style={{ padding: '10px 14px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '6px', cursor: 'pointer', fontWeight: 600, color: '#334155', whiteSpace: 'nowrap' }}
           >
             <i className="fas fa-cash-register" style={{ marginRight: '6px', color: '#0284c7' }}></i>
             Open POS Terminal
@@ -374,22 +506,24 @@ export default function AdminUniformsInventory() {
             className="btn btn-primary"
             onClick={() => {
               if (activeTab === 'kits') setShowAddKitModal(true);
+              else if (activeTab === 'requirements') openAddRequirementModal();
               else openAddProductModal();
             }}
-            style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', background: '#0284c7', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', background: '#0284c7', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600, whiteSpace: 'nowrap' }}
           >
             <i className="fas fa-plus"></i>
-            {activeTab === 'kits' ? 'New Uniform Kit' : 'Add Uniform Product'}
+            {activeTab === 'kits' ? 'New Uniform Kit' : activeTab === 'requirements' ? 'Add Requirement Item' : 'Add Uniform Product'}
           </button>
         </div>
       </div>
 
-      {/* 5 Canonical Tabs */}
+      {/* Canonical Tabs */}
       <div
         className="portal-tabs"
         style={{
           display: 'flex',
-          gap: '8px',
+          flexWrap: 'wrap',
+          gap: '4px 8px',
           borderBottom: '2px solid #e2e8f0',
           marginBottom: '20px',
           background: '#fff',
@@ -401,7 +535,7 @@ export default function AdminUniformsInventory() {
           type="button"
           onClick={() => handleTabChange('stock')}
           style={{
-            padding: '10px 18px',
+            padding: '10px 12px',
             border: 'none',
             background: 'none',
             cursor: 'pointer',
@@ -409,7 +543,8 @@ export default function AdminUniformsInventory() {
             color: activeTab === 'stock' ? '#0284c7' : '#64748b',
             borderBottom: activeTab === 'stock' ? '3px solid #0284c7' : '3px solid transparent',
             marginBottom: '-2px',
-            fontSize: '0.95rem'
+            fontSize: '0.88rem',
+            whiteSpace: 'nowrap'
           }}
         >
           <i className="fas fa-boxes" style={{ marginRight: 6 }}></i> Stock Dashboard
@@ -417,9 +552,28 @@ export default function AdminUniformsInventory() {
 
         <button
           type="button"
+          onClick={() => handleTabChange('requirements')}
+          style={{
+            padding: '10px 12px',
+            border: 'none',
+            background: 'none',
+            cursor: 'pointer',
+            fontWeight: activeTab === 'requirements' ? 700 : 500,
+            color: activeTab === 'requirements' ? '#0284c7' : '#64748b',
+            borderBottom: activeTab === 'requirements' ? '3px solid #0284c7' : '3px solid transparent',
+            marginBottom: '-2px',
+            fontSize: '0.88rem',
+            whiteSpace: 'nowrap'
+          }}
+        >
+          <i className="fas fa-clipboard-check" style={{ marginRight: 6 }}></i> Requirements Checklist ({requirementsList.length})
+        </button>
+
+        <button
+          type="button"
           onClick={() => handleTabChange('kits')}
           style={{
-            padding: '10px 18px',
+            padding: '10px 12px',
             border: 'none',
             background: 'none',
             cursor: 'pointer',
@@ -427,7 +581,8 @@ export default function AdminUniformsInventory() {
             color: activeTab === 'kits' ? '#0284c7' : '#64748b',
             borderBottom: activeTab === 'kits' ? '3px solid #0284c7' : '3px solid transparent',
             marginBottom: '-2px',
-            fontSize: '0.95rem'
+            fontSize: '0.88rem',
+            whiteSpace: 'nowrap'
           }}
         >
           <i className="fas fa-layer-group" style={{ marginRight: 6 }}></i> Kits Builder
@@ -437,7 +592,7 @@ export default function AdminUniformsInventory() {
           type="button"
           onClick={() => handleTabChange('issue')}
           style={{
-            padding: '10px 18px',
+            padding: '10px 12px',
             border: 'none',
             background: 'none',
             cursor: 'pointer',
@@ -445,7 +600,8 @@ export default function AdminUniformsInventory() {
             color: activeTab === 'issue' ? '#0284c7' : '#64748b',
             borderBottom: activeTab === 'issue' ? '3px solid #0284c7' : '3px solid transparent',
             marginBottom: '-2px',
-            fontSize: '0.95rem'
+            fontSize: '0.88rem',
+            whiteSpace: 'nowrap'
           }}
         >
           <i className="fas fa-user-check" style={{ marginRight: 6 }}></i> Issue Uniform
@@ -455,7 +611,7 @@ export default function AdminUniformsInventory() {
           type="button"
           onClick={() => handleTabChange('alerts')}
           style={{
-            padding: '10px 18px',
+            padding: '10px 12px',
             border: 'none',
             background: 'none',
             cursor: 'pointer',
@@ -463,7 +619,8 @@ export default function AdminUniformsInventory() {
             color: activeTab === 'alerts' ? '#dc2626' : '#64748b',
             borderBottom: activeTab === 'alerts' ? '3px solid #dc2626' : '3px solid transparent',
             marginBottom: '-2px',
-            fontSize: '0.95rem'
+            fontSize: '0.88rem',
+            whiteSpace: 'nowrap'
           }}
         >
           <i className="fas fa-exclamation-triangle" style={{ marginRight: 6 }}></i> Low Stock Alerts ({lowStockAlerts.length})
@@ -473,7 +630,7 @@ export default function AdminUniformsInventory() {
           type="button"
           onClick={() => handleTabChange('reports')}
           style={{
-            padding: '10px 18px',
+            padding: '10px 12px',
             border: 'none',
             background: 'none',
             cursor: 'pointer',
@@ -481,7 +638,8 @@ export default function AdminUniformsInventory() {
             color: activeTab === 'reports' ? '#0284c7' : '#64748b',
             borderBottom: activeTab === 'reports' ? '3px solid #0284c7' : '3px solid transparent',
             marginBottom: '-2px',
-            fontSize: '0.95rem'
+            fontSize: '0.88rem',
+            whiteSpace: 'nowrap'
           }}
         >
           <i className="fas fa-book" style={{ marginRight: 6 }}></i> Stock Ledger & Sales
@@ -499,14 +657,14 @@ export default function AdminUniformsInventory() {
           {activeTab === 'stock' && (
         <div>
           <div style={{ display: 'flex', gap: '12px', marginBottom: '16px', background: '#fff', padding: '14px', borderRadius: '12px', border: '1px solid #e2e8f0', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, minWidth: '280px', maxWidth: '480px' }}>
+            <div style={{ flex: '1 1 200px', minWidth: 0 }}>
               <SearchInput
                 placeholder="Search uniform product name or barcode..."
                 value={searchTerm}
                 onChange={setSearchTerm}
               />
             </div>
-            <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
               <select
                 value={genderFilter}
                 onChange={e => setGenderFilter(e.target.value)}
@@ -537,7 +695,8 @@ export default function AdminUniformsInventory() {
           </div>
 
           <div style={{ background: '#fff', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-            <table className="portal-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+            <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <table className="portal-table" style={{ width: '100%', minWidth: 700, borderCollapse: 'collapse', textAlign: 'left' }}>
               <thead>
                 <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontSize: '0.85rem' }}>
                   <th style={{ padding: '12px 16px' }}>Item Name</th>
@@ -579,6 +738,7 @@ export default function AdminUniformsInventory() {
                 ))}
               </tbody>
             </table>
+            </div>
             <Pagination
               currentPage={stockPage.currentPage}
               totalItems={stockPage.totalItems}
@@ -594,7 +754,7 @@ export default function AdminUniformsInventory() {
       {/* TAB 2: Kits Builder */}
       {activeTab === 'kits' && (
         <div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '16px' }}>
             {kits.map(kit => (
               <div key={kit.id} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '18px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -628,7 +788,7 @@ export default function AdminUniformsInventory() {
 
       {/* TAB 3: Issue Uniform */}
       {activeTab === 'issue' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '20px' }}>
           {/* Left: Student & Kit Selection */}
           <div style={{ background: '#fff', padding: '20px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
             <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#1e293b', marginBottom: '14px' }}>
@@ -693,10 +853,10 @@ export default function AdminUniformsInventory() {
               <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
                 Or Add Individual Product
               </label>
-              <div style={{ display: 'flex', gap: '8px' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 <select
                   id="individualProdSelect"
-                  style={{ flex: 1, padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff' }}
+                  style={{ flex: '1 1 180px', minWidth: 0, width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff' }}
                 >
                   {products.map(p => (
                     <option key={p.id} value={p.id}>{p.name} ({p.size}) - ${p.sellingPrice.toFixed(2)} [Stock: {p.stockQty}]</option>
@@ -805,7 +965,7 @@ export default function AdminUniformsInventory() {
       {/* TAB 4: Low Stock Alerts */}
       {activeTab === 'alerts' && (
         <div>
-          <div style={{ background: '#fef2f2', border: '1px solid #fee2e2', borderRadius: '8px', padding: '16px', marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ background: '#fef2f2', border: '1px solid #fee2e2', borderRadius: '8px', padding: '16px', marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
             <div>
               <h3 style={{ margin: 0, color: '#991b1b', fontSize: '1.05rem', fontWeight: 700 }}>
                 Low Stock Threshold Alerts
@@ -814,7 +974,7 @@ export default function AdminUniformsInventory() {
                 {lowStockAlerts.length} uniform items have fallen below their safety reorder buffer.
               </p>
             </div>
-            <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
               <ExportButton
                 data={lowStockAlerts.map(p => ({
                   'Item Name': p.name,
@@ -839,7 +999,8 @@ export default function AdminUniformsInventory() {
           </div>
 
           <div style={{ background: '#fff', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-            <table className="portal-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+            <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <table className="portal-table" style={{ width: '100%', minWidth: 600, borderCollapse: 'collapse', textAlign: 'left' }}>
               <thead>
                 <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontSize: '0.85rem' }}>
                   <th style={{ padding: '12px 16px' }}>Item Name</th>
@@ -863,6 +1024,7 @@ export default function AdminUniformsInventory() {
                 ))}
               </tbody>
             </table>
+            </div>
             <Pagination
               currentPage={alertsPage.currentPage}
               totalItems={alertsPage.totalItems}
@@ -903,7 +1065,8 @@ export default function AdminUniformsInventory() {
             />
           </div>
 
-          <table className="portal-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+          <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+          <table className="portal-table" style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead>
               <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontSize: '0.85rem' }}>
                 <th style={{ padding: '12px 16px' }}>Timestamp</th>
@@ -946,6 +1109,7 @@ export default function AdminUniformsInventory() {
               ))}
             </tbody>
           </table>
+          </div>
           <Pagination
             currentPage={ledgerPage.currentPage}
             totalItems={ledgerPage.totalItems}
@@ -956,13 +1120,260 @@ export default function AdminUniformsInventory() {
           />
         </div>
       )}
+
+      {/* TAB: REQUIREMENTS CHECKLIST (Admin & Senior Teacher) */}
+      {activeTab === 'requirements' && (
+        <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e2e8f0', padding: 20 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: '#0f172a' }}>
+                Official Dress Code Requirements Checklist
+              </h3>
+              <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: '#64748b' }}>
+                Configured by School Administrators or Teachers with the <strong>Senior Teacher</strong> secondary role. Displayed on the Parent Portal Requirements Checklist tab.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={openAddRequirementModal}
+              style={{
+                padding: '9px 16px',
+                borderRadius: 8,
+                background: '#0284c7',
+                color: '#fff',
+                border: 'none',
+                fontWeight: 700,
+                fontSize: '0.85rem',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6
+              }}
+            >
+              <i className="fas fa-plus"></i> Add Requirement Item
+            </button>
+          </div>
+
+          {requirementsList.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '44px 20px', color: '#64748b', background: '#f8fafc', borderRadius: 8, border: '1px dashed #cbd5e1' }}>
+              <i className="fas fa-clipboard-list fa-2x" style={{ color: '#94a3b8', marginBottom: 10 }}></i>
+              <div style={{ fontWeight: 700, color: '#334155', marginBottom: 4 }}>No Dress Code Requirements Configured Yet</div>
+              <div style={{ fontSize: '0.85rem', marginBottom: 14 }}>
+                Add required uniform items here so parents can track what their child owns vs. what is required.
+              </div>
+              <button
+                type="button"
+                onClick={openAddRequirementModal}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: 6,
+                  background: '#0284c7',
+                  color: '#fff',
+                  border: 'none',
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+              >
+                + Add First Requirement Item
+              </button>
+            </div>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+                <thead>
+                  <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left' }}>
+                    <th style={{ padding: '10px 14px' }}>Requirement Item</th>
+                    <th style={{ padding: '10px 14px' }}>Category</th>
+                    <th style={{ padding: '10px 14px' }}>Req. Qty</th>
+                    <th style={{ padding: '10px 14px' }}>Target Gender / Class</th>
+                    <th style={{ padding: '10px 14px' }}>Dress Code Notes</th>
+                    <th style={{ padding: '10px 14px', textAlign: 'right' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {requirementsList.map(item => (
+                    <tr key={item.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <td style={{ padding: '12px 14px', fontWeight: 700, color: '#0f172a' }}>
+                        {item.name}
+                        {item.isSeasonal && (
+                          <span style={{ marginLeft: 8, fontSize: '0.7rem', padding: '2px 6px', borderRadius: 4, background: '#fef3c7', color: '#b45309', fontWeight: 700 }}>
+                            Winter / Seasonal
+                          </span>
+                        )}
+                      </td>
+                      <td style={{ padding: '12px 14px', color: '#475569' }}>{item.category}</td>
+                      <td style={{ padding: '12px 14px', fontWeight: 700 }}>x{item.requiredQty}</td>
+                      <td style={{ padding: '12px 14px', color: '#475569' }}>
+                        {item.gender} • {item.classLevel || 'All Classes'}
+                      </td>
+                      <td style={{ padding: '12px 14px', color: '#64748b' }}>{item.seasonNotes}</td>
+                      <td style={{ padding: '12px 14px', textAlign: 'right' }}>
+                        <div style={{ display: 'inline-flex', gap: 8 }}>
+                          <button
+                            type="button"
+                            onClick={() => openEditRequirementModal(item)}
+                            style={{ padding: '5px 10px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', color: '#334155', fontWeight: 600, fontSize: '0.78rem', cursor: 'pointer' }}
+                          >
+                            <i className="fas fa-edit"></i> Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteRequirement(item.id)}
+                            style={{ padding: '5px 10px', borderRadius: 6, border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontWeight: 600, fontSize: '0.78rem', cursor: 'pointer' }}
+                          >
+                            <i className="fas fa-trash"></i> Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
         </>
+      )}
+
+      {/* Modal: Add / Edit Requirement Checklist Item */}
+      {showRequirementModal && (
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
+          <div style={{ background: '#fff', padding: '24px', borderRadius: '10px', width: '520px', maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
+            <h3 style={{ margin: '0 0 16px 0', fontSize: '1.2rem', fontWeight: 700 }}>
+              {editingRequirementId ? 'Edit Dress Code Requirement' : 'Add Dress Code Requirement'}
+            </h3>
+            <form onSubmit={handleSaveRequirement}>
+              <div style={{ marginBottom: 12 }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 4 }}>Requirement Item Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Official School Blazer"
+                  value={requirementForm.name}
+                  onChange={e => setRequirementForm({ ...requirementForm, name: e.target.value })}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1' }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, marginBottom: 12 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 4 }}>Category</label>
+                  <select
+                    value={requirementForm.category}
+                    onChange={e => setRequirementForm({ ...requirementForm, category: e.target.value })}
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1' }}
+                  >
+                    <option value="Uniform">Uniform</option>
+                    <option value="Sports">Sports</option>
+                    <option value="Accessories">Accessories</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 4 }}>Required Quantity *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={requirementForm.requiredQty}
+                    onChange={e => setRequirementForm({ ...requirementForm, requiredQty: Math.max(1, Number(e.target.value) || 1) })}
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1' }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, marginBottom: 12 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 4 }}>Target Gender</label>
+                  <select
+                    value={requirementForm.gender}
+                    onChange={e => setRequirementForm({ ...requirementForm, gender: e.target.value })}
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1' }}
+                  >
+                    <option value="UNISEX">All / Unisex</option>
+                    <option value="BOYS">Boys Only</option>
+                    <option value="GIRLS">Girls Only</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 4 }}>Target Class / Grade</label>
+                  <input
+                    type="text"
+                    placeholder="All (or e.g. Grade 7, Form 1)"
+                    value={requirementForm.classLevel}
+                    onChange={e => setRequirementForm({ ...requirementForm, classLevel: e.target.value })}
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1' }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ marginBottom: 12 }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 4 }}>Link to Store Product (Optional)</label>
+                <select
+                  value={requirementForm.linkedProductId}
+                  onChange={e => setRequirementForm({ ...requirementForm, linkedProductId: e.target.value })}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1' }}
+                >
+                  <option value="">Auto-match by name in School Store</option>
+                  {products.map(p => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.size}) — ${p.sellingPrice.toFixed(2)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div style={{ marginBottom: 12 }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={requirementForm.isSeasonal}
+                    onChange={e => setRequirementForm({
+                      ...requirementForm,
+                      isSeasonal: e.target.checked,
+                      seasonNotes: e.target.checked ? 'Required winter dress code' : 'Standard daily curriculum dress code'
+                    })}
+                  />
+                  <span>Winter / Seasonal Dress Code Item</span>
+                </label>
+              </div>
+
+              <div style={{ marginBottom: 16 }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 4 }}>Dress Code Note / Description</label>
+                <input
+                  type="text"
+                  value={requirementForm.seasonNotes}
+                  onChange={e => setRequirementForm({ ...requirementForm, seasonNotes: e.target.value })}
+                  placeholder="Standard daily curriculum dress code"
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1' }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => setShowRequirementModal(false)}
+                  style={{ padding: '8px 14px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  style={{ padding: '8px 18px', borderRadius: 6, border: 'none', background: '#0284c7', color: '#fff', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  {editingRequirementId ? 'Update Requirement' : 'Save Requirement'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* Modal: Add Product */}
       {showAddProductModal && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: '#fff', padding: '24px', borderRadius: '8px', width: '500px', maxWidth: '90%' }}>
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
+          <div style={{ background: '#fff', padding: '20px', borderRadius: '8px', width: '500px', maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
             <h3 style={{ margin: '0 0 16px 0', fontSize: '1.2rem', fontWeight: 700 }}>Add Uniform Product</h3>
             <form onSubmit={handleCreateProduct}>
               <div style={{ marginBottom: 12 }}>
@@ -977,9 +1388,18 @@ export default function AdminUniformsInventory() {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 12 }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 4 }}>Category</label>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                    <label style={{ fontSize: '0.85rem', fontWeight: 600 }}>Category</label>
+                    <button
+                      type="button"
+                      onClick={() => setShowInlineCategory(v => !v)}
+                      style={{ background: 'none', border: 'none', color: '#2563eb', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer', padding: 0 }}
+                    >
+                      {showInlineCategory ? 'Close' : '+ Add Category'}
+                    </button>
+                  </div>
                   <select
                     value={productForm.categoryId}
                     onChange={e => setProductForm({ ...productForm, categoryId: e.target.value })}
@@ -990,6 +1410,31 @@ export default function AdminUniformsInventory() {
                       <option key={cat.id} value={cat.id}>{cat.name}</option>
                     ))}
                   </select>
+                  {showInlineCategory && (
+                    <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                      <input
+                        type="text"
+                        placeholder="e.g. Blazers, Sportswear..."
+                        value={newCategoryName}
+                        onChange={e => setNewCategoryName(e.target.value)}
+                        onKeyDown={e => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleCreateCategory();
+                          }
+                        }}
+                        style={{ flex: 1, padding: '6px 8px', borderRadius: 6, border: '1px solid #93c5fd', fontSize: '0.82rem' }}
+                      />
+                      <button
+                        type="button"
+                        disabled={creatingCategory}
+                        onClick={handleCreateCategory}
+                        style={{ padding: '6px 12px', borderRadius: 6, border: 'none', background: '#2563eb', color: '#fff', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        {creatingCategory ? '...' : 'Add'}
+                      </button>
+                    </div>
+                  )}
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 4 }}>Gender</label>
@@ -1005,7 +1450,7 @@ export default function AdminUniformsInventory() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 12 }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 4 }}>Size *</label>
                   <input
@@ -1029,7 +1474,7 @@ export default function AdminUniformsInventory() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 12 }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 4 }}>Cost Price ($)</label>
                   <input
@@ -1055,7 +1500,7 @@ export default function AdminUniformsInventory() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 12 }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 4 }}>Initial Stock</label>
                   <input
@@ -1152,7 +1597,7 @@ export default function AdminUniformsInventory() {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 12 }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 4 }}>Target Class Level</label>
                   <input

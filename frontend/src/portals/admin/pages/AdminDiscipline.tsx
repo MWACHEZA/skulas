@@ -422,15 +422,15 @@ export default function AdminDiscipline() {
         }));
 
   return (
-    <div className="portal-container" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '16px 0', maxWidth: '1400px', margin: '0 auto' }}>
       {/* Header */}
-      <div className="portal-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
-        <div>
-          <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '1.6rem', fontWeight: 700, color: '#1e293b' }}>
-            <i className="fas fa-balance-scale" style={{ color: '#4f46e5' }}></i>
-            Student Discipline & Behaviour
+      <div className="portal-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+        <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+          <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: 'clamp(1.2rem, 4vw, 1.6rem)', fontWeight: 700, color: '#1e293b', margin: 0 }}>
+            <i className="fas fa-balance-scale" style={{ color: '#4f46e5', flexShrink: 0 }}></i>
+            <span>Student Discipline & Behaviour</span>
           </h1>
-          <p style={{ color: '#64748b', fontSize: '0.95rem', marginTop: '4px' }}>
+          <p style={{ color: '#64748b', fontSize: '0.88rem', margin: '4px 0 0', lineHeight: 1.45 }}>
             Unified records of conduct incidents, disciplinary actions, and student merits & awards.
           </p>
         </div>
@@ -440,9 +440,7 @@ export default function AdminDiscipline() {
               type="button"
               className="btn btn-primary"
               onClick={() => setShowConductModal(true)}
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', background: '#4f46e5', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
-            >
-              <i className="fas fa-plus"></i> File Incident
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', background: '#4f46e5', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}><i className="fas fa-plus"></i> File Incident
             </button>
           )}
           {activeTab === 'awards' && (
@@ -450,9 +448,7 @@ export default function AdminDiscipline() {
               type="button"
               className="btn btn-primary"
               onClick={() => setShowAwardModal(true)}
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', background: '#059669', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
-            >
-              <i className="fas fa-award"></i> Present Award
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', background: '#059669', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}><i className="fas fa-award"></i> Present Award
             </button>
           )}
           {activeTab === 'committee' && (
@@ -460,9 +456,7 @@ export default function AdminDiscipline() {
               type="button"
               className="btn btn-primary"
               onClick={() => setShowHearingModal(true)}
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
-            >
-              <i className="fas fa-gavel"></i> Docket Committee Hearing
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}><i className="fas fa-gavel"></i> Docket Committee Hearing
             </button>
           )}
         </div>
@@ -470,22 +464,13 @@ export default function AdminDiscipline() {
 
       {/* Tabs Switcher */}
       <div
-        className="portal-tabs"
-        style={{
-          display: 'flex',
-          gap: '8px',
-          borderBottom: '2px solid #e2e8f0',
-          marginBottom: '20px',
-          background: '#fff',
-          padding: '8px 12px 0 12px',
-          borderRadius: '8px 8px 0 0'
-        }}
+        className="portal-tabs" style={{ display: 'flex', flexWrap: 'nowrap', overflowX: 'auto', WebkitOverflowScrolling: 'touch', gap: '4px 8px', borderBottom: '2px solid #e2e8f0', marginBottom: '20px', background: '#fff', padding: '8px 12px 0 12px', borderRadius: '8px 8px 0 0' }}
       >
         <button
           type="button"
           onClick={() => handleTabChange('conduct')}
           style={{
-            padding: '10px 18px',
+            padding: '10px 12px',
             border: 'none',
             background: 'none',
             cursor: 'pointer',
@@ -493,13 +478,11 @@ export default function AdminDiscipline() {
             color: activeTab === 'conduct' ? '#4f46e5' : '#64748b',
             borderBottom: activeTab === 'conduct' ? '3px solid #4f46e5' : '3px solid transparent',
             marginBottom: '-2px',
-            fontSize: '0.95rem',
+            fontSize: '0.88rem',
             display: 'flex',
             alignItems: 'center',
-            gap: '8px'
-          }}
-        >
-          <i className="fas fa-exclamation-triangle"></i>
+            gap: '6px',
+            whiteSpace: 'nowrap', flexShrink: 0 }}><i className="fas fa-exclamation-triangle"></i>
           Conduct & Incidents ({conductReports.length})
         </button>
 
@@ -507,7 +490,7 @@ export default function AdminDiscipline() {
           type="button"
           onClick={() => handleTabChange('awards')}
           style={{
-            padding: '10px 18px',
+            padding: '10px 12px',
             border: 'none',
             background: 'none',
             cursor: 'pointer',
@@ -515,13 +498,11 @@ export default function AdminDiscipline() {
             color: activeTab === 'awards' ? '#059669' : '#64748b',
             borderBottom: activeTab === 'awards' ? '3px solid #059669' : '3px solid transparent',
             marginBottom: '-2px',
-            fontSize: '0.95rem',
+            fontSize: '0.88rem',
             display: 'flex',
             alignItems: 'center',
-            gap: '8px'
-          }}
-        >
-          <i className="fas fa-medal"></i>
+            gap: '6px',
+            whiteSpace: 'nowrap', flexShrink: 0 }}><i className="fas fa-medal"></i>
           Merits & Awards ({awards.length})
         </button>
 
@@ -529,7 +510,7 @@ export default function AdminDiscipline() {
           type="button"
           onClick={() => handleTabChange('committee')}
           style={{
-            padding: '10px 18px',
+            padding: '10px 12px',
             border: 'none',
             background: 'none',
             cursor: 'pointer',
@@ -537,13 +518,11 @@ export default function AdminDiscipline() {
             color: activeTab === 'committee' ? '#dc2626' : '#64748b',
             borderBottom: activeTab === 'committee' ? '3px solid #dc2626' : '3px solid transparent',
             marginBottom: '-2px',
-            fontSize: '0.95rem',
+            fontSize: '0.88rem',
             display: 'flex',
             alignItems: 'center',
-            gap: '8px'
-          }}
-        >
-          <i className="fas fa-gavel"></i>
+            gap: '6px',
+            whiteSpace: 'nowrap', flexShrink: 0 }}><i className="fas fa-gavel"></i>
           Disciplinary Committee Hearings ({hearings.length})
         </button>
 
@@ -551,7 +530,7 @@ export default function AdminDiscipline() {
           type="button"
           onClick={() => handleTabChange('approvals')}
           style={{
-            padding: '10px 18px',
+            padding: '10px 12px',
             border: 'none',
             background: 'none',
             cursor: 'pointer',
@@ -559,13 +538,11 @@ export default function AdminDiscipline() {
             color: activeTab === 'approvals' ? '#d97706' : '#64748b',
             borderBottom: activeTab === 'approvals' ? '3px solid #d97706' : '3px solid transparent',
             marginBottom: '-2px',
-            fontSize: '0.95rem',
+            fontSize: '0.88rem',
             display: 'flex',
             alignItems: 'center',
-            gap: '8px'
-          }}
-        >
-          <i className="fas fa-user-check"></i>
+            gap: '6px',
+            whiteSpace: 'nowrap', flexShrink: 0 }}><i className="fas fa-user-check"></i>
           Prefect Demerit Queue
           {pendingApprovals.length > 0 && (
             <span style={{
@@ -585,7 +562,7 @@ export default function AdminDiscipline() {
           type="button"
           onClick={() => handleTabChange('houses')}
           style={{
-            padding: '10px 18px',
+            padding: '10px 12px',
             border: 'none',
             background: 'none',
             cursor: 'pointer',
@@ -593,13 +570,11 @@ export default function AdminDiscipline() {
             color: activeTab === 'houses' ? '#2563eb' : '#64748b',
             borderBottom: activeTab === 'houses' ? '3px solid #2563eb' : '3px solid transparent',
             marginBottom: '-2px',
-            fontSize: '0.95rem',
+            fontSize: '0.88rem',
             display: 'flex',
             alignItems: 'center',
-            gap: '8px'
-          }}
-        >
-          <i className="fas fa-trophy"></i>
+            gap: '6px',
+            whiteSpace: 'nowrap', flexShrink: 0 }}><i className="fas fa-trophy"></i>
           House Points Leaderboard
         </button>
       </div>
@@ -618,7 +593,7 @@ export default function AdminDiscipline() {
           boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
         }}
       >
-        <div style={{ flex: 1, minWidth: '240px' }}>
+        <div style={{ flex: '1 1 200px', minWidth: 0 }}>
           <SearchInput
             value={searchTerm}
             onChange={setSearchTerm}
@@ -627,7 +602,7 @@ export default function AdminDiscipline() {
         </div>
 
         {activeTab === 'conduct' && (
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600 }}>Status:</span>
             <select
               value={statusFilter}
@@ -687,7 +662,8 @@ export default function AdminDiscipline() {
             </div>
           ) : (
             <>
-            <table className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <table className="portal-table" style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
                   <th style={{ padding: '12px 16px', fontWeight: 600, color: '#475569', fontSize: '0.85rem' }}>Student</th>
@@ -763,6 +739,7 @@ export default function AdminDiscipline() {
                 ))}
               </tbody>
             </table>
+            </div>
             <Pagination
               currentPage={conductPage.currentPage}
               totalItems={conductPage.totalItems}
@@ -785,7 +762,8 @@ export default function AdminDiscipline() {
             </div>
           ) : (
             <>
-            <table className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <table className="portal-table" style={{ width: '100%', minWidth: 600, borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
                   <th style={{ padding: '12px 16px', fontWeight: 600, color: '#475569', fontSize: '0.85rem' }}>Recipient</th>
@@ -825,6 +803,7 @@ export default function AdminDiscipline() {
                 ))}
               </tbody>
             </table>
+            </div>
             <Pagination
               currentPage={awardsPage.currentPage}
               totalItems={awardsPage.totalItems}
@@ -851,7 +830,7 @@ export default function AdminDiscipline() {
             </div>
           </div>
 
-          <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+          <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 740, borderCollapse: 'collapse', fontSize: '0.88rem' }}>
             <thead>
               <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
                 <th style={{ padding: '12px 16px' }}>Case Reference</th>
@@ -952,7 +931,7 @@ export default function AdminDiscipline() {
       ) : activeTab === 'approvals' ? (
         /* Prefect Demerit Approvals Tab (HOD & Admin Queue) */
         <div style={{ background: '#fff', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
-          <div style={{ padding: '16px 20px', background: '#fffbeb', borderBottom: '1px solid #fef3c7', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ padding: '16px 20px', background: '#fffbeb', borderBottom: '1px solid #fef3c7', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
             <div>
               <h3 style={{ margin: 0, color: '#92400e', fontSize: '1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <i className="fas fa-shield-alt"></i>
@@ -974,7 +953,7 @@ export default function AdminDiscipline() {
               <p style={{ fontSize: '0.85rem', marginTop: 4 }}>No prefect demerits are awaiting HOD or administrative review.</p>
             </div>
           ) : (
-            <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+            <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 740, borderCollapse: 'collapse', fontSize: '0.88rem' }}>
               <thead>
                 <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
                   <th style={{ padding: '12px 16px' }}>Date</th>
@@ -1115,8 +1094,8 @@ export default function AdminDiscipline() {
             </div>
           </div>
 
-          <div style={{ padding: '24px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginBottom: '24px' }}>
+          <div style={{ padding: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '24px' }}>
               {houseLeaderboard.map((house, idx) => (
                 <div
                   key={house.id}
@@ -1157,7 +1136,7 @@ export default function AdminDiscipline() {
               ))}
             </div>
 
-            <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+            <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 560, borderCollapse: 'collapse', fontSize: '0.88rem' }}>
               <thead>
                 <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
                   <th style={{ padding: '12px 16px', width: '80px' }}>Rank</th>
@@ -1261,7 +1240,7 @@ export default function AdminDiscipline() {
                 </label>
               </div>
               {conductForm.hasPunishment && (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '14px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>Consequence</label>
                     <input
@@ -1336,7 +1315,7 @@ export default function AdminDiscipline() {
                   style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
                 />
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '14px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>Prize / Certificate</label>
                   <input
@@ -1402,7 +1381,7 @@ export default function AdminDiscipline() {
               <button type="button" onClick={() => setShowHearingModal(false)} style={{ border: 'none', background: 'none', cursor: 'pointer', fontSize: '1.2rem', color: '#94a3b8' }}>✕</button>
             </div>
             <form onSubmit={handleCreateHearing}>
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12, marginBottom: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 14 }}>
                 <div>
                   <SearchableCombobox
                     label="Student Name"
@@ -1467,7 +1446,7 @@ export default function AdminDiscipline() {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 14 }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#475569', marginBottom: 4 }}>Verdict</label>
                   <select
@@ -1504,7 +1483,7 @@ export default function AdminDiscipline() {
                   />
                   Auto-Lock Student Attendance Register (Blocks from teacher roll-calls)
                 </label>
-                <div style={{ display: 'flex', gap: 16 }}>
+                <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', cursor: 'pointer' }}>
                     <input
                       type="checkbox"
@@ -1524,7 +1503,7 @@ export default function AdminDiscipline() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
                 <button type="button" onClick={() => setShowHearingModal(false)} style={{ padding: '9px 16px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer' }}>Cancel</button>
                 <button type="submit" style={{ padding: '9px 18px', borderRadius: '6px', border: 'none', background: '#dc2626', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>
                   Commit Hearing Docket

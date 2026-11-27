@@ -716,46 +716,111 @@ export default function AdminUserCreateModal({
   const isStaff = STAFF_ROLES.includes(role);
 
   return (
-    <div className="portal-modal-overlay" style={{ zIndex: 9999 }}>
+    <div className="portal-modal-overlay" style={{ zIndex: 9999, background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)' }}>
       <style>{`
+        .user-create-v2 {
+          border-radius: 18px !important;
+          border: 1px solid #e2e8f0 !important;
+          box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.35) !important;
+          background: #ffffff !important;
+        }
+        .user-create-v2 .v2-body {
+          background: #f8fafc;
+          padding: 20px 26px 26px !important;
+        }
+        .user-create-v2 .form-section-header {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          font-size: 0.78rem !important;
+          font-weight: 800 !important;
+          text-transform: uppercase;
+          letter-spacing: 0.06em;
+          color: #0f172a !important;
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          border-left: 4px solid #2563eb;
+          border-radius: 10px;
+          padding: 10px 14px;
+          margin: 18px 0 14px !important;
+        }
+        .user-create-v2 .modal-form-grid {
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          border-radius: 14px;
+          padding: 18px 20px;
+        }
+        .user-create-v2 .form-group label {
+          display: block;
+          font-size: 0.72rem;
+          font-weight: 700;
+          color: #475569;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+          margin-bottom: 6px;
+        }
+        .user-create-v2 .form-control {
+          width: 100%;
+          border-radius: 10px !important;
+          border: 1px solid #cbd5e1 !important;
+          padding: 9px 12px !important;
+          font-size: 0.88rem !important;
+          background: #ffffff !important;
+          color: #0f172a !important;
+          transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .user-create-v2 .form-control:focus {
+          outline: none;
+          border-color: #2563eb !important;
+          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
+        }
         .steps-bar {
           display: flex;
           justify-content: space-between;
-          margin-bottom: 25px;
-          background: #f1f5f9;
-          padding: 10px;
-          border-radius: 8px;
-          margin-top: 15px;
+          gap: 8px;
+          margin: 16px 0 20px;
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          padding: 10px 14px;
+          border-radius: 14px;
         }
         .step-item {
           flex: 1;
           display: flex;
-          flex-direction: column;
           align-items: center;
+          justify-content: center;
+          gap: 8px;
+          padding: 8px 10px;
+          border-radius: 10px;
           cursor: pointer;
-          opacity: 0.6;
-          position: relative;
+          opacity: 0.65;
           transition: all 0.2s ease;
         }
         .step-item.active {
           opacity: 1;
-          font-weight: 600;
+          background: #eff6ff;
+          border: 1px solid #bfdbfe;
+          font-weight: 700;
+          color: #1d4ed8;
         }
         .step-item.done {
-          opacity: 0.9;
+          opacity: 0.95;
+          background: #f0fdf4;
+          border: 1px solid #bbf7d0;
+          color: #15803d;
         }
         .step-num {
-          width: 28px;
-          height: 28px;
-          border-radius: 50%;
-          background: #cbd5e1;
+          width: 26px;
+          height: 26px;
+          border-radius: 8px;
+          background: #e2e8f0;
           color: #475569;
           display: flex;
           align-items: center;
           justify-content: center;
-          font-size: 0.85rem;
-          margin-bottom: 4px;
-          transition: all 0.2s ease;
+          font-size: 0.8rem;
+          font-weight: 800;
+          flex-shrink: 0;
         }
         .step-item.active .step-num {
           background: #2563eb;
@@ -766,7 +831,8 @@ export default function AdminUserCreateModal({
           color: white;
         }
         .step-item span {
-          font-size: 0.75rem;
+          font-size: 0.8rem;
+          white-space: nowrap;
         }
         .input-error {
           border-color: #ef4444 !important;
@@ -789,17 +855,111 @@ export default function AdminUserCreateModal({
           align-items: center;
           gap: 4px;
         }
+        @media (max-width: 768px) {
+          .user-edit-modal .modal-form-grid {
+            grid-template-columns: 1fr !important;
+            gap: 14px !important;
+          }
+          .user-edit-modal .modal-form-grid > * {
+            grid-column: 1 / -1 !important;
+            grid-row: auto !important;
+          }
+          .user-edit-modal .modal-footer {
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 10px !important;
+            padding: 12px 16px !important;
+          }
+          .user-edit-modal .modal-footer > div {
+            width: 100% !important;
+            flex-wrap: wrap !important;
+            justify-content: stretch !important;
+          }
+          .user-edit-modal .modal-footer button {
+            flex: 1 1 auto !important;
+            justify-content: center !important;
+            font-size: 0.82rem !important;
+            padding: 8px 10px !important;
+          }
+          .steps-bar {
+            gap: 4px;
+            padding: 8px 6px;
+            flex-wrap: wrap;
+          }
+          .step-item span {
+            font-size: 0.72rem;
+          }
+        }
       `}</style>
-      <div className="portal-modal user-edit-modal" style={{ position: 'relative', width: '95%', maxWidth: '1100px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        <div className="modal-header" style={{ position: 'relative' }}>
-          <div className="header-titles">
-            <h2>Add New {role.charAt(0) + role.slice(1).toLowerCase()}</h2>
-            <span>System User Creation & HR Onboarding</span>
+      <div className="portal-modal user-edit-modal user-create-v2" style={{ position: 'relative', width: '95%', maxWidth: '1100px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div style={{
+          background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+          padding: '20px 26px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexShrink: 0
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div style={{
+              width: 44,
+              height: 44,
+              borderRadius: 12,
+              background: 'rgba(59, 130, 246, 0.2)',
+              border: '1px solid rgba(96, 165, 250, 0.35)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#60a5fa',
+              fontSize: '1.1rem'
+            }}>
+              <i className="fas fa-user-plus"></i>
+            </div>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: '#ffffff' }}>
+                  Add New {role.charAt(0) + role.slice(1).toLowerCase()}
+                </h2>
+                <span style={{
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  padding: '3px 10px',
+                  borderRadius: 999,
+                  background: 'rgba(255,255,255,0.12)',
+                  color: '#e2e8f0'
+                }}>
+                  {role.replace('_', ' ')}
+                </span>
+              </div>
+              <span style={{ fontSize: '0.8rem', color: '#94a3b8', display: 'block', marginTop: 2 }}>
+                System User Registration, Role Assignment &amp; Onboarding
+              </span>
+            </div>
           </div>
-          <button className="close-modal" onClick={onClose} type="button">&times;</button>
+          <button
+            onClick={onClose}
+            type="button"
+            style={{
+              background: 'rgba(255, 255, 255, 0.08)',
+              border: '1px solid rgba(255, 255, 255, 0.12)',
+              color: '#e2e8f0',
+              width: 34,
+              height: 34,
+              borderRadius: '50%',
+              fontSize: '1.15rem',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+          >
+            &times;
+          </button>
         </div>
         
-        <div style={{ flex: 1, overflowY: 'auto', padding: '0 20px 20px' }}>
+        <div className="v2-body" style={{ flex: 1, overflowY: 'auto' }}>
           <form
             onSubmit={(e) => handleSubmit(e, false)}
             id="createUserForm"

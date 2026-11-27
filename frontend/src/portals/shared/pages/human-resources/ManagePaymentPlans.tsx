@@ -25,6 +25,12 @@ interface PaymentPlan {
   planType?: string;
   installmentsCount?: number;
   createdAt: string;
+  invoiceId?: string | null;
+  invoiceRef?: string | null;
+  invoiceBilled?: number;
+  invoicePaid?: number;
+  invoiceBalance?: number;
+  feeBreakdown?: string[];
   student: {
     id?: string;
     name: string;
@@ -50,7 +56,15 @@ interface StudentOption {
   id: string;
   name: string;
   studentId: string;
+  boardingStatus?: string;
   class?: { name: string };
+  invoiceId?: string | null;
+  invoiceRef?: string | null;
+  totalBilled?: number;
+  totalPaid?: number;
+  outstandingBalance?: number;
+  feeBreakdown?: string[];
+  hasActivePlan?: boolean;
 }
 
 interface AuthUserSchoolDetails {
@@ -208,14 +222,19 @@ export default function ManagePaymentPlans() {
   }, [fetchSchoolBranding, fetchPlans, fetchTemplates]);
 
   const loadStudentsForEnrollment = async () => {
-    if (availableStudents.length > 0) return;
     setLoadingStudents(true);
     try {
-      const res = await api.get('/api/students?limit=250');
-      const list = res.data?.students || (Array.isArray(res.data) ? res.data : []);
+      const res = await api.get('/api/payment-plans/eligible-students');
+      const list = Array.isArray(res.data) ? res.data : [];
       setAvailableStudents(list);
     } catch {
-      showToast('Failed to load students roster for enrollment', 'error');
+      try {
+        const fallback = await api.get('/api/students?limit=250');
+        const list = fallback.data?.students || (Array.isArray(fallback.data) ? fallback.data : []);
+        setAvailableStudents(list);
+      } catch {
+        showToast('Failed to load students roster for enrollment', 'error');
+      }
     } finally {
       setLoadingStudents(false);
     }
@@ -503,7 +522,7 @@ export default function ManagePaymentPlans() {
           background: 'linear-gradient(135deg, #0c2340 0%, #0369a1 100%)',
           color: '#ffffff',
           borderRadius: '20px',
-          padding: '28px 32px',
+          padding: 'clamp(16px, 4vw, 28px) clamp(16px, 4vw, 32px)',
           boxShadow: '0 12px 32px -4px rgba(12, 35, 64, 0.25)',
           position: 'relative',
           overflow: 'hidden',
@@ -527,7 +546,7 @@ export default function ManagePaymentPlans() {
         />
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '20px', zIndex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px', flexWrap: 'wrap', flex: '1 1 260px', minWidth: 0 }}>
             {/* School Emblem / Logo Badge */}
             <div
               style={{
@@ -556,8 +575,8 @@ export default function ManagePaymentPlans() {
               )}
             </div>
 
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '6px' }}>
+            <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
                 <span
                   style={{
                     fontSize: '0.75rem',
@@ -595,7 +614,7 @@ export default function ManagePaymentPlans() {
                 </span>
               </div>
 
-              <h1 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 900, color: '#ffffff', letterSpacing: '-0.02em' }}>
+              <h1 style={{ margin: 0, fontSize: 'clamp(1.3rem, 4.5vw, 1.75rem)', fontWeight: 900, color: '#ffffff', letterSpacing: '-0.02em', lineHeight: 1.25 }}>
                 Manage Student Payment Plans
               </h1>
               <p style={{ margin: '6px 0 0', fontSize: '0.92rem', color: '#bae6fd', maxWidth: '680px', lineHeight: 1.45 }}>
@@ -683,13 +702,18 @@ export default function ManagePaymentPlans() {
         {/* Sub-tab segmented pill switch */}
         <div
           style={{
-            display: 'inline-flex',
+            display: 'flex',
             background: 'rgba(0, 0, 0, 0.25)',
             padding: '4px',
             borderRadius: '12px',
             alignSelf: 'flex-start',
+            maxWidth: '100%',
+            overflowX: 'auto',
+            WebkitOverflowScrolling: 'touch',
+            flexWrap: 'nowrap',
             gap: '4px',
             border: '1px solid rgba(255,255,255,0.12)',
+            boxSizing: 'border-box',
           }}
           className="no-print"
         >
@@ -697,15 +721,17 @@ export default function ManagePaymentPlans() {
             type="button"
             onClick={() => setActiveSubTab('applications')}
             style={{
-              padding: '8px 18px',
+              padding: '8px 14px',
               borderRadius: '9px',
               border: 'none',
-              fontSize: '0.88rem',
+              fontSize: '0.84rem',
               fontWeight: 800,
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
               transition: 'all 0.2s',
               background: activeSubTab === 'applications' ? '#ffffff' : 'transparent',
               color: activeSubTab === 'applications' ? '#0c2340' : '#e0f2fe',
@@ -732,15 +758,17 @@ export default function ManagePaymentPlans() {
             type="button"
             onClick={() => setActiveSubTab('templates')}
             style={{
-              padding: '8px 18px',
+              padding: '8px 14px',
               borderRadius: '9px',
               border: 'none',
-              fontSize: '0.88rem',
+              fontSize: '0.84rem',
               fontWeight: 800,
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
               transition: 'all 0.2s',
               background: activeSubTab === 'templates' ? '#ffffff' : 'transparent',
               color: activeSubTab === 'templates' ? '#0c2340' : '#e0f2fe',
@@ -846,7 +874,7 @@ export default function ManagePaymentPlans() {
                 </button>
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '20px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '20px' }}>
                 {templates.map(tmpl => (
                   <div
                     key={tmpl.id}
@@ -1542,10 +1570,17 @@ export default function ManagePaymentPlans() {
 
                           {/* Plan Value & Splits */}
                           <td>
-                            <div style={{ fontWeight: 900, color: '#0f172a', fontSize: '1rem' }}>
-                              {formatCurrency(plan.amount)}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                              <span style={{ fontWeight: 900, color: '#0f172a', fontSize: '1rem' }}>
+                                {formatCurrency(plan.amount)}
+                              </span>
+                              {plan.invoiceRef && (
+                                <span style={{ fontSize: '0.7rem', fontWeight: 800, fontFamily: 'monospace', background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '1px 6px', borderRadius: '4px' }}>
+                                  {plan.invoiceRef}
+                                </span>
+                              )}
                             </div>
-                            <div style={{ display: 'flex', gap: '6px', alignItems: 'center', marginTop: '2px' }}>
+                            <div style={{ display: 'flex', gap: '6px', alignItems: 'center', marginTop: '3px', flexWrap: 'wrap' }}>
                               <span
                                 style={{
                                   fontSize: '0.72rem',
@@ -1567,9 +1602,19 @@ export default function ManagePaymentPlans() {
                                   color: paidInstallments === totalInstallments ? '#15803d' : '#0284c7',
                                 }}
                               >
-                                {paidInstallments}/{totalInstallments} paid
+                                {paidInstallments}/{totalInstallments} splits paid
                               </span>
+                              {typeof plan.invoiceBalance === 'number' && (
+                                <span style={{ fontSize: '0.72rem', fontWeight: 800, color: plan.invoiceBalance > 0 ? '#dc2626' : '#16a34a' }}>
+                                  • Bal: {formatCurrency(plan.invoiceBalance)}
+                                </span>
+                              )}
                             </div>
+                            {plan.feeBreakdown && plan.feeBreakdown.length > 0 && (
+                              <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '3px', maxWidth: '280px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={plan.feeBreakdown.join(', ')}>
+                                {plan.feeBreakdown.join(', ')}
+                              </div>
+                            )}
                           </td>
 
                           {/* Promised Due Date */}
@@ -1884,7 +1929,14 @@ export default function ManagePaymentPlans() {
                           return (
                             <div
                               key={st.id}
-                              onClick={() => setEnrollForm(f => ({ ...f, studentId: st.id }))}
+                              onClick={() => {
+                                const autoAmount = (st.outstandingBalance && st.outstandingBalance > 0)
+                                  ? st.outstandingBalance.toFixed(2)
+                                  : (st.totalBilled && st.totalBilled > 0)
+                                  ? st.totalBilled.toFixed(2)
+                                  : enrollForm.totalAmount;
+                                setEnrollForm(f => ({ ...f, studentId: st.id, totalAmount: String(autoAmount || '') }));
+                              }}
                               style={{
                                 padding: '8px 14px',
                                 display: 'flex',
@@ -1901,19 +1953,31 @@ export default function ManagePaymentPlans() {
                                   ({st.studentId})
                                 </span>
                               </div>
-                              {st.class?.name && (
-                                <span
-                                  style={{
-                                    fontSize: '0.72rem',
-                                    fontWeight: 700,
-                                    background: '#f1f5f9',
-                                    padding: '2px 8px',
-                                    borderRadius: '4px',
-                                  }}
-                                >
-                                  {st.class.name}
-                                </span>
-                              )}
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                {st.invoiceRef && (
+                                  <span style={{ fontSize: '0.72rem', fontWeight: 800, background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '2px 7px', borderRadius: '4px', fontFamily: 'monospace' }}>
+                                    {st.invoiceRef}
+                                  </span>
+                                )}
+                                {typeof st.outstandingBalance === 'number' && (
+                                  <span style={{ fontSize: '0.72rem', fontWeight: 800, background: st.outstandingBalance > 0 ? '#fef2f2' : '#ecfdf5', color: st.outstandingBalance > 0 ? '#dc2626' : '#059669', padding: '2px 7px', borderRadius: '4px' }}>
+                                    Bal: {formatCurrency(st.outstandingBalance)}
+                                  </span>
+                                )}
+                                {st.class?.name && (
+                                  <span
+                                    style={{
+                                      fontSize: '0.72rem',
+                                      fontWeight: 700,
+                                      background: '#f1f5f9',
+                                      padding: '2px 8px',
+                                      borderRadius: '4px',
+                                    }}
+                                  >
+                                    {st.class.name}
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           );
                         })
@@ -1924,21 +1988,39 @@ export default function ManagePaymentPlans() {
                   {selectedStudentObj && (
                     <div
                       style={{
-                        marginTop: '8px',
+                        marginTop: '10px',
                         background: '#ecfdf5',
                         border: '1px solid #a7f3d0',
                         color: '#065f46',
-                        padding: '8px 12px',
-                        borderRadius: '8px',
-                        fontSize: '0.85rem',
-                        fontWeight: 700,
+                        padding: '12px 14px',
+                        borderRadius: '10px',
+                        fontSize: '0.84rem',
                         display: 'flex',
-                        alignItems: 'center',
+                        flexDirection: 'column',
                         gap: '6px',
                       }}
                     >
-                      <i className="fas fa-check-circle" />
-                      Selected: {selectedStudentObj.name} ({selectedStudentObj.studentId}) - {selectedStudentObj.class?.name || 'General'}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontWeight: 800 }}>
+                        <span>
+                          <i className="fas fa-check-circle mr-1" />
+                          Selected: {selectedStudentObj.name} ({selectedStudentObj.studentId}) — {selectedStudentObj.class?.name || 'General'}
+                        </span>
+                        {selectedStudentObj.invoiceRef && (
+                          <span style={{ background: '#ffffff', color: '#0369a1', border: '1px solid #bae6fd', padding: '2px 8px', borderRadius: '6px', fontFamily: 'monospace', fontSize: '0.78rem' }}>
+                            Linked Invoice: {selectedStudentObj.invoiceRef}
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', fontSize: '0.8rem', color: '#047857', fontWeight: 700 }}>
+                        <span>Gross Billed: <strong>{formatCurrency(selectedStudentObj.totalBilled || 0)}</strong></span>
+                        <span>Paid to Date: <strong>{formatCurrency(selectedStudentObj.totalPaid || 0)}</strong></span>
+                        <span>Unpaid Invoice Balance: <strong style={{ color: '#b91c1c' }}>{formatCurrency(selectedStudentObj.outstandingBalance || 0)}</strong></span>
+                      </div>
+                      {selectedStudentObj.feeBreakdown && selectedStudentObj.feeBreakdown.length > 0 && (
+                        <div style={{ fontSize: '0.76rem', color: '#065f46' }}>
+                          <strong>Fee Items:</strong> {selectedStudentObj.feeBreakdown.join(' • ')}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

@@ -165,7 +165,45 @@ export default function MessagesPage() {
   const active = messages.find(m => m.id === selected);
 
   return (
-    <div className="portal-container">
+    <div className="portal-container" style={{ padding: '16px 12px', maxWidth: '1400px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
+      <style>{`
+        .messages-nav-tabs {
+          display: flex;
+          gap: 10px;
+          border-bottom: 2px solid #e2e8f0;
+          margin-bottom: 24px;
+          overflow-x: auto;
+          scrollbar-width: none;
+          overscroll-behavior-x: contain;
+          flex-wrap: nowrap !important;
+        }
+        .messages-nav-tabs::-webkit-scrollbar {
+          display: none;
+        }
+        .messages-nav-tabs button {
+          flex-shrink: 0;
+          white-space: nowrap;
+        }
+        @media (max-width: 768px) {
+          .portal-show-mobile {
+            display: inline-flex !important;
+          }
+        }
+        @media (max-width: 640px) {
+          .messages-inbox-header {
+            padding: 16px 14px !important;
+            flex-wrap: wrap !important;
+            gap: 12px !important;
+          }
+          .messages-inbox-header h2 {
+            font-size: 1.05rem !important;
+          }
+          .messages-inbox-actions {
+            width: 100% !important;
+            justify-content: flex-end !important;
+          }
+        }
+      `}</style>
       <div className="portal-page-header">
         <div className="header-content">
           <h1>Institutional Communications</h1>
@@ -177,7 +215,7 @@ export default function MessagesPage() {
       </div>
 
       {/* Communication Tabs */}
-      <div style={{ display: 'flex', gap: 10, borderBottom: '2px solid #e2e8f0', marginBottom: 24 }}>
+      <div className="messages-nav-tabs portal-scroll-tabs" style={{ paddingBottom: 4 }}>
         <button
           onClick={() => setActiveTab('inbox')}
           style={{
@@ -209,12 +247,12 @@ export default function MessagesPage() {
       {activeTab === 'inbox' && (
       <div className="portal-grid-2 animate-in fade-in slide-in-from-bottom-4 duration-500">
         <div className="portal-card" style={{ padding: 0 }}>
-          <div className="portal-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '32px', borderBottom: '1px solid #f1f5f9' }}>
+          <div className="portal-card-header messages-inbox-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '32px', borderBottom: '1px solid #f1f5f9' }}>
             <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 900, color: '#1e293b' }}>
               <i className="fas fa-inbox mr-3" style={{ color: 'var(--school-primary, #0056b3)' }}></i>
               Registry Inbox ({messages.filter(m => !m.isRead).length})
             </h2>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div className="messages-inbox-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {(user?.role === 'TEACHER' || user?.role === 'SCHOOL_ADMIN') && (
                 <button 
                   onClick={() => setShowClassSmsModal(true)}
@@ -314,7 +352,7 @@ export default function MessagesPage() {
           </div>
         </div>
 
-        <div className="portal-card" style={{ display: 'flex', flexDirection: 'column' }}>
+        <div className={`portal-card ${!active ? 'portal-hide-mobile' : ''}`} style={{ display: 'flex', flexDirection: 'column' }}>
           {active ? (
             <div className="animate-in fade-in duration-300">
               <div className="portal-card-header" style={{ marginBottom: '40px', borderBottom: '1px solid #f1f5f9', paddingBottom: '32px' }}>
@@ -392,9 +430,11 @@ export default function MessagesPage() {
             </span>
           </div>
 
-          <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+            <div className="portal-table-scroll-hint"><i className="fas fa-arrows-left-right" /> Swipe table horizontally</div>
+          <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 780, borderCollapse: 'collapse' }}>
             <thead>
-              <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left' }}>
+              <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left', whiteSpace: 'nowrap' }}>
                 <th style={{ padding: 12 }}>Parent / Guardian</th>
                 <th style={{ padding: 12 }}>Student & Cohort</th>
                 <th style={{ padding: 12 }}>Requested Slot</th>
@@ -411,7 +451,7 @@ export default function MessagesPage() {
                     <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500 }}>{req.phone}</div>
                   </td>
                   <td style={{ padding: 12, fontWeight: 600 }}>{req.studentName}</td>
-                  <td style={{ padding: 12, color: '#0284c7', fontWeight: 700 }}>
+                  <td style={{ padding: 12, color: '#0284c7', fontWeight: 700, whiteSpace: 'nowrap' }}>
                     <i className="far fa-clock mr-1"></i> {req.requestedDate}
                   </td>
                   <td style={{ padding: 12, color: '#475569', fontSize: '0.85rem', maxWidth: 280 }}>
@@ -463,6 +503,7 @@ export default function MessagesPage() {
               ))}
             </tbody>
           </PaginatedTable>
+          </div>
         </div>
       )}
 

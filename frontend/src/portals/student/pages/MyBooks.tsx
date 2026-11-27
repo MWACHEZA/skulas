@@ -110,7 +110,7 @@ export default function StudentMyBooks() {
   };
 
   return (
-    <div className="portal-container" style={{ padding: '24px', minHeight: '100vh', background: '#f8fafc' }}>
+    <div className="portal-container" style={{ padding: 'clamp(12px, 3.5vw, 24px)', minHeight: '100vh', background: '#f8fafc' }}>
       <div className="portal-page-header" style={{ marginBottom: 24 }}>
         <h1 style={{ color: '#0f172a', fontSize: '1.75rem', fontWeight: 800, margin: 0 }}>
           <i className="fas fa-book-reader mr-3 text-primary" style={{ color: '#2563eb' }}></i>
@@ -123,7 +123,7 @@ export default function StudentMyBooks() {
 
       {/* Curriculum Textbooks Section */}
       <div className="portal-card" style={{ marginBottom: 24, borderRadius: 16, border: '1px solid #e2e8f0', background: '#ffffff', overflow: 'hidden' }}>
-        <div className="portal-card-header" style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className="portal-card-header" style={{ padding: '14px 18px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
           <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#1e293b' }}>
             <i className="fas fa-book-bookmark mr-2" style={{ color: '#059669' }}></i>
             Curriculum Textbooks
@@ -140,7 +140,8 @@ export default function StudentMyBooks() {
           ) : textbooks.length === 0 ? (
             <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>No curriculum textbooks currently issued.</div>
           ) : (
-            <PaginatedTable className="portal-table" style={{ width: '100%' }}>
+            <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 500 }}>
               <thead>
                 <tr style={{ background: '#f8fafc', color: '#334155' }}>
                   <th>Title</th>
@@ -164,13 +165,14 @@ export default function StudentMyBooks() {
                 ))}
               </tbody>
             </PaginatedTable>
+            </div>
           )}
         </div>
       </div>
 
       {/* Library Loans Section */}
       <div className="portal-card" style={{ marginBottom: 24, borderRadius: 16, border: '1px solid #e2e8f0', background: '#ffffff', overflow: 'hidden' }}>
-        <div className="portal-card-header" style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className="portal-card-header" style={{ padding: '14px 18px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
           <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#1e293b' }}>
             <i className="fas fa-university mr-2" style={{ color: '#2563eb' }}></i>
             General Library Borrowings
@@ -183,7 +185,8 @@ export default function StudentMyBooks() {
           {loading ? null : libraryBooks.length === 0 ? (
             <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>No general library books currently borrowed.</div>
           ) : (
-            <PaginatedTable className="portal-table" style={{ width: '100%' }}>
+            <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 500 }}>
               <thead>
                 <tr style={{ background: '#f8fafc', color: '#334155' }}>
                   <th>Title & Author</th>
@@ -210,6 +213,7 @@ export default function StudentMyBooks() {
                 ))}
               </tbody>
             </PaginatedTable>
+            </div>
           )}
         </div>
       </div>

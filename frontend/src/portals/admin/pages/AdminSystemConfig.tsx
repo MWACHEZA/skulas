@@ -279,7 +279,7 @@ export default function AdminSystemConfig() {
   };
 
   return (
-    <div className="portal-container" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '16px 0', maxWidth: '1400px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       {/* Header */}
       <div className="portal-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
         <div>
@@ -346,7 +346,7 @@ export default function AdminSystemConfig() {
       {/* ───────────────────────────────────────────────────────────── */}
       {activeTab === 'branding' && (
         <form onSubmit={handleSaveProfile}>
-          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '24px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '24px' }}>
             {/* Left Column: Form Details */}
             <div className="portal-card" style={{ background: '#fff', borderRadius: 8, padding: 24 }}>
               {/* Logo & Favicon Management Bar */}
@@ -398,7 +398,7 @@ export default function AdminSystemConfig() {
                 Institutional Identification & Contact
               </h3>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 14, marginBottom: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 14, marginBottom: 14 }}>
                 <div>
                   <label className="form-label" style={{ fontWeight: 600, fontSize: '0.85rem' }}>School Legal Name *</label>
                   <input
@@ -766,7 +766,7 @@ export default function AdminSystemConfig() {
       {activeTab === 'backup' && (
         <div>
           {/* Top Actions */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 24 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 20, marginBottom: 24 }}>
             <div className="portal-card" style={{ background: '#fff', borderRadius: 8, padding: 24, borderLeft: '4px solid #16a34a' }}>
               <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#1e293b' }}>
                 On-Demand PostgreSQL Tenant Snapshot
@@ -779,7 +779,7 @@ export default function AdminSystemConfig() {
                 disabled={backingUp}
                 onClick={handleTriggerBackup}
                 className="btn btn-primary"
-                style={{ background: '#16a34a', color: '#fff', border: 'none', padding: '10px 18px', borderRadius: 6, fontWeight: 600, cursor: 'pointer' }}
+                style={{ background: '#16a34a', color: '#fff', border: 'none', padding: '10px 18px', borderRadius: 6, fontWeight: 600, cursor: 'pointer', maxWidth: '100%', whiteSpace: 'normal' }}
               >
                 <i className={`fas fa-${backingUp ? 'spinner fa-spin' : 'save'} mr-2`} style={{ marginRight: 8 }}></i>
                 {backingUp ? 'Generating Encrypted Dump...' : 'Create Snapshot Now'}
@@ -797,7 +797,7 @@ export default function AdminSystemConfig() {
                 type="button"
                 onClick={handleExportDataBundle}
                 className="btn btn-secondary"
-                style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '10px 18px', borderRadius: 6, fontWeight: 600, cursor: 'pointer' }}
+                style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '10px 18px', borderRadius: 6, fontWeight: 600, cursor: 'pointer', maxWidth: '100%', whiteSpace: 'normal' }}
               >
                 <i className="fas fa-file-archive mr-2" style={{ marginRight: 8 }}></i>
                 Export Complete Data Bundle
@@ -806,8 +806,8 @@ export default function AdminSystemConfig() {
           </div>
 
           {/* Backup History Table */}
-          <div className="portal-card" style={{ background: '#fff', borderRadius: 8, overflow: 'hidden' }}>
-            <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="portal-card" style={{ background: '#fff', borderRadius: 8, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
               <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1e293b' }}>
                 Encrypted Snapshot Archives (Daily Retention: 30 Days)
               </h3>
@@ -816,7 +816,7 @@ export default function AdminSystemConfig() {
               </span>
             </div>
 
-            <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+            <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 640, borderCollapse: 'collapse', fontSize: '0.88rem' }}>
               <thead style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', color: '#475569' }}>
                 <tr>
                   <th style={{ padding: '12px 16px', textAlign: 'left' }}>Archive Filename</th>
@@ -882,7 +882,7 @@ export default function AdminSystemConfig() {
               <p>Loading school module configuration...</p>
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: '20px' }}>
               {[
                 {
                   key: 'boarding',

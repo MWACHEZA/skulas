@@ -437,7 +437,8 @@ router.get('/me', requireAuth, async (req: AuthRequest, res: Response) => {
         }));
     } else if (userRole === 'PARENT' && user.parent) {
         linkedEntities = user.parent.students.map(ps => ({
-            id: ps.student.studentId,
+            id: ps.student.id,
+            studentCode: ps.student.studentId,
             name: ps.student.name,
             schoolCode: ps.student.school.code,
             schoolName: ps.student.school.name,
@@ -608,7 +609,13 @@ router.post('/me/tutorial/reset', requireAuth, async (req: AuthRequest, res: Res
  * @route   GET /api/users
  * @desc    [ADMIN] Get all users with optional role filter
  */
-router.get('/', requireAuth, requireRole('SCHOOL_ADMIN', 'SUPER_ADMIN', 'CLINIC'), async (req: AuthRequest, res: Response) => {
+router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
+  const callerRole = (req.user?.role || '').toUpperCase();
+  const isPrivileged = ['SCHOOL_ADMIN', 'SUPER_ADMIN', 'CLINIC'].includes(callerRole);
+  const isDirectoryLookup = String(req.query.role || '').toUpperCase() === 'TEACHER' || req.query.staffOnly === 'true';
+  if (!isPrivileged && !(isDirectoryLookup && ['TEACHER', 'BURSAR', 'LIBRARIAN', 'ANCILLARY'].includes(callerRole))) {
+    return res.status(403).json({ error: 'Forbidden: Insufficient role permissions' });
+  }
   const { role, staffOnly } = req.query;
   const targetRole = role ? String(role).toUpperCase() : undefined;
   const isStaffOnly = staffOnly === 'true';

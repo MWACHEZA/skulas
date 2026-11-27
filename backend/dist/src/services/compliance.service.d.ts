@@ -127,6 +127,9 @@ export declare class ComplianceService {
                 dormitory: string | null;
                 birthCertificateUrl: string | null;
                 age: number | null;
+                parentalConsent: boolean;
+                parentalConsentBy: string | null;
+                parentalConsentAt: Date | null;
                 clubId: string | null;
             };
         } & {
@@ -233,6 +236,9 @@ export declare class ComplianceService {
             dormitory: string | null;
             birthCertificateUrl: string | null;
             age: number | null;
+            parentalConsent: boolean;
+            parentalConsentBy: string | null;
+            parentalConsentAt: Date | null;
             clubId: string | null;
         };
     } & {

@@ -42,6 +42,10 @@ export interface UserContext {
   isLeader?: boolean;
   leadershipAssignment?: LeadershipAssignment | null;
   metadata?: UserMetadata | null;
+  dept?: {
+    id?: string;
+    name?: string;
+  } | null;
 }
 
 export const PERMISSIONS = {
@@ -201,6 +205,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     PERMISSIONS.STUDENT_LIFE_PREFECTS,
     PERMISSIONS.STUDENT_LIFE_CLUBS,
     PERMISSIONS.STUDENT_LIFE_SPORTS,
+    PERMISSIONS.STUDENT_LIFE_TRIPS,
     PERMISSIONS.STUDENT_LIFE_CHAPLAINCY,
     PERMISSIONS.LIBRARY_CATALOG_VIEW,
     PERMISSIONS.LIBRARY_REPORTS_VIEW,
@@ -331,6 +336,10 @@ export const SECONDARY_ROLE_PERMISSIONS: Record<string, string[]> = {
   ],
   'Night Watchman': [
     PERMISSIONS.STUDENT_LIFE_CLOCK_LOGS
+  ],
+  'Senior Teacher': [
+    PERMISSIONS.PEOPLE_UNIFORMS_MANAGE,
+    PERMISSIONS.STUDENT_LIFE_TRIPS
   ]
 };
 
@@ -347,11 +356,20 @@ export function hasPermission(user: UserContext | null | undefined, permissionKe
   const rolePerms = ROLE_PERMISSIONS[role] || [];
   if (rolePerms.includes(permissionKey)) return true;
 
-  if (Array.isArray(user.secondaryRoles)) {
-    for (const secRole of user.secondaryRoles) {
-      const secPerms = SECONDARY_ROLE_PERMISSIONS[secRole] || [];
-      if (secPerms.includes(permissionKey)) return true;
-    }
+  const secRoles: string[] = [
+    ...(Array.isArray(user.secondaryRoles) ? user.secondaryRoles : []),
+    ...(Array.isArray((user as Record<string, unknown>)?.metadata && ((user as Record<string, Record<string, unknown>>).metadata.secondaryRoles))
+      ? ((user as Record<string, Record<string, string[]>>).metadata.secondaryRoles)
+      : [])
+  ];
+
+  for (const secRole of secRoles) {
+    const exactPerms = SECONDARY_ROLE_PERMISSIONS[secRole];
+    if (exactPerms && exactPerms.includes(permissionKey)) return true;
+    const matchKey = Object.keys(SECONDARY_ROLE_PERMISSIONS).find(
+      k => k.toLowerCase() === String(secRole).toLowerCase()
+    );
+    if (matchKey && SECONDARY_ROLE_PERMISSIONS[matchKey].includes(permissionKey)) return true;
   }
 
   return false;

@@ -1,28 +1,75 @@
+import { useState, useEffect } from 'react';
+import api from '../../../lib/api';
+
 export default function AlumniUpdates() {
-  const updates = [
-    { title: 'New Science Lab Officially Opened', date: '2024-10-18', image: '🔬', content: 'Thanks to the generosity of alumni donors, the newly renovated science laboratory was officially opened by the Minister of Education on October 15th. The facility includes modern equipment for Chemistry, Biology, and Physics practicals.' },
-    { title: '2024 O-Level Results: 78% Pass Rate!', date: '2024-02-10', image: '🎓', content: 'We are proud to announce that Embakwe High School achieved a 78% pass rate in the 2024 O-Level examinations, representing a 5% improvement over the previous year.' },
-    { title: 'School Infrastructure Development Plan', date: '2024-01-05', image: '🏗️', content: 'A masterplan for school infrastructure development over the next 5 years has been approved by the Board. Key projects include a new IT centre, swimming pool, and dormitory expansion.' },
-  ];
+  const [updates, setUpdates] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api.get('/api/alumni/stories')
+      .then(res => setUpdates(Array.isArray(res.data) ? res.data : []))
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, []);
+
   return (
     <>
-      <div className="portal-page-header"><h1>School Updates</h1><p>Keep up with the latest news and developments from Embakwe High.</p></div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-        {updates.map((u, i) => (
-          <div key={i} className="portal-card" style={{ marginBottom: 0 }}>
-            <div className="portal-card-body" style={{ padding: 24 }}>
-              <div style={{ display: 'flex', gap: 20 }}>
-                <div style={{ width: 64, height: 64, borderRadius: 14, background: '#f0f4f8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2rem', flexShrink: 0 }}>{u.image}</div>
-                <div style={{ flex: 1 }}>
-                  <h3 style={{ margin: '0 0 4px', fontSize: '1.05rem' }}>{u.title}</h3>
-                  <span style={{ fontSize: '0.8rem', color: '#a0aec0' }}><i className="fas fa-calendar" style={{ marginRight: 6 }}></i>{u.date}</span>
-                  <p style={{ margin: '10px 0 0', color: '#4a5568', lineHeight: 1.7, fontSize: '0.9rem' }}>{u.content}</p>
+      <div className="portal-page-header">
+        <h1>Alumni Stories & News</h1>
+        <p>Keep up with the latest institutional achievements, announcements, and fellow graduate stories.</p>
+      </div>
+
+      {loading ? (
+        <div className="portal-card" style={{ padding: 60, textAlign: 'center' }}>
+          <i className="fas fa-spinner fa-spin fa-2x" style={{ color: '#0284c7', marginBottom: 16 }} />
+          <p>Loading news and stories...</p>
+        </div>
+      ) : updates.length === 0 ? (
+        <div className="portal-card" style={{ padding: 60, textAlign: 'center', color: '#64748b' }}>
+          <i className="fas fa-newspaper fa-3x" style={{ color: '#cbd5e1', marginBottom: 16 }} />
+          <h3>No Stories Published Yet</h3>
+          <p>Check back soon for inspiring alumni stories and school milestones.</p>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {updates.map((u) => (
+            <div key={u.id} className="portal-card" style={{ marginBottom: 0 }}>
+              <div className="portal-card-body" style={{ padding: 20 }}>
+                <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+                  <div style={{
+                    width: 52,
+                    height: 52,
+                    borderRadius: 12,
+                    background: '#e0f2fe',
+                    color: '#0369a1',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '1.4rem',
+                    flexShrink: 0
+                  }}>
+                    <i className="fas fa-bullhorn" />
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span className="portal-badge info" style={{ fontSize: '0.72rem' }}>{u.category || 'News'}</span>
+                      <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                        <i className="fas fa-calendar" style={{ marginRight: 4 }} />
+                        {new Date(u.createdAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <h3 style={{ margin: '8px 0 4px', fontSize: '1.1rem', color: '#0f172a' }}>{u.title}</h3>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b', marginBottom: 10 }}>
+                      Published by: <strong>{u.authorName}</strong>
+                    </div>
+                    <p style={{ margin: 0, color: '#334155', lineHeight: 1.6, fontSize: '0.9rem' }}>{u.content}</p>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </>
   );
 }

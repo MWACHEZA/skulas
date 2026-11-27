@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
+import TurnstileWidget from '../../components/shared/TurnstileWidget';
+import { PolicyConsentCheckbox } from '../../components/shared';
 import '../../styles/registration.css';
 
 const NATIONALITIES = [
@@ -52,9 +54,15 @@ export default function StudentRegister() {
   const { showToast } = useToast();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [parentalConsent, setParentalConsent] = useState(false);
+  const [parentGuardianName, setParentGuardianName] = useState('');
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [schoolData, setSchoolData] = useState<any>(null);
   const [verifying, setVerifying] = useState(false);
+  const [isSchoolLocked, setIsSchoolLocked] = useState(false);
   const [birthCertificate, setBirthCertificate] = useState<string | null>(null);
   const [transferCertificate, setTransferCertificate] = useState<string | null>(null);
   const [birthCertName, setBirthCertName] = useState('');
@@ -78,7 +86,9 @@ export default function StudentRegister() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const urlCode = params.get('school') || params.get('code') || localStorage.getItem('last_school_code');
+    const explicitUrlCode = params.get('school') || params.get('code');
+    const urlCode = explicitUrlCode || localStorage.getItem('last_school_code');
+    if (explicitUrlCode) setIsSchoolLocked(true);
     if (urlCode) {
       const code = urlCode.trim().toUpperCase();
       setFormData((p: any) => ({ ...p, schoolCode: code }));
@@ -110,6 +120,7 @@ export default function StudentRegister() {
 
   const handleInputChange = (e: any) => {
     const { name, value } = e.target;
+    if (name === 'schoolCode' && isSchoolLocked) return;
     if (name === 'schoolCode') localStorage.setItem('last_school_code', value.toUpperCase());
     setFormData((p: any) => ({ ...p, [name]: value }));
   };
@@ -147,6 +158,10 @@ export default function StudentRegister() {
       if (!formData[f]) { showToast('Please fill in all required fields.', 'warning'); return; }
     }
     if (step === 1 && !schoolData) { showToast('Please verify your school code first.', 'warning'); return; }
+    if (step === 1 && formData.age && parseInt(formData.age, 10) < 13) {
+      showToast('Students under 13 must be enrolled directly by a parent/guardian or school administrator.', 'error');
+      return;
+    }
     if (step === 6) {
       if (!STRONG_PASSWORD_REGEX.test(formData.password)) { showToast('Password is too weak.', 'error'); return; }
       if (formData.password !== formData.confirmPassword) { showToast('Passwords do not match', 'error'); return; }
@@ -160,11 +175,29 @@ export default function StudentRegister() {
     e.preventDefault();
     if (!STRONG_PASSWORD_REGEX.test(formData.password)) { showToast('Password is too weak.', 'error'); return; }
     if (formData.password !== formData.confirmPassword) { showToast('Passwords do not match', 'error'); return; }
+    if (formData.age && parseInt(formData.age, 10) < 13) {
+      showToast('Students under 13 must be enrolled by a parent or school administration.', 'error');
+      return;
+    }
+    const isStudentMinor = formData.age ? parseInt(formData.age, 10) < 18 : false;
+    if (isStudentMinor && !parentalConsent) {
+      showToast('Parental or legal guardian consent is required for students under 18 years of age.', 'warning');
+      return;
+    }
+    if (!termsAccepted) {
+      showToast('You must accept the Terms of Service and Privacy Policy to register.', 'warning');
+      return;
+    }
+    if (!turnstileToken) { showToast('Please complete the security verification challenge.', 'warning'); return; }
     setLoading(true);
     try {
       await api.post('/api/auth/register-user', {
         ...formData,
         name: formData.firstName + ' ' + formData.lastName,
+        turnstileToken,
+        termsAccepted: true,
+        parentalConsent: (formData.age ? parseInt(formData.age, 10) < 18 : false) ? parentalConsent : true,
+        parentGuardianName: parentGuardianName || formData.fatherName || formData.motherName || formData.emergencyName || '',
         role: 'STUDENT', avatar: avatarPreview,
         birthCertificate, transferCertificate,
         hasTransferCertificate: formData.hasTransferCertificate === 'true',
@@ -181,7 +214,9 @@ export default function StudentRegister() {
       });
       showToast('Registration successful!', 'success');
       navigate('/student/login');
-    } catch (err: any) { showToast(err.response?.data?.error || 'Registration failed', 'error'); }
+    } catch (err: any) {
+      setTurnstileToken('');
+      setTurnstileResetKey(k => k + 1); showToast(err.response?.data?.error || 'Registration failed', 'error'); }
     finally { setLoading(false); }
   };
 
@@ -209,12 +244,14 @@ export default function StudentRegister() {
     <div className="register-page-wrapper">
       <div className="register-container" style={{ maxWidth:'900px' }}>
         <div className="register-header">
-          <img src="/images/logo.png" alt="School Logo" />
+          <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.15)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+            <i className="fas fa-user-graduate" style={{ fontSize: '1.75rem', color: '#ffffff' }} />
+          </div>
           <h2>Student Registration</h2>
           <p>Institutional Enrollment Portal</p>
         </div>
 
-        <div className="steps-bar flex-wrap gap-2">
+        <div className="steps-bar">
           {[1,2,3,4,5,6].map(s => (
             <div key={s} className={'step-item '+(step===s?'active ':'')+(step>s?'done':'')} onClick={() => step>s && setStep(s)}>
               <div className="step-num">{s}</div>
@@ -238,10 +275,16 @@ export default function StudentRegister() {
                   <div className="form-group" style={{ marginBottom:0 }}>
                     <label style={{ color:'#1d4ed8', fontWeight:700 }}>School Access Code *</label>
                     <div className="flex gap-2">
-                      <input type="text" name="schoolCode" placeholder="e.g. ABC123" value={formData.schoolCode} onChange={handleInputChange} required style={{ flex:1, textTransform:'uppercase' }} />
-                      <button type="button" className="portal-btn-primary" onClick={verifySchool} disabled={verifying}>
-                        {verifying ? <><i className="fas fa-spinner fa-spin"></i> Verifying&hellip;</> : <><i className="fas fa-check-circle"></i> Verify</>}
-                      </button>
+                      <input type="text" name="schoolCode" placeholder="e.g. ABC123" value={formData.schoolCode} onChange={handleInputChange} readOnly={isSchoolLocked} disabled={isSchoolLocked} required style={{ flex:1, textTransform:'uppercase', ...(isSchoolLocked ? { background:'#f1f5f9', color:'#334155', cursor:'not-allowed', fontWeight:700 } : {}) }} />
+                      {isSchoolLocked ? (
+                        <span style={{ display:'inline-flex', alignItems:'center', gap:6, padding:'0 14px', borderRadius:8, background:'#e2e8f0', color:'#475569', fontSize:'0.82rem', fontWeight:700 }}>
+                          <i className="fas fa-lock" /> Locked
+                        </span>
+                      ) : (
+                        <button type="button" className="portal-btn-primary" onClick={verifySchool} disabled={verifying}>
+                          {verifying ? <><i className="fas fa-spinner fa-spin"></i> Verifying&hellip;</> : <><i className="fas fa-check-circle"></i> Verify</>}
+                        </button>
+                      )}
                     </div>
                     {schoolData && (
                       <div style={{ marginTop:'8px', padding:'8px 12px', background:'#dcfce7', borderRadius:'8px', color:'#16a34a', fontWeight:700, fontSize:'13px', display:'flex', alignItems:'center', gap:'6px' }}>
@@ -278,6 +321,14 @@ export default function StudentRegister() {
                     <input type="number" name="age" value={formData.age} readOnly placeholder="From DOB" style={{ background:'#f1f5f9', color:'#64748b', cursor:'default' }} />
                   </div>
                 </div>
+                {formData.age && parseInt(formData.age, 10) < 13 && (
+                  <div style={{ marginTop: '10px', marginBottom: '14px', padding: '12px 14px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', color: '#991b1b', fontSize: '0.85rem', display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+                    <i className="fas fa-exclamation-triangle" style={{ marginTop: '2px' }} />
+                    <div>
+                      <strong>Child Protection Policy:</strong> Students under 13 years of age cannot independently self-register. Please have your parent or legal guardian enroll you through the Parent Portal or contact your school administration.
+                    </div>
+                  </div>
+                )}
                 <div className="form-row">
                   <div className="form-group">
                     <label>Nationality</label>
@@ -324,6 +375,16 @@ export default function StudentRegister() {
                     <option>Judaism</option><option>Buddhism</option><option>None</option><option>Other</option>
                   </select>
                 </div>
+<PolicyConsentCheckbox
+                  checked={termsAccepted}
+                  onChange={setTermsAccepted}
+                  isMinor={formData.age ? parseInt(formData.age, 10) < 18 : false}
+                  parentalConsentChecked={parentalConsent}
+                  onParentalConsentChange={setParentalConsent}
+                  parentName={parentGuardianName || formData.fatherName || formData.motherName || formData.emergencyName || ''}
+                  onParentNameChange={setParentGuardianName}
+                />
+                <TurnstileWidget onVerify={setTurnstileToken} resetKey={turnstileResetKey} />
                 <div className="btn-row">
                   <button type="button" className="btn-prev" onClick={prevStep}><i className="fas fa-arrow-left"></i> Back</button>
                   <button type="button" className="btn-next" onClick={nextStep}>Continue <i className="fas fa-arrow-right"></i></button>

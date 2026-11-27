@@ -3,10 +3,11 @@ import { PaginatedTable } from '../../../components/shared/Pagination';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import TeacherGrades from './Grades';
 import MarksEntryPage from '../../shared/pages/MarksEntryPage';
+import ClassReleaseDesk from '../../../components/portals/shared/ClassReleaseDesk';
 import api from '../../../lib/api';
 import SkeletonLoader from '../../../components/shared/SkeletonLoader';
 
-export type TeacherGradesTab = 'grades' | 'marks-entry' | 'grading-scale';
+export type TeacherGradesTab = 'grades' | 'marks-entry' | 'release-desk' | 'grading-scale';
 
 interface GradingScaleItem {
   id?: string;
@@ -26,7 +27,7 @@ export default function TeacherGradesUnified() {
 
   useEffect(() => {
     const tabParam = searchParams.get('tab') as TeacherGradesTab;
-    if (tabParam && ['grades', 'marks-entry', 'grading-scale'].includes(tabParam)) {
+    if (tabParam && ['grades', 'marks-entry', 'release-desk', 'grading-scale'].includes(tabParam)) {
       setActiveTab(tabParam);
     }
   }, [searchParams]);
@@ -201,6 +202,28 @@ export default function TeacherGradesUnified() {
 
         <button
           type="button"
+          onClick={() => handleTabChange('release-desk')}
+          style={{
+            padding: '12px 20px',
+            border: 'none',
+            background: 'none',
+            cursor: 'pointer',
+            fontWeight: activeTab === 'release-desk' ? 700 : 500,
+            color: activeTab === 'release-desk' ? '#0284c7' : '#64748b',
+            borderBottom: activeTab === 'release-desk' ? '3px solid #0284c7' : '3px solid transparent',
+            marginBottom: '-2px',
+            fontSize: '0.95rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8
+          }}
+        >
+          <i className="fas fa-paper-plane" />
+          Release Marks &amp; Reports
+        </button>
+
+        <button
+          type="button"
           onClick={() => handleTabChange('grading-scale')}
           style={{
             padding: '12px 20px',
@@ -225,6 +248,7 @@ export default function TeacherGradesUnified() {
       <div>
         {activeTab === 'grades' && <TeacherGrades />}
         {activeTab === 'marks-entry' && <MarksEntryPage />}
+        {activeTab === 'release-desk' && <ClassReleaseDesk />}
         {activeTab === 'grading-scale' && (
           <div className="portal-card">
             <div className="portal-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

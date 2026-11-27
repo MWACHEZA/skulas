@@ -1,11 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { PaginatedTable } from '../../../components/shared/Pagination';
 import ReceiptModal from '../../../components/shared/ReceiptModal';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import FeesBillingPage from '../../shared/pages/FeesBillingPage';
 import ManageInvoicesPage from '../../shared/pages/ManageInvoicesPage';
-import StudentLedgersPage from '../../shared/pages/StudentLedgersPage';
-import BulkInvoicesPage from '../../shared/pages/BulkInvoicesPage';
 import { useToast } from '../../../context/ToastContext';
 import { useAuth } from '../../../contexts/AuthContext';
 import api from '../../../lib/api';
@@ -85,8 +83,16 @@ interface DefaulterApiItem {
 
 export default function BursarFeesUnified() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const currentTab = (searchParams.get('tab') as BursarFeesTab) || 'billing';
-  const [activeTab, setActiveTab] = useState<BursarFeesTab>(currentTab);
+  const normalizeTab = (t: string | null): BursarFeesTab => {
+    if (t === 'ledgers') return 'invoices';
+    if (t === 'bulk-invoices') return 'billing';
+    if (t && ['billing', 'collection', 'invoices', 'defaulters'].includes(t)) return t as BursarFeesTab;
+    return 'billing';
+  };
+  const rawTab = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState<BursarFeesTab>(normalizeTab(rawTab));
+  const [billingSubTab, setBillingSubTab] = useState<'standard' | 'custom' | 'batch-history'>(rawTab === 'bulk-invoices' ? 'batch-history' : 'standard');
+  const [invoicesSubTab, setInvoicesSubTab] = useState<'invoices' | 'statements'>(rawTab === 'ledgers' ? 'statements' : 'invoices');
   const { showToast } = useToast();
   const { user } = useAuth();
   const [schoolInfo, setSchoolInfo] = useState<{
@@ -693,7 +699,7 @@ export default function BursarFeesUnified() {
           }}
         >
           <i className="fas fa-receipt" style={{ color: activeTab === 'billing' ? '#0284c7' : '#94a3b8' }} />
-          <span>Fee Billing & Structures</span>
+          <span>Bill & Bulk Invoice</span>
         </button>
 
         <button
@@ -717,55 +723,7 @@ export default function BursarFeesUnified() {
           }}
         >
           <i className="fas fa-file-invoice" style={{ color: activeTab === 'invoices' ? '#0284c7' : '#94a3b8' }} />
-          <span>Invoices & Receipts</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleTabChange('ledgers')}
-          style={{
-            padding: '8px 14px',
-            border: 'none',
-            borderRadius: '10px',
-            cursor: 'pointer',
-            fontWeight: activeTab === 'ledgers' ? 700 : 600,
-            color: activeTab === 'ledgers' ? '#0369a1' : '#64748b',
-            background: activeTab === 'ledgers' ? '#ffffff' : 'transparent',
-            boxShadow: activeTab === 'ledgers' ? '0 2px 6px -1px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.05)' : 'none',
-            fontSize: '0.85rem',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '7px',
-            whiteSpace: 'nowrap',
-            transition: 'all 0.15s ease'
-          }}
-        >
-          <i className="fas fa-book-open" style={{ color: activeTab === 'ledgers' ? '#0284c7' : '#94a3b8' }} />
-          <span>Student Statements & Ledgers</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleTabChange('bulk-invoices')}
-          style={{
-            padding: '8px 14px',
-            border: 'none',
-            borderRadius: '10px',
-            cursor: 'pointer',
-            fontWeight: activeTab === 'bulk-invoices' ? 700 : 600,
-            color: activeTab === 'bulk-invoices' ? '#0369a1' : '#64748b',
-            background: activeTab === 'bulk-invoices' ? '#ffffff' : 'transparent',
-            boxShadow: activeTab === 'bulk-invoices' ? '0 2px 6px -1px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.05)' : 'none',
-            fontSize: '0.85rem',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '7px',
-            whiteSpace: 'nowrap',
-            transition: 'all 0.15s ease'
-          }}
-        >
-          <i className="fas fa-mail-bulk" style={{ color: activeTab === 'bulk-invoices' ? '#0284c7' : '#94a3b8' }} />
-          <span>Term Bulk Invoicing</span>
+          <span>Invoices, Receipts & Statements</span>
         </button>
 
         <button
@@ -803,30 +761,6 @@ export default function BursarFeesUnified() {
             </span>
           )}
         </button>
-
-        <Link
-          to="/bursar/fee-groups"
-          style={{
-            padding: '8px 14px',
-            background: '#ffffff',
-            border: '1px solid #cbd5e1',
-            borderRadius: '10px',
-            color: '#0f172a',
-            fontWeight: 700,
-            fontSize: '0.85rem',
-            textDecoration: 'none',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '7px',
-            whiteSpace: 'nowrap',
-            boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-            transition: 'all 0.15s ease'
-          }}
-        >
-          <i className="fas fa-cog" style={{ color: '#0284c7' }} />
-          <span>Fee Structures Setup</span>
-          <span style={{ fontSize: '11px', color: '#94a3b8' }}>↗</span>
-        </Link>
       </div>
 
       {/* Tab 1: Daily Rapid Collection UI */}
@@ -1121,18 +1055,12 @@ export default function BursarFeesUnified() {
       )}
 
       {/* Tab 2: Billing & Structures */}
-      {activeTab === 'billing' && <FeesBillingPage />}
+      {activeTab === 'billing' && <FeesBillingPage initialSubTab={billingSubTab} />}
 
       {/* Tab 3: Invoices & Receipts */}
-      {activeTab === 'invoices' && <ManageInvoicesPage />}
+      {activeTab === 'invoices' && <ManageInvoicesPage initialSubTab={invoicesSubTab} />}
 
-      {/* Tab 4: Student Ledgers & Statements */}
-      {activeTab === 'ledgers' && <StudentLedgersPage />}
-
-      {/* Tab 5: Bulk Invoices */}
-      {activeTab === 'bulk-invoices' && <BulkInvoicesPage />}
-
-      {/* Tab 6: Debtors Aging & Defaulters */}
+                  {/* Tab 6: Debtors Aging & Defaulters */}
       {activeTab === 'defaulters' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           {/* Defaulter Aging Summary KPI Cards */}

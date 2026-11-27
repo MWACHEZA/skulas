@@ -32,6 +32,7 @@ services:
       REDIS_URL: redis://redis:6379
       JWT_SECRET: dev_jwt_secret_do_not_use_in_prod_12345678
       FRONTEND_URL: "http://localhost"
+      TRUST_PROXY: "nginx"
       PORT: 5000
     ports:
       - "5000:5000"

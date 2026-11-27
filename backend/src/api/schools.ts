@@ -669,9 +669,13 @@ router.get('/', async (req, res) => {
         status: { in: ['active', 'trial'] } 
       },
       select: {
+        id: true,
         code: true,
         name: true,
-        type: true
+        type: true,
+        isCombined: true,
+        levels: true,
+        branding: true
       },
       orderBy: { name: 'asc' }
     });

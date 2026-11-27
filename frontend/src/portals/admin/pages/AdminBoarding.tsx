@@ -558,7 +558,7 @@ export default function AdminBoarding() {
 
   if (loading) {
     return (
-      <div className="portal-container" style={{ padding: '24px', maxWidth: '1440px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div className="portal-container" style={{ padding: '16px 0', maxWidth: '1440px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
         <SkeletonLoader type="stats" count={4} />
         <SkeletonLoader type="table" rows={6} columns={6} />
       </div>
@@ -566,9 +566,9 @@ export default function AdminBoarding() {
   }
 
   return (
-    <div className="portal-container" style={{ padding: '24px', maxWidth: '1440px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '16px 0', maxWidth: '1440px', margin: '0 auto' }}>
       {/* ── Page Header ── */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px', flexWrap: 'wrap', gap: '14px' }}>
         <div>
           <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '1.65rem', fontWeight: 700, color: '#1e293b' }}>
             <i className="fas fa-hotel" style={{ color: '#2563eb' }}></i>
@@ -579,14 +579,14 @@ export default function AdminBoarding() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '10px' }}>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           {activeTab === 'hostels-rooms' && (
             <>
               <button
                 type="button"
                 className="btn btn-secondary"
                 onClick={() => setShowRoomModal(true)}
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '9px 16px', borderRadius: '6px' }}
+                style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '9px 16px', borderRadius: '6px', whiteSpace: 'nowrap' }}
               >
                 <i className="fas fa-door-open"></i> + Add Room
               </button>
@@ -594,7 +594,7 @@ export default function AdminBoarding() {
                 type="button"
                 className="btn btn-primary"
                 onClick={() => setShowHostelModal(true)}
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '9px 16px', background: '#2563eb', color: '#fff', borderRadius: '6px' }}
+                style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '9px 16px', background: '#2563eb', color: '#fff', borderRadius: '6px', whiteSpace: 'nowrap' }}
               >
                 <i className="fas fa-plus"></i> + Add Hostel
               </button>
@@ -606,7 +606,7 @@ export default function AdminBoarding() {
               type="button"
               className="btn btn-primary"
               onClick={() => setShowAssignModal(true)}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '9px 16px', background: '#2563eb', color: '#fff', borderRadius: '6px' }}
+              style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '9px 16px', background: '#2563eb', color: '#fff', borderRadius: '6px', whiteSpace: 'nowrap' }}
             >
               <i className="fas fa-bed"></i> + Assign Boarder
             </button>
@@ -617,7 +617,7 @@ export default function AdminBoarding() {
               type="button"
               className="btn btn-primary"
               onClick={() => setShowExeatModal(true)}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '9px 16px', background: '#2563eb', color: '#fff', borderRadius: '6px' }}
+              style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '9px 16px', background: '#2563eb', color: '#fff', borderRadius: '6px', whiteSpace: 'nowrap' }}
             >
               <i className="fas fa-id-card-alt"></i> + Request Exeat
             </button>
@@ -637,14 +637,16 @@ export default function AdminBoarding() {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '14px',
             boxShadow: '0 4px 6px -1px rgba(239, 68, 68, 0.1)'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: '#fee2e2', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#dc2626', fontSize: '1.25rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: '1 1 240px', minWidth: 0 }}>
+            <div style={{ width: '42px', height: '42px', flexShrink: 0, borderRadius: '50%', background: '#fee2e2', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#dc2626', fontSize: '1.25rem' }}>
               <i className="fas fa-exclamation-triangle"></i>
             </div>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <h4 style={{ margin: 0, color: '#991b1b', fontSize: '1.05rem', fontWeight: 700 }}>
                 Unpaid Accommodation Fees Warning ({stats.unpaidCount} Boarders)
               </h4>
@@ -670,7 +672,8 @@ export default function AdminBoarding() {
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '8px'
+                gap: '8px',
+                whiteSpace: 'nowrap'
               }}
             >
               <i className="fas fa-filter"></i>
@@ -716,23 +719,24 @@ export default function AdminBoarding() {
       </div>
 
       {/* ── 4 CANONICAL TABS (PHASE 3 SPEC) ── */}
-      <div style={{ display: 'flex', gap: '8px', borderBottom: '2px solid #e2e8f0', marginBottom: '24px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 8px', borderBottom: '2px solid #e2e8f0', marginBottom: '24px' }}>
         <button
           type="button"
           onClick={() => handleTabChange('hostels-rooms')}
           style={{
-            padding: '12px 20px',
+            padding: '10px 14px',
             border: 'none',
             background: 'none',
             fontWeight: 600,
-            fontSize: '0.95rem',
+            fontSize: '0.88rem',
             cursor: 'pointer',
             color: activeTab === 'hostels-rooms' ? '#2563eb' : '#64748b',
             borderBottom: activeTab === 'hostels-rooms' ? '3px solid #2563eb' : '3px solid transparent',
             marginBottom: '-2px',
             display: 'flex',
             alignItems: 'center',
-            gap: '8px'
+            gap: '6px',
+            whiteSpace: 'nowrap'
           }}
         >
           <i className="fas fa-building"></i> Hostels & Rooms
@@ -742,18 +746,19 @@ export default function AdminBoarding() {
           type="button"
           onClick={() => handleTabChange('allocations')}
           style={{
-            padding: '12px 20px',
+            padding: '10px 14px',
             border: 'none',
             background: 'none',
             fontWeight: 600,
-            fontSize: '0.95rem',
+            fontSize: '0.88rem',
             cursor: 'pointer',
             color: activeTab === 'allocations' ? '#2563eb' : '#64748b',
             borderBottom: activeTab === 'allocations' ? '3px solid #2563eb' : '3px solid transparent',
             marginBottom: '-2px',
             display: 'flex',
             alignItems: 'center',
-            gap: '8px'
+            gap: '6px',
+            whiteSpace: 'nowrap'
           }}
         >
           <i className="fas fa-users"></i> Allocations
@@ -768,18 +773,19 @@ export default function AdminBoarding() {
           type="button"
           onClick={() => handleTabChange('roll-call')}
           style={{
-            padding: '12px 20px',
+            padding: '10px 14px',
             border: 'none',
             background: 'none',
             fontWeight: 600,
-            fontSize: '0.95rem',
+            fontSize: '0.88rem',
             cursor: 'pointer',
             color: activeTab === 'roll-call' ? '#2563eb' : '#64748b',
             borderBottom: activeTab === 'roll-call' ? '3px solid #2563eb' : '3px solid transparent',
             marginBottom: '-2px',
             display: 'flex',
             alignItems: 'center',
-            gap: '8px'
+            gap: '6px',
+            whiteSpace: 'nowrap'
           }}
         >
           <i className="fas fa-clipboard-check"></i> Night Roll Call
@@ -789,18 +795,19 @@ export default function AdminBoarding() {
           type="button"
           onClick={() => handleTabChange('exeats')}
           style={{
-            padding: '12px 20px',
+            padding: '10px 14px',
             border: 'none',
             background: 'none',
             fontWeight: 600,
-            fontSize: '0.95rem',
+            fontSize: '0.88rem',
             cursor: 'pointer',
             color: activeTab === 'exeats' ? '#2563eb' : '#64748b',
             borderBottom: activeTab === 'exeats' ? '3px solid #2563eb' : '3px solid transparent',
             marginBottom: '-2px',
             display: 'flex',
             alignItems: 'center',
-            gap: '8px'
+            gap: '6px',
+            whiteSpace: 'nowrap'
           }}
         >
           <i className="fas fa-id-card"></i> Exeats
@@ -831,16 +838,16 @@ export default function AdminBoarding() {
               {hostels.map(h => (
                 <div key={h.id} style={{ background: '#fff', borderRadius: '10px', border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
                   {/* Hostel Header */}
-                  <div style={{ padding: '16px 20px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: '#dbeafe', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>
+                  <div style={{ padding: '16px 20px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: '1 1 220px', minWidth: 0 }}>
+                      <div style={{ width: '40px', height: '40px', flexShrink: 0, borderRadius: '8px', background: '#dbeafe', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>
                         <i className="fas fa-hotel"></i>
                       </div>
-                      <div>
+                      <div style={{ minWidth: 0 }}>
                         <h3 style={{ margin: 0, color: '#1e293b', fontSize: '1.15rem', fontWeight: 700 }}>
                           {h.name}
                         </h3>
-                        <div style={{ display: 'flex', gap: '12px', color: '#64748b', fontSize: '0.85rem', marginTop: '2px' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 12px', color: '#64748b', fontSize: '0.85rem', marginTop: '2px' }}>
                           <span><i className="fas fa-venus-mars"></i> {h.type}</span>
                           <span><i className="fas fa-map-marker-alt"></i> {h.location || 'Campus'}</span>
                           <span><i className="fas fa-users"></i> Capacity: {h.capacity} beds</span>
@@ -1016,7 +1023,7 @@ export default function AdminBoarding() {
         <div style={{ background: '#fff', borderRadius: '10px', border: '1px solid #e2e8f0', padding: '20px' }}>
           {/* Allocations Toolbar */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
               <button
                 type="button"
                 onClick={() => setFilterUnpaidOnly(false)}
@@ -1076,7 +1083,7 @@ export default function AdminBoarding() {
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <PaginatedTable className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <PaginatedTable className="portal-table" style={{ width: '100%', minWidth: 740, borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569', fontSize: '0.85rem' }}>
                     <th style={{ padding: '12px 14px' }}>STUDENT</th>
@@ -1219,7 +1226,7 @@ export default function AdminBoarding() {
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>TIME SLOT</label>
-                <div style={{ display: 'flex', gap: '6px' }}>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     onClick={() => setRcTime('18:00')}
@@ -1290,7 +1297,7 @@ export default function AdminBoarding() {
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <PaginatedTable style={{ width: '100%', minWidth: 640, borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569', fontSize: '0.85rem' }}>
                     <th style={{ padding: '10px 14px' }}>STUDENT</th>
@@ -1319,7 +1326,7 @@ export default function AdminBoarding() {
                         )}
                       </td>
                       <td style={{ padding: '12px 14px', textAlign: 'center' }}>
-                        <div style={{ display: 'inline-flex', gap: '6px' }}>
+                        <div style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' }}>
                           <button
                             type="button"
                             onClick={() => handleRollCallStatusChange(st.studentId, 'present')}
@@ -1403,7 +1410,7 @@ export default function AdminBoarding() {
         <div style={{ background: '#fff', borderRadius: '10px', border: '1px solid #e2e8f0', padding: '20px' }}>
           {/* Exeats Filter Toolbar */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               {['ALL', 'PENDING_PARENT', 'APPROVED', 'RETURNED', 'REJECTED'].map(st => (
                 <button
                   key={st}
@@ -1444,7 +1451,7 @@ export default function AdminBoarding() {
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <PaginatedTable style={{ width: '100%', minWidth: 740, borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569', fontSize: '0.85rem' }}>
                     <th style={{ padding: '12px 14px' }}>STUDENT</th>
@@ -1589,7 +1596,7 @@ export default function AdminBoarding() {
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '14px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>Hostel Type</label>
                     <select
@@ -1673,7 +1680,7 @@ export default function AdminBoarding() {
                   </select>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '14px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>Room Number</label>
                     <input
@@ -1783,7 +1790,7 @@ export default function AdminBoarding() {
                   </select>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '14px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>Hostel</label>
                     <select
@@ -2115,7 +2122,7 @@ export default function AdminBoarding() {
                   </select>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '14px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>Departure Date</label>
                     <input

@@ -28,7 +28,6 @@ const PORTAL_ROUTE_REWRITES: Record<string, Record<string, string>> = {
   teacher: {
     '/admin/leave': '/teacher/leave',
     '/admin/awards': '/teacher/awards',
-    '/admin/messages': '/teacher/messages',
     '/admin/helpdesk': '/teacher/support',
     '/admin/settings': '/teacher/settings',
     '/admin/profile': '/teacher/profile'
@@ -36,7 +35,6 @@ const PORTAL_ROUTE_REWRITES: Record<string, Record<string, string>> = {
   bursar: {
     '/admin/leave': '/bursar/leave',
     '/admin/awards': '/bursar/awards',
-    '/admin/messages': '/bursar/messages',
     '/admin/helpdesk': '/bursar/support',
     '/admin/settings': '/bursar/settings',
     '/admin/profile': '/bursar/profile'
@@ -44,7 +42,6 @@ const PORTAL_ROUTE_REWRITES: Record<string, Record<string, string>> = {
   librarian: {
     '/admin/leave': '/librarian/leave',
     '/admin/awards': '/librarian/awards',
-    '/admin/messages': '/librarian/messages',
     '/admin/helpdesk': '/librarian/support',
     '/admin/settings': '/librarian/settings',
     '/admin/profile': '/librarian/profile'
@@ -53,19 +50,16 @@ const PORTAL_ROUTE_REWRITES: Record<string, Record<string, string>> = {
     '/admin/gate-dashboard': '/ancillary/gate-dashboard',
     '/admin/leave': '/ancillary/leave',
     '/admin/awards': '/ancillary/awards',
-    '/admin/messages': '/ancillary/messages',
     '/admin/helpdesk': '/ancillary/it-support',
     '/admin/settings': '/ancillary/settings',
     '/admin/profile': '/ancillary/profile'
   },
   clinic: {
-    '/admin/messages': '/clinic/messages',
     '/admin/helpdesk': '/clinic/support',
     '/admin/settings': '/clinic/settings',
     '/admin/profile': '/clinic/profile'
   },
   sdc: {
-    '/admin/messages': '/bursar/messages',
     '/admin/settings': '/bursar/settings',
     '/admin/profile': '/bursar/profile'
   },
@@ -75,7 +69,6 @@ const PORTAL_ROUTE_REWRITES: Record<string, Record<string, string>> = {
     '/admin/prefects': '/student/prefects',
     '/admin/library/digital': '/student/library',
     '/admin/announcements': '/student/events',
-    '/admin/messages': '/student/messages',
     '/admin/helpdesk': '/student/support',
     '/admin/settings': '/student/settings',
     '/admin/profile': '/student/profile'
@@ -83,7 +76,6 @@ const PORTAL_ROUTE_REWRITES: Record<string, Record<string, string>> = {
   parent: {
     '/admin/timetable': '/parent/timetable',
     '/admin/announcements': '/parent/notices',
-    '/admin/messages': '/parent/messages',
     '/admin/helpdesk': '/parent/support',
     '/admin/settings': '/parent/settings',
     '/admin/profile': '/parent/profile'
@@ -155,7 +147,6 @@ function generateParentPortalNavigation(user: UserContext | null | undefined, cu
       icon: 'fas fa-bullhorn',
       order: 3,
       items: [
-        { id: 'parent-messages', label: 'Messages', to: '/parent/messages', icon: 'fas fa-envelope', searchKeywords: ['chat', 'inbox', 'teachers'] },
         { id: 'parent-notices', label: 'Notices', to: '/parent/notices', icon: 'fas fa-bullhorn', searchKeywords: ['announcements', 'circulars', 'news'] },
         { id: 'parent-approvals', label: 'Approvals', to: '/parent/approvals', icon: 'fas fa-file-signature', searchKeywords: ['permission', 'consent', 'excursions'] }
       ]
@@ -328,11 +319,10 @@ function generateStudentPortalNavigation(user: UserContext | null | undefined, c
     ]),
     {
       id: 'SYSTEM',
-      label: 'Messages & Support',
+      label: 'Settings & Support',
       icon: 'fas fa-cog',
       order: 6,
       items: [
-        { id: 'student-messages', label: 'Messages', to: '/student/messages', icon: 'fas fa-envelope', searchKeywords: ['chat', 'inbox'] },
         { id: 'student-settings', label: 'Settings', to: '/student/settings', icon: 'fas fa-cog', searchKeywords: ['password', 'profile'] },
         { id: 'student-support', label: 'IT Support', to: '/student/support', icon: 'fas fa-headset', searchKeywords: ['help', 'technical'] }
       ]
@@ -430,7 +420,7 @@ export function generatePortalNavigation(
           ? effectiveUser.metadata.secondaryRoles.map(normalize)
           : [];
         const designation = normalize(effectiveUser?.metadata?.designation || effectiveUser?.metadata?.jobTitle || '');
-        const deptName = normalize((effectiveUser as any)?.dept?.name || '');
+        const deptName = normalize(effectiveUser?.dept?.name || '');
         
         const hasSecRole = pageSecRoles.some(r => 
           userSecRoles.includes(r) || 

@@ -445,9 +445,9 @@ export default function AdminClasses() {
           alignItems: 'center'
         }}
       >
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', flex: 1, minWidth: 280 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', flex: '1 1 240px', minWidth: 0 }}>
           {/* Search */}
-          <div style={{ position: 'relative', minWidth: 240, flex: 1 }}>
+          <div style={{ position: 'relative', minWidth: 180, flex: '1 1 200px' }}>
             <i className="fas fa-search" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
             <input
               type="text"
@@ -493,7 +493,7 @@ export default function AdminClasses() {
       <div 
         style={{ 
           display: 'grid', 
-          gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', 
+          gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', 
           gap: 20,
           marginBottom: 32
         }}
@@ -691,53 +691,138 @@ export default function AdminClasses() {
 
       {isModalOpen && (
         <div className="portal-modal-overlay">
-          <div className="portal-modal-card" style={{ maxWidth: editingClass ? '900px' : '500px' }}>
-            <div className="portal-modal-header">
-              <div className="header-titles">
-                <h2>{editingClass ? `Edit Class: ${editingClass.name}` : 'Initialize New Class'}</h2>
-                <span>{editingClass ? 'Manage students and faculty assignments' : 'Set up a new academic cohort'}</span>
-              </div>
-              <button className="portal-modal-close" onClick={() => setIsModalOpen(false)}>&times;</button>
-            </div>
-            
-            <div className="portal-modal-body" style={{ 
-              display: 'grid', 
-              gridTemplateColumns: editingClass ? '1fr 1.2fr' : '1fr', 
-              gap: '40px',
-              padding: '32px'
+          <div
+            className="portal-modal-card"
+            style={{
+              maxWidth: editingClass ? '980px' : '560px',
+              width: '95%',
+              borderRadius: '18px',
+              overflow: 'hidden',
+              border: '1px solid #e2e8f0',
+              boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.3)',
+              background: '#ffffff'
+            }}
+          >
+            {/* Executive Modal Header */}
+            <div style={{
+              background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+              padding: '20px 26px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center'
             }}>
-              <section>
-                <div className="form-section-header" style={{ marginBottom: '24px' }}>General Information</div>
-                <form onSubmit={handleSubmit}>
-                  <div className="form-group" style={{ marginBottom: '20px' }}>
-                    <label className="portal-label">Class Name</label>
-                    <input 
-                      type="text" 
-                      className="portal-input"
-                      value={formData.name} 
-                      onChange={e => setFormData({...formData, name: e.target.value})} 
-                      placeholder="e.g. Form 1A" 
-                      required 
-                    />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                <div style={{
+                  width: '42px',
+                  height: '42px',
+                  borderRadius: '12px',
+                  background: 'rgba(59, 130, 246, 0.18)',
+                  border: '1px solid rgba(96, 165, 250, 0.3)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#60a5fa',
+                  fontSize: '1.1rem'
+                }}>
+                  <i className={`fas ${editingClass ? 'fa-sliders-h' : 'fa-chalkboard'}`}></i>
+                </div>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: '#ffffff', letterSpacing: '-0.01em' }}>
+                    {editingClass ? `Edit Class: ${editingClass.name}` : 'Initialize New Class'}
+                  </h2>
+                  <span style={{ fontSize: '0.8rem', color: '#94a3b8', display: 'block', marginTop: '2px' }}>
+                    {editingClass ? 'Manage cohort profile, enrolled learners, and subject faculty' : 'Configure a new academic cohort, capacity, and session'}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                style={{
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  color: '#e2e8f0',
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '50%',
+                  fontSize: '1.15rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                &times;
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: editingClass ? '1.05fr 1.15fr' : '1fr',
+              gap: '24px',
+              padding: '24px 26px',
+              maxHeight: '78vh',
+              overflowY: 'auto',
+              background: '#f8fafc'
+            }}>
+              {/* Left Column: Class Details Form Card */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                <form
+                  id="class-details-form"
+                  onSubmit={handleSubmit}
+                  style={{
+                    background: '#ffffff',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '14px',
+                    padding: '20px'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px', paddingBottom: '12px', borderBottom: '1px solid #f1f5f9' }}>
+                    <i className="fas fa-info-circle" style={{ color: '#2563eb', fontSize: '0.9rem' }}></i>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      Cohort Configuration
+                    </span>
                   </div>
-                  <div className="form-group" style={{ marginBottom: '20px' }}>
-                    <label className="portal-label">Academic Level</label>
-                    <select 
-                      className="portal-input"
-                      value={formData.level} 
-                      onChange={e => setFormData({...formData, level: e.target.value})}
-                    >
-                      {getLevelsForSchool().map(lvl => (
-                        <option key={lvl} value={lvl}>{lvl}</option>
-                      ))}
-                    </select>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '14px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '6px' }}>
+                        Class Name *
+                      </label>
+                      <input
+                        type="text"
+                        className="portal-input"
+                        value={formData.name}
+                        onChange={e => setFormData({ ...formData, name: e.target.value })}
+                        placeholder="e.g. Form 1A"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '6px' }}>
+                        Academic Level
+                      </label>
+                      <select
+                        className="portal-input"
+                        value={formData.level}
+                        onChange={e => setFormData({ ...formData, level: e.target.value })}
+                      >
+                        {getLevelsForSchool().map(lvl => (
+                          <option key={lvl} value={lvl}>{lvl}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
-                  <div className="form-group" style={{ marginBottom: '20px' }}>
-                    <label className="portal-label">Class Teacher (HOD)</label>
-                    <select 
+
+                  <div style={{ marginBottom: '14px' }}>
+                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '6px' }}>
+                      Class Teacher (HOD)
+                    </label>
+                    <select
                       className="portal-input"
-                      value={formData.teacherId} 
-                      onChange={e => setFormData({...formData, teacherId: e.target.value})}
+                      value={formData.teacherId}
+                      onChange={e => setFormData({ ...formData, teacherId: e.target.value })}
                     >
                       <option value="">No Teacher Assigned</option>
                       {(Array.isArray(teachers) ? teachers : []).map(t => (
@@ -745,20 +830,28 @@ export default function AdminClasses() {
                       ))}
                     </select>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', marginBottom: '24px' }}>
-                    <div className="form-group">
-                      <label className="portal-label">Class Capacity</label>
-                      <input 
-                        type="number" className="portal-input"
-                        value={formData.capacity} onChange={e => setFormData({...formData, capacity: e.target.value})}
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: editingClass ? '18px' : '4px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '6px' }}>
+                        Class Capacity
+                      </label>
+                      <input
+                        type="number"
+                        className="portal-input"
+                        value={formData.capacity}
+                        onChange={e => setFormData({ ...formData, capacity: e.target.value })}
                         placeholder="e.g. 40"
                       />
                     </div>
-                    <div className="form-group">
-                      <label className="portal-label">School Section / Session</label>
-                      <select 
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '6px' }}>
+                        School Section
+                      </label>
+                      <select
                         className="portal-input"
-                        value={formData.sectionId} onChange={e => setFormData({...formData, sectionId: e.target.value})}
+                        value={formData.sectionId}
+                        onChange={e => setFormData({ ...formData, sectionId: e.target.value })}
                       >
                         <option value="">No Section</option>
                         {sections.map(s => (
@@ -767,20 +860,45 @@ export default function AdminClasses() {
                       </select>
                     </div>
                   </div>
-                  <button type="submit" className="portal-btn-primary" style={{ width: '100%' }}>
-                    <i className="fas fa-save" style={{ marginRight: '8px' }}></i>
-                    Update Basic Details
-                  </button>
+
+                  {editingClass && (
+                    <button
+                      type="submit"
+                      className="portal-btn-primary"
+                      style={{ width: '100%', padding: '10px 16px', borderRadius: '10px', fontWeight: 700, fontSize: '0.86rem' }}
+                    >
+                      <i className="fas fa-save" style={{ marginRight: '8px' }}></i>
+                      Update Basic Details
+                    </button>
+                  )}
                 </form>
 
                 {editingClass && (
-                  <div style={{ marginTop: '32px' }}>
-                    <div className="form-section-header" style={{ marginBottom: '16px', display: 'flex', justifyContent: 'space-between' }}>
-                      Students Enrolled
-                      <span className="portal-badge info">{editingClass.students?.length || 0}</span>
+                  <div style={{
+                    background: '#ffffff',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '14px',
+                    padding: '18px 20px'
+                  }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                      <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <i className="fas fa-user-graduate" style={{ color: '#2563eb' }}></i>
+                        Students Enrolled
+                      </span>
+                      <span style={{
+                        background: '#eff6ff',
+                        color: '#1d4ed8',
+                        border: '1px solid #bfdbfe',
+                        borderRadius: '999px',
+                        padding: '2px 10px',
+                        fontSize: '0.75rem',
+                        fontWeight: 700
+                      }}>
+                        {editingClass.students?.length || 0} {editingClass.capacity ? `/ ${editingClass.capacity}` : ''}
+                      </span>
                     </div>
-                    <div style={{ maxHeight: '300px', overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
-                      <PaginatedTable className="portal-table" style={{ fontSize: '0.85rem' }}>
+                    <div style={{ maxHeight: '220px', overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: '10px' }}>
+                      <PaginatedTable className="portal-table" style={{ fontSize: '0.82rem' }}>
                         <thead>
                           <tr>
                             <th>ID</th>
@@ -791,14 +909,14 @@ export default function AdminClasses() {
                         <tbody>
                           {(editingClass.students || []).map((s: ClassStudent) => (
                             <tr key={s.id}>
-                              <td style={{ fontFamily: 'monospace' }}>{s.studentId}</td>
-                              <td style={{ fontWeight: 600 }}>{s.name}</td>
+                              <td style={{ fontFamily: 'monospace', fontSize: '0.78rem', color: '#475569' }}>{s.studentId}</td>
+                              <td style={{ fontWeight: 600, color: '#0f172a' }}>{s.name}</td>
                               <td>{s.gender?.charAt(0).toUpperCase()}</td>
                             </tr>
                           ))}
                           {(editingClass.students || []).length === 0 && (
                             <tr>
-                              <td colSpan={3} style={{ textAlign: 'center', padding: '20px', color: '#a0aec0' }}>No students in this class.</td>
+                              <td colSpan={3} style={{ textAlign: 'center', padding: '20px', color: '#94a3b8' }}>No students in this class.</td>
                             </tr>
                           )}
                         </tbody>
@@ -806,46 +924,60 @@ export default function AdminClasses() {
                     </div>
                   </div>
                 )}
-              </section>
+              </div>
 
               {/* Right Column: Subject Assignments (Only for existing classes) */}
               {editingClass && (
-                <section style={{ borderLeft: '1px solid var(--portal-border)', paddingLeft: '32px' }}>
-                  <h3 className="section-title" style={{ fontSize: '0.9rem', color: 'var(--portal-primary)', marginBottom: '1.5rem', textTransform: 'uppercase', letterSpacing: '1px' }}>
-                    Subject Faculty Assignments
-                  </h3>
-                  
-                  {/* Quick Assign Form */}
-                  <div className="quick-assign-box" style={{ 
-                    background: 'rgba(255,255,255,0.03)', 
-                    padding: '16px', 
+                <div style={{
+                  background: '#ffffff',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '14px',
+                  padding: '20px',
+                  display: 'flex',
+                  flexDirection: 'column'
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', paddingBottom: '12px', borderBottom: '1px solid #f1f5f9' }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <i className="fas fa-chalkboard-teacher" style={{ color: '#2563eb' }}></i>
+                      Subject Faculty Assignments
+                    </span>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b' }}>
+                      {(editingClass.subjectTeachers || []).length} assigned
+                    </span>
+                  </div>
+
+                  {/* Quick Assign Card */}
+                  <div style={{
+                    background: '#f8fafc',
+                    padding: '14px',
                     borderRadius: '12px',
-                    marginBottom: '20px',
-                    border: '1px dashed var(--portal-border)'
+                    marginBottom: '16px',
+                    border: '1px solid #e2e8f0'
                   }}>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
-                      <select 
-                        className="form-control" 
-                        style={{ fontSize: '0.8rem' }}
+                      <select
+                        className="portal-input"
+                        style={{ fontSize: '0.82rem', padding: '8px 10px' }}
                         value={assignData.subjectId}
-                        onChange={e => setAssignData({...assignData, subjectId: e.target.value})}
+                        onChange={e => setAssignData({ ...assignData, subjectId: e.target.value })}
                       >
                         <option value="">Select Subject...</option>
                         {subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                       </select>
-                      <select 
-                        className="form-control" 
-                        style={{ fontSize: '0.8rem' }}
+                      <select
+                        className="portal-input"
+                        style={{ fontSize: '0.82rem', padding: '8px 10px' }}
                         value={assignData.teacherId}
-                        onChange={e => setAssignData({...assignData, teacherId: e.target.value})}
+                        onChange={e => setAssignData({ ...assignData, teacherId: e.target.value })}
                       >
                         <option value="">Select Teacher...</option>
                         {teachers.map(t => <option key={t.id} value={t.id}>{t.user?.name}</option>)}
                       </select>
                     </div>
-                    <button 
-                      className="portal-btn-ghost" 
-                      style={{ width: '100%', fontSize: '0.8rem', padding: '8px' }}
+                    <button
+                      type="button"
+                      className="portal-btn-primary"
+                      style={{ width: '100%', fontSize: '0.82rem', padding: '8px 12px', borderRadius: '8px', fontWeight: 600 }}
                       disabled={!assignData.subjectId || !assignData.teacherId || assigning}
                       onClick={async () => {
                         setAssigning(true);
@@ -862,30 +994,59 @@ export default function AdminClasses() {
                         }
                       }}
                     >
-                      {assigning ? <i className="fas fa-spinner fa-spin"></i> : <i className="fas fa-link"></i>} Assign Faculty
+                      {assigning ? <i className="fas fa-spinner fa-spin"></i> : <i className="fas fa-link" style={{ marginRight: '6px' }}></i>} Assign Faculty
                     </button>
                   </div>
 
-                  <div className="assignment-list" style={{ maxHeight: '280px', overflowY: 'auto', paddingRight: '8px' }}>
+                  {/* Assigned Faculty List */}
+                  <div style={{ flex: 1, maxHeight: '340px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {(editingClass.subjectTeachers || []).length > 0 ? (
                       (editingClass.subjectTeachers || []).map((st: ClassSubjectTeacher) => (
-                        <div key={st.id} style={{ 
-                          display: 'flex', 
-                          justifyContent: 'space-between', 
+                        <div key={st.id} style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
                           alignItems: 'center',
-                          padding: '12px', 
-                          marginBottom: '8px',
-                          background: 'rgba(255,255,255,0.02)',
-                          borderRadius: '8px',
-                          border: '1px solid rgba(255,255,255,0.05)'
+                          padding: '10px 14px',
+                          background: '#f8fafc',
+                          borderRadius: '10px',
+                          border: '1px solid #e2e8f0'
                         }}>
-                          <div>
-                            <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>{st.subject?.name}</div>
-                            <div style={{ fontSize: '0.75rem', opacity: 0.6 }}>{st.teacher?.user?.name}</div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <div style={{
+                              width: '32px',
+                              height: '32px',
+                              borderRadius: '8px',
+                              background: '#e0e7ff',
+                              color: '#3730a3',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontWeight: 800,
+                              fontSize: '0.75rem'
+                            }}>
+                              {st.subject?.name?.slice(0, 2).toUpperCase()}
+                            </div>
+                            <div>
+                              <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#0f172a' }}>{st.subject?.name}</div>
+                              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{st.teacher?.user?.name}</div>
+                            </div>
                           </div>
-                          <button 
-                            className="btn-icon btn-delete" 
-                            style={{ padding: '6px', fontSize: '0.7rem' }}
+                          <button
+                            type="button"
+                            style={{
+                              background: '#fee2e2',
+                              color: '#dc2626',
+                              border: 'none',
+                              width: '28px',
+                              height: '28px',
+                              borderRadius: '8px',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: '0.75rem'
+                            }}
+                            title="Remove assignment"
                             onClick={async () => {
                               if (await toastConfirm('Remove this assignment?')) {
                                 try {
@@ -903,13 +1064,51 @@ export default function AdminClasses() {
                         </div>
                       ))
                     ) : (
-                      <div style={{ textAlign: 'center', padding: '24px', opacity: 0.5, fontSize: '0.8rem' }}>
-                        <i className="fas fa-info-circle" style={{ display: 'block', fontSize: '1.5rem', marginBottom: '8px' }}></i>
+                      <div style={{
+                        textAlign: 'center',
+                        padding: '32px 16px',
+                        color: '#94a3b8',
+                        fontSize: '0.82rem',
+                        background: '#f8fafc',
+                        borderRadius: '10px',
+                        border: '1px dashed #cbd5e1'
+                      }}>
+                        <i className="fas fa-info-circle" style={{ display: 'block', fontSize: '1.4rem', marginBottom: '8px', color: '#cbd5e1' }}></i>
                         No subjects assigned yet
                       </div>
                     )}
                   </div>
-                </section>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer (when creating new class, or quick close when editing) */}
+            <div style={{
+              background: '#ffffff',
+              borderTop: '1px solid #e2e8f0',
+              padding: '14px 26px',
+              display: 'flex',
+              justifyContent: 'flex-end',
+              gap: '10px'
+            }}>
+              <button
+                type="button"
+                className="portal-btn-secondary"
+                style={{ borderRadius: '10px', padding: '9px 18px', fontWeight: 600 }}
+                onClick={() => setIsModalOpen(false)}
+              >
+                {editingClass ? 'Done' : 'Cancel'}
+              </button>
+              {!editingClass && (
+                <button
+                  type="submit"
+                  form="class-details-form"
+                  className="portal-btn-primary"
+                  style={{ borderRadius: '10px', padding: '9px 20px', fontWeight: 700 }}
+                >
+                  <i className="fas fa-plus-circle" style={{ marginRight: '8px' }}></i>
+                  Create Class
+                </button>
               )}
             </div>
           </div>
@@ -966,54 +1165,177 @@ export default function AdminClasses() {
 
       {isSectionModalOpen && (
         <div className="portal-modal-overlay">
-          <div className="portal-modal-card" style={{ maxWidth: '450px' }}>
-            <div className="portal-modal-header">
-              <div className="header-titles">
-                <h2>Manage School Sections</h2>
-                <span>Create sessions like Morning, Afternoon, or A/B</span>
+          <div
+            className="portal-modal-card"
+            style={{
+              maxWidth: '500px',
+              width: '95%',
+              borderRadius: '18px',
+              overflow: 'hidden',
+              border: '1px solid #e2e8f0',
+              boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.3)',
+              background: '#ffffff'
+            }}
+          >
+            {/* Header */}
+            <div style={{
+              background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+              padding: '20px 24px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                <div style={{
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '12px',
+                  background: 'rgba(16, 185, 129, 0.18)',
+                  border: '1px solid rgba(52, 211, 153, 0.3)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#34d399',
+                  fontSize: '1rem'
+                }}>
+                  <i className="fas fa-clock"></i>
+                </div>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 700, color: '#ffffff' }}>Manage School Sections</h2>
+                  <span style={{ fontSize: '0.8rem', color: '#94a3b8', display: 'block', marginTop: '2px' }}>Organize sessions such as Morning, Afternoon, or Full Day</span>
+                </div>
               </div>
-              <button className="portal-modal-close" onClick={() => setIsSectionModalOpen(false)}>&times;</button>
+              <button
+                type="button"
+                onClick={() => setIsSectionModalOpen(false)}
+                style={{
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  color: '#e2e8f0',
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '50%',
+                  fontSize: '1.15rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                &times;
+              </button>
             </div>
-            <div className="portal-modal-body" style={{ padding: '24px' }}>
-              <form onSubmit={handleAddSection} style={{ marginBottom: '24px', display: 'flex', gap: '10px' }}>
-                <input 
-                  type="text" className="portal-input" placeholder="New Section Name..." 
-                  value={newSectionName} onChange={e => setNewSectionName(e.target.value)}
-                />
-                <button type="submit" className="portal-btn-primary" disabled={isAddingSection}>
-                  {isAddingSection ? <i className="fas fa-spinner fa-spin"></i> : 'Add'}
-                </button>
-              </form>
 
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-                {sections.map(s => (
-                  <div key={s.id} className="portal-badge" style={{ background: 'var(--portal-bg)', color: 'var(--portal-primary)', padding: '8px 15px', borderRadius: '10px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    {s.name}
-                    <button 
-                      style={{ background: 'none', border: 'none', color: 'var(--portal-danger)', cursor: 'pointer' }}
-                      onClick={async () => {
-                        if (await toastConfirm(`Delete section ${s.name}?`)) {
-                          try {
-                            await api.delete(`/api/classes/sections/${s.id}`);
-                            fetchSections();
-                          } catch (err) {
-                            console.error('Failed to delete section:', err);
-                            showToast('Failed to delete section', 'error');
+            {/* Body */}
+            <div style={{ padding: '22px 24px', background: '#f8fafc' }}>
+              <div style={{
+                background: '#ffffff',
+                border: '1px solid #e2e8f0',
+                borderRadius: '12px',
+                padding: '16px',
+                marginBottom: '18px'
+              }}>
+                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '8px' }}>
+                  Add New Session
+                </label>
+                <form onSubmit={handleAddSection} style={{ display: 'flex', gap: '10px' }}>
+                  <input
+                    type="text"
+                    className="portal-input"
+                    placeholder="e.g. Morning, Afternoon, Boarding..."
+                    value={newSectionName}
+                    onChange={e => setNewSectionName(e.target.value)}
+                  />
+                  <button
+                    type="submit"
+                    className="portal-btn-primary"
+                    style={{ borderRadius: '10px', padding: '0 18px', fontWeight: 700, whiteSpace: 'nowrap' }}
+                    disabled={isAddingSection}
+                  >
+                    {isAddingSection ? <i className="fas fa-spinner fa-spin"></i> : <><i className="fas fa-plus" style={{ marginRight: '6px' }}></i>Add</>}
+                  </button>
+                </form>
+              </div>
+
+              <div style={{
+                background: '#ffffff',
+                border: '1px solid #e2e8f0',
+                borderRadius: '12px',
+                padding: '16px'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                  <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    Configured Sections
+                  </span>
+                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b' }}>
+                    {sections.length} total
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '220px', overflowY: 'auto' }}>
+                  {sections.map(s => (
+                    <div key={s.id} style={{
+                      background: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      color: '#0f172a',
+                      padding: '10px 14px',
+                      borderRadius: '10px',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center'
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981' }}></span>
+                        <span style={{ fontWeight: 700, fontSize: '0.86rem' }}>{s.name}</span>
+                      </div>
+                      <button
+                        type="button"
+                        style={{
+                          background: '#fee2e2',
+                          border: 'none',
+                          color: '#dc2626',
+                          width: '26px',
+                          height: '26px',
+                          borderRadius: '8px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '0.75rem',
+                          cursor: 'pointer'
+                        }}
+                        title={`Delete ${s.name}`}
+                        onClick={async () => {
+                          if (await toastConfirm(`Delete section ${s.name}?`)) {
+                            try {
+                              await api.delete(`/api/classes/sections/${s.id}`);
+                              fetchSections();
+                            } catch (err) {
+                              console.error('Failed to delete section:', err);
+                              showToast('Failed to delete section', 'error');
+                            }
                           }
-                        }
-                      }}
-                    >
-                      <i className="fas fa-times"></i>
-                    </button>
-                  </div>
-                ))}
-                {sections.length === 0 && <p style={{ color: '#64748b', fontSize: '0.85rem' }}>No sections created yet.</p>}
+                        }}
+                      >
+                        <i className="fas fa-trash-alt"></i>
+                      </button>
+                    </div>
+                  ))}
+                  {sections.length === 0 && (
+                    <p style={{ color: '#94a3b8', fontSize: '0.84rem', textAlign: 'center', margin: '12px 0' }}>No sections created yet.</p>
+                  )}
+                </div>
               </div>
             </div>
-            <div className="portal-modal-footer" style={{ borderTop: '1px solid #f1f5f9', padding: '16px 24px', display: 'flex', justifyContent: 'flex-end', background: '#f8fafc', borderBottomLeftRadius: '24px', borderBottomRightRadius: '24px' }}>
-              <button type="button" className="portal-btn-secondary" onClick={() => setIsSectionModalOpen(false)}>Close</button>
-            </div>
 
+            <div style={{
+              borderTop: '1px solid #e2e8f0',
+              padding: '14px 24px',
+              display: 'flex',
+              justifyContent: 'flex-end',
+              background: '#ffffff'
+            }}>
+              <button type="button" className="portal-btn-secondary" style={{ borderRadius: '10px', padding: '8px 18px', fontWeight: 600 }} onClick={() => setIsSectionModalOpen(false)}>Close</button>
+            </div>
           </div>
         </div>
       )}

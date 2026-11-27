@@ -1,14 +1,25 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../context/ToastContext';
-import api from '../../../lib/api';
+import api, { BASE_URL } from '../../../lib/api';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
 import axios from 'axios';
 import TabbedPage, { type TabItem } from '../../../components/portals/shared/TabbedPage';
 import EmptyState from '../../../components/shared/EmptyState';
 import { Pagination, usePagination, PaginatedTable, PaynowCheckoutModal, ReceiptModal } from '../../../components/shared';
 
 // ── TYPES ──
+
+interface InvoiceLineItem {
+  id?: string;
+  name: string;
+  description?: string;
+  amount: number;
+  paid?: number;
+  balance?: number;
+}
 
 interface InvoiceItem {
   id: string;
@@ -22,6 +33,7 @@ interface InvoiceItem {
   term?: string;
   year?: number;
   createdAt: string;
+  items?: InvoiceLineItem[];
 }
 
 interface ReceiptItem {
@@ -39,7 +51,9 @@ interface ReceiptItem {
 interface StatementEntry {
   id: string;
   date: string;
+  invoiceNumber?: string;
   description: string;
+  items?: Array<{ id?: string; name: string; amount: number }>;
   debit: number;
   credit: number;
   runningBalance: number;
@@ -73,14 +87,6 @@ interface FeeCategoryItem {
   balance: number;
 }
 
-interface TuckshopCrossReference {
-  name: string;
-  balance: number;
-  isLow: boolean;
-  suggestedTopup: number;
-  note: string;
-}
-
 interface FeeSummaryData {
   student: {
     id: string;
@@ -88,6 +94,14 @@ interface FeeSummaryData {
     studentId: string;
     className: string;
     schoolName: string;
+    schoolCode?: string;
+    schoolLogo?: string | null;
+    schoolAddress?: string;
+    schoolPhone?: string;
+    schoolEmail?: string;
+    schoolMotto?: string;
+    primaryColor?: string;
+    bursarName?: string;
   };
   currency: string;
   currencySymbol: string;
@@ -115,7 +129,6 @@ interface FeeSummaryData {
     daysRemaining: number | null;
   };
   categories: FeeCategoryItem[];
-  tuckshopCrossReference: TuckshopCrossReference;
   invoices: InvoiceItem[];
   receipts: ReceiptItem[];
   statement: StatementEntry[];
@@ -126,7 +139,6 @@ export default function ParentFees() {
   const { user, activeEntity } = useAuth();
   const currentChild = activeEntity || user?.linkedEntities?.[0];
   const { showToast } = useToast();
-  const navigate = useNavigate();
   const [, setSearchParams] = useSearchParams();
 
   const [data, setData] = useState<FeeSummaryData | null>(null);
@@ -153,6 +165,53 @@ export default function ParentFees() {
 
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceItem | null>(null);
   const [selectedReceipt, setSelectedReceipt] = useState<ReceiptItem | null>(null);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [logoLoadFailed, setLogoLoadFailed] = useState(false);
+  const invoiceDocRef = useRef<HTMLDivElement | null>(null);
+
+  const handleDownloadInvoicePdf = async () => {
+    if (!invoiceDocRef.current || !selectedInvoice) return;
+    setIsDownloadingPdf(true);
+    try {
+      const element = invoiceDocRef.current;
+      const canvas = await html2canvas(element, {
+        scale: 2,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: '#ffffff'
+      });
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const margin = 10;
+      const usableWidth = pageWidth - margin * 2;
+      const imgHeight = (canvas.height * usableWidth) / canvas.width;
+
+      let heightLeft = imgHeight;
+      let position = margin;
+
+      pdf.addImage(imgData, 'PNG', margin, position, usableWidth, imgHeight);
+      heightLeft -= (pageHeight - margin * 2);
+
+      while (heightLeft > 5) {
+        position = heightLeft - imgHeight + margin;
+        pdf.addPage();
+        pdf.addImage(imgData, 'PNG', margin, position, usableWidth, imgHeight);
+        heightLeft -= (pageHeight - margin * 2);
+      }
+
+      const safeStudentName = (data?.student.name || 'Student').replace(/[^a-zA-Z0-9_-]/g, '_');
+      pdf.save(`Invoice_${selectedInvoice.invoiceNumber}_${safeStudentName}.pdf`);
+      showToast(`Downloaded official invoice ${selectedInvoice.invoiceNumber}`, 'success');
+    } catch (err) {
+      console.error('Error generating invoice PDF:', err);
+      showToast('Unable to generate PDF directly, opening print dialog instead.', 'warning');
+      window.print();
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
 
   // Apply Plan Modal
   const [showApplyPlanModal, setShowApplyPlanModal] = useState(false);
@@ -455,110 +514,84 @@ export default function ParentFees() {
 
       {/* Fee Category Breakdown */}
       <div className="portal-card">
-        <div className="portal-card-header">
-          <h2>
+        <div className="portal-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <h2 style={{ margin: 0 }}>
             <i className="fas fa-layer-group" style={{ marginRight: 8, color: 'var(--school-primary, #2563eb)' }}></i>
             Fee Category Breakdown
           </h2>
-          <span style={{ fontSize: '0.85rem', color: '#64748b' }}>Current Academic Session</span>
+          <span style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 600 }}>
+            System Fee Structure ({data?.categories.length || 0} {data?.categories.length === 1 ? 'Item' : 'Items'})
+          </span>
         </div>
         <div className="portal-card-body" style={{ padding: 0 }}>
-          <PaginatedTable className="portal-table">
-            <thead>
-              <tr>
-                <th>Category</th>
-                <th style={{ textAlign: 'right' }}>Total Billed</th>
-                <th style={{ textAlign: 'right' }}>Amount Paid</th>
-                <th style={{ textAlign: 'right' }}>Outstanding</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data?.categories.map((cat, idx) => (
-                <tr key={idx}>
-                  <td style={{ fontWeight: 700, color: '#1e293b' }}>{cat.name}</td>
-                  <td style={{ textAlign: 'right', color: '#64748b' }}>
-                    {data.currencySymbol}{cat.billed.toFixed(2)}
-                  </td>
-                  <td style={{ textAlign: 'right', color: '#16a34a', fontWeight: 600 }}>
-                    {data.currencySymbol}{cat.paid.toFixed(2)}
-                  </td>
-                  <td
-                    style={{
-                      textAlign: 'right',
-                      fontWeight: 700,
-                      color: cat.balance > 0 ? '#dc2626' : '#16a34a'
-                    }}
-                  >
-                    {data.currencySymbol}{cat.balance.toFixed(2)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </PaginatedTable>
-        </div>
-      </div>
-
-      {/* Cross-Reference: Tuckshop & Dining Pocket Money Card */}
-      {data?.tuckshopCrossReference && (
-        <div
-          className="portal-card"
-          style={{
-            background: data.tuckshopCrossReference.isLow ? '#fffbeb' : '#f8fafc',
-            border: `1px solid ${data.tuckshopCrossReference.isLow ? '#fef08a' : '#e2e8f0'}`,
-            borderRadius: 14,
-            padding: 20
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          {!data?.categories || data.categories.length === 0 ? (
+            <div style={{ padding: 32, textAlign: 'center', color: '#64748b', fontSize: '0.9rem' }}>
+              No fee breakdown items billed for this student in the current session.
+            </div>
+          ) : (
+            <>
+              <PaginatedTable className="portal-table" defaultPageSize={10}>
+                <thead>
+                  <tr>
+                    <th>Fee Item / Category</th>
+                    <th style={{ textAlign: 'right' }}>Total Billed</th>
+                    <th style={{ textAlign: 'right' }}>Amount Paid</th>
+                    <th style={{ textAlign: 'right' }}>Outstanding</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.categories.map((cat, idx) => (
+                    <tr key={idx}>
+                      <td style={{ fontWeight: 700, color: '#1e293b' }}>{cat.name}</td>
+                      <td style={{ textAlign: 'right', color: '#475569', fontWeight: 600 }}>
+                        {data.currencySymbol}{cat.billed.toFixed(2)}
+                      </td>
+                      <td style={{ textAlign: 'right', color: '#16a34a', fontWeight: 600 }}>
+                        {data.currencySymbol}{cat.paid.toFixed(2)}
+                      </td>
+                      <td
+                        style={{
+                          textAlign: 'right',
+                          fontWeight: 700,
+                          color: cat.balance > 0 ? '#dc2626' : '#16a34a'
+                        }}
+                      >
+                        {data.currencySymbol}{cat.balance.toFixed(2)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </PaginatedTable>
               <div
                 style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 12,
-                  background: data.tuckshopCrossReference.isLow ? '#fef3c7' : '#e2e8f0',
-                  color: data.tuckshopCrossReference.isLow ? '#d97706' : '#475569',
                   display: 'flex',
+                  justifyContent: 'space-between',
                   alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '1.25rem'
+                  flexWrap: 'wrap',
+                  gap: 12,
+                  padding: '14px 20px',
+                  background: '#f8fafc',
+                  borderTop: '2px solid #e2e8f0',
+                  fontSize: '0.88rem'
                 }}
               >
-                <i className="fas fa-utensils"></i>
-              </div>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1e293b' }}>
-                  {data.tuckshopCrossReference.name}
-                  <span
-                    style={{
-                      marginLeft: 10,
-                      fontSize: '0.75rem',
-                      padding: '2px 8px',
-                      borderRadius: 12,
-                      fontWeight: 700,
-                      background: data.tuckshopCrossReference.isLow ? '#fee2e2' : '#dcfce7',
-                      color: data.tuckshopCrossReference.isLow ? '#b91c1c' : '#15803d'
-                    }}
-                  >
-                    {data.tuckshopCrossReference.isLow ? 'Top-up Needed' : 'Healthy Balance'}
+                <span style={{ fontWeight: 800, color: '#0f172a' }}>Total System Breakdown</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
+                  <span style={{ color: '#475569', fontWeight: 600 }}>
+                    Billed: <strong>{data.currencySymbol}{data.totals.totalBilled.toFixed(2)}</strong>
                   </span>
-                </h3>
-                <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: '#64748b' }}>
-                  Current Wallet Balance: <strong>${data.tuckshopCrossReference.balance.toFixed(2)}</strong>. {data.tuckshopCrossReference.note}
-                </p>
+                  <span style={{ color: '#16a34a', fontWeight: 600 }}>
+                    Paid: <strong>{data.currencySymbol}{data.totals.totalPaid.toFixed(2)}</strong>
+                  </span>
+                  <span style={{ color: data.totals.totalBalanceDue > 0 ? '#dc2626' : '#16a34a', fontWeight: 800 }}>
+                    Outstanding: {data.currencySymbol}{data.totals.totalBalanceDue.toFixed(2)}
+                  </span>
+                </div>
               </div>
-            </div>
-
-            <button
-              className="portal-btn-secondary"
-              style={{ fontSize: '0.85rem', fontWeight: 700, gap: 8 }}
-              onClick={() => navigate('/parent/wallet')}
-            >
-              <i className="fas fa-wallet"></i> Open Tuckshop Wallet
-            </button>
-          </div>
+            </>
+          )}
         </div>
-      )}
+      </div>
 
       {/* Active Payment Plan Summary Jumper */}
       {data?.activePaymentPlan ? (
@@ -722,9 +755,33 @@ export default function ParentFees() {
                   <tr key={inv.id}>
                     <td style={{ fontWeight: 700, color: '#2563eb' }}>{inv.invoiceNumber}</td>
                     <td>
-                      <div style={{ fontWeight: 600 }}>{inv.description}</div>
-                      <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                        {new Date(inv.createdAt).toLocaleDateString()}
+                      <div style={{ fontWeight: 700, color: '#0f172a' }}>{inv.description}</div>
+                      {inv.items && inv.items.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                          {inv.items.map((item, idx) => (
+                            <span
+                              key={item.id || idx}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                                fontSize: '0.73rem',
+                                fontWeight: 600,
+                                padding: '2px 8px',
+                                borderRadius: 6,
+                                background: '#f1f5f9',
+                                color: '#334155',
+                                border: '1px solid #e2e8f0'
+                              }}
+                            >
+                              <span>{item.name}:</span>
+                              <strong style={{ color: '#0f172a' }}>{data?.currencySymbol}{item.amount.toFixed(2)}</strong>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 4 }}>
+                        Issued: {new Date(inv.createdAt).toLocaleDateString()}
                       </div>
                     </td>
                     <td style={{ fontWeight: 600 }}>
@@ -753,10 +810,13 @@ export default function ParentFees() {
                       <div style={{ display: 'inline-flex', gap: 6 }}>
                         <button
                           className="portal-btn-secondary"
-                          style={{ padding: '6px 12px', fontSize: '0.75rem' }}
-                          onClick={() => setSelectedInvoice(inv)}
+                          style={{ padding: '6px 12px', fontSize: '0.75rem', fontWeight: 700, gap: 6 }}
+                          onClick={() => {
+                            setLogoLoadFailed(false);
+                            setSelectedInvoice(inv);
+                          }}
                         >
-                          <i className="fas fa-file-pdf"></i> View PDF
+                          <i className="fas fa-list-ul"></i> View Breakdown
                         </button>
                         {inv.balance > 0 && (
                           <button
@@ -938,8 +998,34 @@ export default function ParentFees() {
             <tbody>
               {statementPage.paginatedItems.map(st => (
                 <tr key={st.id}>
-                  <td>{new Date(st.date).toLocaleDateString()}</td>
-                  <td style={{ fontWeight: 600, color: '#334155' }}>{st.description}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{new Date(st.date).toLocaleDateString()}</td>
+                  <td>
+                    <div style={{ fontWeight: 700, color: '#0f172a' }}>{st.description}</div>
+                    {st.items && st.items.length > 0 && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                        {st.items.map((item, idx) => (
+                          <span
+                            key={item.id || idx}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 4,
+                              fontSize: '0.72rem',
+                              fontWeight: 600,
+                              padding: '2px 8px',
+                              borderRadius: 6,
+                              background: '#f1f5f9',
+                              color: '#334155',
+                              border: '1px solid #e2e8f0'
+                            }}
+                          >
+                            <span>{item.name}:</span>
+                            <strong style={{ color: '#0f172a' }}>{data?.currencySymbol}{item.amount.toFixed(2)}</strong>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </td>
                   <td style={{ textAlign: 'right', color: st.debit > 0 ? '#1e293b' : '#94a3b8' }}>
                     {st.debit > 0 ? `${data?.currencySymbol}${st.debit.toFixed(2)}` : '—'}
                   </td>
@@ -1393,63 +1479,495 @@ export default function ParentFees() {
         </div>
       )}
 
-      {/* ── MODAL 4: INVOICE VIEWER ── */}
-      {selectedInvoice && (
-        <div className="portal-modal-overlay">
-          <div className="portal-modal-card" style={{ maxWidth: 560 }}>
-            <div className="portal-modal-header">
-              <h2>Invoice: {selectedInvoice.invoiceNumber}</h2>
-              <button onClick={() => setSelectedInvoice(null)} className="portal-btn-ghost">&times;</button>
-            </div>
-            <div className="portal-modal-body" style={{ background: '#f8fafc', padding: 24, borderRadius: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '2px solid #e2e8f0', paddingBottom: 16 }}>
-                <div>
-                  <h3 style={{ margin: 0 }}>{data?.student.schoolName}</h3>
-                  <div style={{ fontSize: '0.85rem', color: '#64748b', marginTop: 4 }}>Official School Fee Invoice</div>
+      {/* ── MODAL 4: OFFICIAL INVOICE BREAKDOWN & PDF DOWNLOADER ── */}
+      {selectedInvoice && (() => {
+        const schoolCode = data?.student.schoolCode || currentChild?.schoolCode || user?.schoolCode || 'global';
+        const rawLogo = data?.student.schoolLogo || currentChild?.schoolLogo || user?.schoolBranding?.logo;
+        const resolvedLogoUrl = rawLogo
+          ? (rawLogo.startsWith('http') || rawLogo.startsWith('/')
+              ? rawLogo
+              : `${BASE_URL}/api/storage/media/${schoolCode}/images/${rawLogo}`)
+          : null;
+        const primaryBrandColor = data?.student.primaryColor || '#1e3a8a';
+        const schoolName = data?.student.schoolName || currentChild?.schoolName || 'Lobengula Primary';
+        const schoolMotto = data?.student.schoolMotto || 'Nurturing minds, building character, and inspiring excellence.';
+        const schoolAddress = data?.student.schoolAddress || 'P.O. Box 42, Bulawayo, Zimbabwe';
+        const schoolPhone = data?.student.schoolPhone || '+263 292 123456';
+        const schoolEmail = data?.student.schoolEmail || 'bursar@school.ac.zw';
+        const bursarTitle = data?.student.bursarName || 'Office of the School Bursar';
+        const zigEquiv = Math.round(selectedInvoice.balance * (data?.exchangeRate || 26.5) * 100) / 100;
+
+        return (
+          <div
+            className="portal-modal-overlay"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSelectedInvoice(null);
+            }}
+          >
+            <div
+              className="portal-modal-card"
+              style={{
+                maxWidth: 760,
+                width: '100%',
+                maxHeight: '92vh',
+                display: 'flex',
+                flexDirection: 'column',
+                padding: 0,
+                overflow: 'hidden',
+                borderRadius: 16
+              }}
+            >
+              {/* Top Modal Header */}
+              <div
+                className="portal-modal-header"
+                style={{
+                  padding: '16px 24px',
+                  borderBottom: '1px solid #e2e8f0',
+                  background: '#f8fafc',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 10,
+                      background: primaryBrandColor,
+                      color: '#ffffff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '1rem'
+                    }}
+                  >
+                    <i className="fas fa-file-invoice-dollar"></i>
+                  </div>
+                  <div>
+                    <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>
+                      Invoice Breakdown: {selectedInvoice.invoiceNumber}
+                    </h2>
+                    <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                      Official School Fee Assessment & Itemized Breakdown
+                    </span>
+                  </div>
                 </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontWeight: 800, color: '#2563eb' }}>{selectedInvoice.invoiceNumber}</div>
-                  <div style={{ fontSize: '0.8rem', color: '#64748b' }}>Date: {new Date(selectedInvoice.createdAt).toLocaleDateString()}</div>
+                <button onClick={() => setSelectedInvoice(null)} className="portal-btn-ghost" style={{ fontSize: '1.4rem' }}>
+                  &times;
+                </button>
+              </div>
+
+              {/* Scrollable Printable/Downloadable Invoice Sheet */}
+              <div style={{ flex: 1, overflowY: 'auto', padding: 20, background: '#e2e8f0' }}>
+                <div
+                  id="official-invoice-document-area"
+                  ref={invoiceDocRef}
+                  style={{
+                    background: '#ffffff',
+                    borderRadius: 12,
+                    border: '1px solid #cbd5e1',
+                    padding: '28px 32px',
+                    boxShadow: '0 4px 20px rgba(15, 23, 42, 0.08)',
+                    color: '#0f172a',
+                    fontFamily: 'inherit'
+                  }}
+                >
+                  {/* 1. Official School Letterhead with Logo */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      flexWrap: 'wrap',
+                      gap: 16,
+                      paddingBottom: 20,
+                      borderBottom: `3px solid ${primaryBrandColor}`
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                      {resolvedLogoUrl && !logoLoadFailed ? (
+                        <img
+                          src={resolvedLogoUrl}
+                          alt={schoolName}
+                          crossOrigin="anonymous"
+                          onError={() => setLogoLoadFailed(true)}
+                          style={{
+                            width: 68,
+                            height: 68,
+                            objectFit: 'contain',
+                            borderRadius: 12,
+                            border: '1px solid #e2e8f0',
+                            padding: 4,
+                            background: '#ffffff'
+                          }}
+                        />
+                      ) : (
+                        <div
+                          style={{
+                            width: 64,
+                            height: 64,
+                            borderRadius: 14,
+                            background: primaryBrandColor,
+                            color: '#ffffff',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: '1.5rem',
+                            fontWeight: 900,
+                            flexShrink: 0
+                          }}
+                        >
+                          <i className="fas fa-graduation-cap"></i>
+                        </div>
+                      )}
+                      <div>
+                        <h3 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 900, color: primaryBrandColor, letterSpacing: '-0.01em' }}>
+                          {schoolName}
+                        </h3>
+                        <div style={{ fontSize: '0.8rem', fontStyle: 'italic', color: '#475569', marginTop: 2 }}>
+                          "{schoolMotto}"
+                        </div>
+                        <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: 4 }}>
+                          {schoolAddress} • Tel: {schoolPhone} • {schoolEmail}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ textAlign: 'right' }}>
+                      <div
+                        style={{
+                          fontSize: '1.55rem',
+                          fontWeight: 900,
+                          color: primaryBrandColor,
+                          letterSpacing: '0.06em'
+                        }}
+                      >
+                        FEE INVOICE
+                      </div>
+                      <div style={{ fontFamily: 'monospace', fontWeight: 800, fontSize: '0.95rem', color: '#0f172a', marginTop: 2 }}>
+                        #{selectedInvoice.invoiceNumber}
+                      </div>
+                      <div style={{ marginTop: 6 }}>
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            padding: '3px 10px',
+                            borderRadius: 999,
+                            fontSize: '0.72rem',
+                            fontWeight: 800,
+                            textTransform: 'uppercase',
+                            background:
+                              selectedInvoice.status === 'paid'
+                                ? '#dcfce7'
+                                : selectedInvoice.status === 'partial'
+                                ? '#fef3c7'
+                                : '#fee2e2',
+                            color:
+                              selectedInvoice.status === 'paid'
+                                ? '#15803d'
+                                : selectedInvoice.status === 'partial'
+                                ? '#b45309'
+                                : '#dc2626',
+                            border: `1px solid ${
+                              selectedInvoice.status === 'paid'
+                                ? '#86efac'
+                                : selectedInvoice.status === 'partial'
+                                ? '#fde68a'
+                                : '#fca5a5'
+                            }`
+                          }}
+                        >
+                          {selectedInvoice.status.toUpperCase()}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 2. Student & Billing Metadata Strip */}
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                      gap: 16,
+                      padding: '16px 20px',
+                      marginTop: 18,
+                      background: '#f8fafc',
+                      borderRadius: 10,
+                      border: '1px solid #e2e8f0',
+                      fontSize: '0.85rem'
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        Billed Student Account
+                      </div>
+                      <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', marginTop: 3 }}>
+                        {data?.student.name}
+                      </div>
+                      <div style={{ color: '#475569', marginTop: 2 }}>
+                        Student ID: <strong style={{ fontFamily: 'monospace' }}>{data?.student.studentId}</strong> • Class: <strong>{data?.student.className}</strong>
+                      </div>
+                    </div>
+
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ color: '#475569', marginBottom: 3 }}>
+                        <span style={{ color: '#64748b' }}>Academic Session: </span>
+                        <strong>{selectedInvoice.term || 'Termly'} {selectedInvoice.year || new Date(selectedInvoice.createdAt).getFullYear()}</strong>
+                      </div>
+                      <div style={{ color: '#475569', marginBottom: 3 }}>
+                        <span style={{ color: '#64748b' }}>Issue Date: </span>
+                        <strong>{new Date(selectedInvoice.createdAt).toLocaleDateString()}</strong>
+                      </div>
+                      <div style={{ color: '#475569' }}>
+                        <span style={{ color: '#64748b' }}>Payment Due Date: </span>
+                        <strong style={{ color: selectedInvoice.balance > 0 ? '#dc2626' : '#16a34a' }}>
+                          {new Date(selectedInvoice.dueDate).toLocaleDateString()}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 3. Itemized Fee Group Breakdown Table */}
+                  <div style={{ marginTop: 20 }}>
+                    <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 8 }}>
+                      Itemized Fee Group Breakdown ({selectedInvoice.items?.length || 1} {(selectedInvoice.items?.length || 1) === 1 ? 'Item' : 'Items'})
+                    </div>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+                      <thead>
+                        <tr style={{ background: primaryBrandColor, color: '#ffffff', textAlign: 'left' }}>
+                          <th style={{ padding: '10px 12px', width: 42, borderTopLeftRadius: 8 }}>#</th>
+                          <th style={{ padding: '10px 12px' }}>Fee Group / Assessment Item</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'right' }}>Billed</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'right' }}>Paid</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'right', borderTopRightRadius: 8 }}>Balance</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {selectedInvoice.items && selectedInvoice.items.length > 0 ? (
+                          selectedInvoice.items.map((item, idx) => {
+                            const itemPaid = item.paid ?? 0;
+                            const itemBal = item.balance ?? Math.max(0, item.amount - itemPaid);
+                            return (
+                              <tr key={item.id || idx} style={{ borderBottom: '1px solid #e2e8f0', background: idx % 2 === 1 ? '#f8fafc' : '#ffffff' }}>
+                                <td style={{ padding: '10px 12px', color: '#64748b', fontWeight: 600 }}>{idx + 1}</td>
+                                <td style={{ padding: '10px 12px', fontWeight: 700, color: '#1e293b' }}>{item.name}</td>
+                                <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 600, color: '#334155', fontFamily: 'monospace' }}>
+                                  {data?.currencySymbol}{item.amount.toFixed(2)}
+                                </td>
+                                <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 600, color: '#16a34a', fontFamily: 'monospace' }}>
+                                  {data?.currencySymbol}{itemPaid.toFixed(2)}
+                                </td>
+                                <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 800, color: itemBal > 0 ? '#dc2626' : '#16a34a', fontFamily: 'monospace' }}>
+                                  {data?.currencySymbol}{itemBal.toFixed(2)}
+                                </td>
+                              </tr>
+                            );
+                          })
+                        ) : (
+                          <tr style={{ borderBottom: '1px solid #e2e8f0' }}>
+                            <td style={{ padding: '10px 12px', color: '#64748b' }}>1</td>
+                            <td style={{ padding: '10px 12px', fontWeight: 700 }}>{selectedInvoice.description}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 600, fontFamily: 'monospace' }}>
+                              {data?.currencySymbol}{selectedInvoice.amount.toFixed(2)}
+                            </td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 600, color: '#16a34a', fontFamily: 'monospace' }}>
+                              {data?.currencySymbol}{selectedInvoice.paid.toFixed(2)}
+                            </td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 800, color: '#dc2626', fontFamily: 'monospace' }}>
+                              {data?.currencySymbol}{selectedInvoice.balance.toFixed(2)}
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* 4. Banking Instructions & Totals Summary */}
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
+                      gap: 20,
+                      marginTop: 22,
+                      paddingTop: 18,
+                      borderTop: '2px solid #e2e8f0',
+                      alignItems: 'start'
+                    }}
+                  >
+                    {/* School Banking Details */}
+                    <div
+                      style={{
+                        background: '#f8fafc',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: 10,
+                        padding: '12px 14px',
+                        fontSize: '0.78rem',
+                        color: '#334155'
+                      }}
+                    >
+                      <div style={{ fontWeight: 800, color: '#0f172a', marginBottom: 6, textTransform: 'uppercase', fontSize: '0.72rem', letterSpacing: '0.04em' }}>
+                        <i className="fas fa-university" style={{ marginRight: 6, color: primaryBrandColor }}></i>
+                        Official School Banking Details
+                      </div>
+                      <div><strong>Bank:</strong> {data?.bankingDetails.bankName} (Branch: {data?.bankingDetails.branchCode})</div>
+                      <div><strong>Account Name:</strong> {data?.bankingDetails.accountName}</div>
+                      <div><strong>USD Account:</strong> <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{data?.bankingDetails.accountNumberUsd}</span></div>
+                      <div><strong>ZiG Account:</strong> <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{data?.bankingDetails.accountNumberZig}</span></div>
+                      <div style={{ marginTop: 4, color: '#64748b', fontSize: '0.72rem' }}>
+                        Please quote Student ID <strong>{data?.student.studentId}</strong> or Invoice <strong>{selectedInvoice.invoiceNumber}</strong> as reference.
+                      </div>
+                    </div>
+
+                    {/* Totals Box */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', color: '#475569', padding: '0 4px' }}>
+                        <span>Total Billed ({data?.currency}):</span>
+                        <strong style={{ fontFamily: 'monospace', color: '#0f172a' }}>{data?.currencySymbol}{selectedInvoice.amount.toFixed(2)}</strong>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', color: '#16a34a', padding: '0 4px' }}>
+                        <span>Total Paid to Date:</span>
+                        <strong style={{ fontFamily: 'monospace' }}>-{data?.currencySymbol}{selectedInvoice.paid.toFixed(2)}</strong>
+                      </div>
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          padding: '12px 14px',
+                          borderRadius: 8,
+                          background: primaryBrandColor,
+                          color: '#ffffff',
+                          fontWeight: 900,
+                          fontSize: '1.05rem'
+                        }}
+                      >
+                        <span>BALANCE DUE:</span>
+                        <span style={{ fontFamily: 'monospace', fontSize: '1.2rem' }}>
+                          {data?.currencySymbol}{selectedInvoice.balance.toFixed(2)} {data?.currency}
+                        </span>
+                      </div>
+                      <div style={{ textAlign: 'right', fontSize: '0.76rem', color: '#64748b' }}>
+                        ZiG Equivalent: <strong>{data?.altCurrencySymbol} {zigEquiv.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong> (@ {data?.exchangeRate.toFixed(2)} ZiG/USD)
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 5. Official Signature, School Stamp & Verification Footer */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-end',
+                      flexWrap: 'wrap',
+                      gap: 20,
+                      marginTop: 28,
+                      paddingTop: 20,
+                      borderTop: '1px dashed #cbd5e1'
+                    }}
+                  >
+                    {/* Authorized Signature */}
+                    <div style={{ minWidth: 180 }}>
+                      <div
+                        style={{
+                          fontFamily: "'Brush Script MT', 'Segoe Script', cursive",
+                          fontSize: '1.45rem',
+                          color: primaryBrandColor,
+                          marginBottom: 2,
+                          paddingLeft: 8
+                        }}
+                      >
+                        {schoolName.split(' ')[0]} Bursar
+                      </div>
+                      <div style={{ width: 190, height: 1.5, background: '#334155', marginBottom: 6 }} />
+                      <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>
+                        {bursarTitle}
+                      </div>
+                      <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                        Authorized Institutional Signatory
+                      </div>
+                    </div>
+
+                    {/* Official School Stamp / Seal */}
+                    <div
+                      style={{
+                        width: 96,
+                        height: 96,
+                        border: `3px double ${primaryBrandColor}`,
+                        borderRadius: '50%',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: primaryBrandColor,
+                        transform: 'rotate(-8deg)',
+                        opacity: 0.88,
+                        textAlign: 'center',
+                        padding: 6,
+                        userSelect: 'none'
+                      }}
+                    >
+                      <span style={{ fontSize: '0.46rem', fontWeight: 900, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+                        {schoolName.slice(0, 22)}
+                      </span>
+                      <span style={{ fontSize: '0.62rem', fontWeight: 900, margin: '2px 0', borderTop: `1px solid ${primaryBrandColor}`, borderBottom: `1px solid ${primaryBrandColor}`, padding: '1px 4px' }}>
+                        BURSAR OFFICE
+                      </span>
+                      <span style={{ fontSize: '0.46rem', fontWeight: 800 }}>
+                        {new Date(selectedInvoice.createdAt).toLocaleDateString()}
+                      </span>
+                    </div>
+
+                    {/* Verification Block */}
+                    <div style={{ textAlign: 'right', fontSize: '0.72rem', color: '#64748b' }}>
+                      <div style={{ fontWeight: 800, color: '#334155' }}>
+                        <i className="fas fa-shield-alt" style={{ color: primaryBrandColor, marginRight: 4 }}></i>
+                        VERIFIED SCHOOL DOCUMENT
+                      </div>
+                      <div>Ref: {selectedInvoice.invoiceNumber}</div>
+                      <div>Generated: {new Date().toLocaleDateString()}</div>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div style={{ margin: '16px 0', fontSize: '0.9rem' }}>
-                <div>Billed To: <strong>{data?.student.name}</strong> ({data?.student.studentId})</div>
-                <div>Class: <strong>{data?.student.className}</strong></div>
-                <div>Due Date: <strong>{new Date(selectedInvoice.dueDate).toLocaleDateString()}</strong></div>
-              </div>
-
-              <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 16 }}>
-                <thead>
-                  <tr style={{ background: '#e2e8f0', textAlign: 'left', fontSize: '0.85rem' }}>
-                    <th style={{ padding: 8 }}>Item Description</th>
-                    <th style={{ padding: 8, textAlign: 'right' }}>Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td style={{ padding: 10, borderBottom: '1px solid #e2e8f0' }}>{selectedInvoice.description}</td>
-                    <td style={{ padding: 10, textAlign: 'right', fontWeight: 700, borderBottom: '1px solid #e2e8f0' }}>
-                      {data?.currencySymbol}{selectedInvoice.amount.toFixed(2)}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16, fontSize: '1rem', fontWeight: 800 }}>
-                <span>Balance Due: &nbsp;</span>
-                <span style={{ color: selectedInvoice.balance > 0 ? '#dc2626' : '#16a34a' }}>
-                  {data?.currencySymbol}{selectedInvoice.balance.toFixed(2)}
+              {/* Modal Footer */}
+              <div
+                className="portal-modal-footer"
+                style={{
+                  padding: '14px 24px',
+                  borderTop: '1px solid #e2e8f0',
+                  background: '#ffffff',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 12
+                }}
+              >
+                <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                  Includes official school letterhead, fee breakdown, and bursar seal.
                 </span>
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <button className="portal-btn-secondary" onClick={() => setSelectedInvoice(null)}>
+                    Close
+                  </button>
+                  <button
+                    className="portal-btn-primary"
+                    onClick={handleDownloadInvoicePdf}
+                    disabled={isDownloadingPdf}
+                    style={{ gap: 8, fontWeight: 800 }}
+                  >
+                    <i className={`fas ${isDownloadingPdf ? 'fa-spinner fa-spin' : 'fa-file-download'}`}></i>
+                    {isDownloadingPdf ? 'Generating PDF...' : 'Download Invoice'}
+                  </button>
+                </div>
               </div>
-            </div>
-            <div className="portal-modal-footer">
-              <button className="portal-btn-secondary" onClick={() => setSelectedInvoice(null)}>Close</button>
-              <button className="portal-btn-primary" onClick={() => window.print()}><i className="fas fa-print"></i> Print</button>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ── MODAL 5: RECEIPT VIEWER ── */}
       {selectedReceipt && (

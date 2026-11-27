@@ -921,3 +921,97 @@
     color: white;
 }
 
+
+/* Responsive Mobile Enhancements */
+@media (max-width: 640px) {
+  .assignments-container {
+    padding: 0.75rem;
+  }
+  .assignment-tabs-bar {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    gap: 4px;
+    padding-bottom: 2px;
+    margin-top: 1rem;
+  }
+  .assignment-tabs-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .assignment-tab-btn {
+    padding: 8px 12px;
+    font-size: 0.8rem;
+    flex: 0 0 auto;
+    gap: 6px;
+  }
+  .assignments-filter-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-top: 0.75rem;
+  }
+  .assignment-search-box {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+  .assignments-filter-row select {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .assignments-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+  .assignment-card {
+    padding: 1.1rem;
+  }
+  .assignment-title {
+    font-size: 1.05rem;
+    margin-bottom: 0.75rem;
+  }
+  .modal-overlay {
+    padding: 8px;
+  }
+  .assignment-modal {
+    max-height: 95vh;
+    border-radius: 14px;
+  }
+  .modal-scroll-area {
+    padding: 1.25rem 1rem;
+  }
+  .close-modal {
+    top: 1rem;
+    right: 1rem;
+    font-size: 1.5rem;
+  }
+}
+
+
+/* Assignment Modal Header Fix */
+.assignment-modal-header {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 0 1rem 0 !important;
+    border-bottom: 1px solid #f1f5f9 !important;
+    margin-bottom: 1.25rem !important;
+    border-radius: 0 !important;
+}
+
+.assignment-modal-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.assignment-modal-title {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.25;
+}

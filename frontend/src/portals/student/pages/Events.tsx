@@ -26,6 +26,22 @@ export default function StudentEvents() {
 
   return (
     <>
+      <style>{`
+        .student-events-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+          gap: 20px;
+        }
+        @media (max-width: 640px) {
+          .student-events-grid {
+            grid-template-columns: 1fr !important;
+            gap: 14px !important;
+          }
+          .student-event-card-body {
+            padding: 16px 14px !important;
+          }
+        }
+      `}</style>
       <div className="portal-page-header">
         <h1>Events Noticeboard</h1>
         <p>Upcoming school events, calendar notices, and activities.</p>
@@ -42,10 +58,10 @@ export default function StudentEvents() {
           <p style={{ margin: 0 }}>There are currently no events posted on the school noticeboard.</p>
         </div>
       ) : (
-        <div className="portal-grid-3">
+        <div className="student-events-grid">
           {events.map((e) => (
             <div key={e.id} className="portal-card" style={{ marginBottom: 0, borderTop: `4px solid ${primaryColor}` }}>
-              <div className="portal-card-body" style={{ padding: 24 }}>
+              <div className="portal-card-body student-event-card-body" style={{ padding: 24 }}>
                 <span className="portal-badge info" style={{ marginBottom: 10, display: 'inline-block' }}>School Notice</span>
                 <h3 style={{ margin: '0 0 10px', fontSize: '1rem', fontWeight: 800 }}>{e.title}</h3>
                 <p style={{ margin: '0 0 14px', fontSize: '0.85rem', color: '#4a5568', lineHeight: 1.5 }}>{e.content}</p>

@@ -80,7 +80,7 @@ export default function Sports() {
               <p style={{ color: '#94a3b8', fontSize: '0.95rem', marginTop: '8px' }}>An administrator can add sports from the admin portal.</p>
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: '30px', alignItems: 'start' }}>
+            <div className="sports-layout-grid">
               {/* Sidebar — Sport Tabs */}
               <div style={{ background: 'white', borderRadius: '16px', border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.03)' }}>
                 <div style={{ background: '#1e3a8a', padding: '20px', color: 'white' }}>
@@ -130,7 +130,7 @@ export default function Sports() {
               {activeSport && (
                 <div style={{ background: 'white', borderRadius: '16px', border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.03)' }}>
                   {/* Sport Header */}
-                  <div style={{ background: 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)', padding: '35px 40px', color: 'white', display: 'flex', alignItems: 'center', gap: '20px' }}>
+                  <div style={{ background: 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)', padding: 'clamp(20px, 4vw, 35px) clamp(18px, 4vw, 40px)', color: 'white', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
                     <div style={{ width: '70px', height: '70px', borderRadius: '50%', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '28px', overflow: 'hidden' }}>
                       {activeSport.icon ? (
                         <img 
@@ -152,7 +152,7 @@ export default function Sports() {
                     </div>
                   </div>
 
-                  <div style={{ padding: '40px' }}>
+                  <div style={{ padding: 'clamp(20px, 4vw, 40px)' }}>
                     {activeSport.description && (
                       <p style={{ fontSize: '1.05rem', color: '#475569', lineHeight: 1.7, marginBottom: '30px', borderBottom: '1px solid #f1f5f9', paddingBottom: '25px' }}>
                         {activeSport.description}

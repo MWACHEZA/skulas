@@ -98,6 +98,13 @@ export function getModuleAccess(user: any, module: string): ModuleAccessResult {
     }
   }
 
+  // Default sports access: Teachers and Students get view/request access
+  if (module === 'sports') {
+    if (['TEACHER', 'STUDENT'].includes(primaryRole)) {
+      return { level: 'request_only', actingAs: primaryRole };
+    }
+  }
+
   return { level: 'none' };
 }
 

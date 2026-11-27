@@ -108,7 +108,43 @@ export default function StudentUniforms() {
   });
 
   return (
-    <div className="portal-container" style={{ maxWidth: 1300, margin: '0 auto', paddingBottom: 40 }}>
+    <div className="portal-container" style={{ maxWidth: 1300, margin: '0 auto', padding: 'clamp(12px, 3.5vw, 24px)', paddingBottom: 40 }}>
+      <style>{`
+        .uniform-nav-tabs {
+          display: flex;
+          gap: 8px;
+          border-bottom: 1px solid #e2e8f0;
+          padding-bottom: 10px;
+          margin-bottom: 24px;
+          overflow-x: auto;
+          scrollbar-width: none;
+          -webkit-overflow-scrolling: touch;
+          flex-wrap: nowrap !important;
+        }
+        .uniform-nav-tabs::-webkit-scrollbar {
+          display: none;
+        }
+        .uniform-nav-tabs button {
+          flex-shrink: 0;
+          white-space: nowrap;
+        }
+        .uniform-category-pills {
+          display: flex;
+          gap: 8px;
+          margin-bottom: 20px;
+          overflow-x: auto;
+          scrollbar-width: none;
+          -webkit-overflow-scrolling: touch;
+          flex-wrap: nowrap !important;
+        }
+        .uniform-category-pills::-webkit-scrollbar {
+          display: none;
+        }
+        .uniform-category-pills button {
+          flex-shrink: 0;
+          white-space: nowrap;
+        }
+      `}</style>
       {/* Header */}
       <div className="portal-page-header" style={{ marginBottom: 20 }}>
         <div>
@@ -122,13 +158,7 @@ export default function StudentUniforms() {
       </div>
 
       {/* Navigation Tabs */}
-      <div style={{
-        display: 'flex',
-        gap: 8,
-        borderBottom: '1px solid #e2e8f0',
-        paddingBottom: 10,
-        marginBottom: 24
-      }}>
+      <div className="uniform-nav-tabs">
         <button
           onClick={() => setActiveTab('catalog')}
           style={{
@@ -180,7 +210,7 @@ export default function StudentUniforms() {
       {activeTab === 'catalog' && (
         <>
           {/* Category Filter Pills */}
-          <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
+          <div className="uniform-category-pills">
             {categories.map(cat => (
               <button
                 key={cat}
@@ -214,7 +244,7 @@ export default function StudentUniforms() {
           ) : (
             <div style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))',
               gap: 20
             }}>
               {filteredItems.map(item => (
@@ -330,8 +360,8 @@ export default function StudentUniforms() {
             Use these body measurements to select the best fit before requesting uniforms from the school store.
           </p>
 
-          <div style={{ overflowX: 'auto' }}>
-            <table className="portal-table" style={{ width: '100%' }}>
+          <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <table className="portal-table" style={{ width: '100%', minWidth: 500 }}>
               <thead>
                 <tr>
                   <th>Size</th>
@@ -398,7 +428,9 @@ export default function StudentUniforms() {
                   padding: '12px 16px',
                   background: '#f8fafc',
                   borderRadius: 10,
-                  border: '1px solid #e2e8f0'
+                  border: '1px solid #e2e8f0',
+                  flexWrap: 'wrap',
+                  gap: 8
                 }}>
                   <div>
                     <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#1e293b' }}>

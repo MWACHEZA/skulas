@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
+import TurnstileWidget from '../../components/shared/TurnstileWidget';
+import { PolicyConsentCheckbox } from '../../components/shared';
 import '../../styles/registration.css';
 
 const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
@@ -40,9 +42,13 @@ export default function TeacherRegister() {
   const { showToast } = useToast();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [schoolData, setSchoolData] = useState<SchoolData | null>(null);
   const [verifying, setVerifying] = useState(false);
+  const [isSchoolLocked, setIsSchoolLocked] = useState(false);
 
   // States to track document filenames
   const [idDocName, setIdDocName] = useState('');
@@ -103,7 +109,9 @@ export default function TeacherRegister() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const urlSchoolCode = params.get('school') || params.get('code') || localStorage.getItem('last_school_code');
+    const explicitUrlCode = params.get('school') || params.get('code');
+    const urlSchoolCode = explicitUrlCode || localStorage.getItem('last_school_code');
+    if (explicitUrlCode) setIsSchoolLocked(true);
     if (urlSchoolCode) {
       const codeUpper = urlSchoolCode.trim().toUpperCase();
       setFormData((prev) => ({ ...prev, schoolCode: codeUpper }));
@@ -120,6 +128,7 @@ export default function TeacherRegister() {
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
+    if (name === 'schoolCode' && isSchoolLocked) return;
     if (name === 'schoolCode') {
       localStorage.setItem('last_school_code', value.toUpperCase());
     }
@@ -231,6 +240,8 @@ export default function TeacherRegister() {
       return;
     }
 
+    if (!termsAccepted) { showToast('You must accept the Terms of Service and Privacy Policy to register.', 'warning'); return; }
+    if (!turnstileToken) { showToast('Please complete the security verification challenge.', 'warning'); return; }
     setLoading(true);
     try {
       const payload = {
@@ -240,11 +251,15 @@ export default function TeacherRegister() {
         avatar: avatarPreview,
         subjects: selectedSubjects.join(', '),
         ...docs,
+        turnstileToken,
+        termsAccepted: true,
       };
       await api.post('/api/auth/register-user', payload);
       showToast('Teacher account created successfully! Welcome to the faculty.', 'success');
       navigate('/teacher/login');
     } catch (err) {
+      setTurnstileToken('');
+      setTurnstileResetKey(k => k + 1);
       const error = err as { response?: { data?: { error?: string } } };
       showToast(error.response?.data?.error || 'Registration failed. Please check your details and try again.', 'error');
     } finally {
@@ -270,7 +285,7 @@ export default function TeacherRegister() {
           <p>Create your faculty portal account</p>
         </div>
 
-        <div className="steps-bar flex-wrap gap-2">
+        <div className="steps-bar">
           {STEP_LABELS.map((label, idx) => {
             const stepNum = idx + 1;
             return (
@@ -328,7 +343,17 @@ export default function TeacherRegister() {
                   </div>
                   <div>
                     <label className="text-xs font-bold text-slate-600 block">Profile Photo (Max 20MB)</label>
-                    <input type="file" id="avatar-input" accept="image/*" onChange={(e) => handleFileChange(e, 'avatar')} className="text-xs" />
+                    <div style={{ marginTop: 6 }}>
+                      <button
+                        type="button"
+                        onClick={() => document.getElementById('avatar-input')?.click()}
+                        className="portal-btn-secondary"
+                        style={{ padding: '6px 12px', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                      >
+                        <i className="fas fa-upload" /> {avatarPreview ? 'Change Photo' : 'Upload Photo'}
+                      </button>
+                      <input type="file" id="avatar-input" accept="image/*" onChange={(e) => handleFileChange(e, 'avatar')} style={{ display: 'none' }} />
+                    </div>
                   </div>
                 </div>
 
@@ -464,6 +489,8 @@ export default function TeacherRegister() {
                   )}
                 </div>
 
+<PolicyConsentCheckbox checked={termsAccepted} onChange={setTermsAccepted} />
+                <TurnstileWidget onVerify={setTurnstileToken} resetKey={turnstileResetKey} />
                 <div className="btn-row">
                   <button type="button" className="btn-prev" onClick={prevStep}><i className="fas fa-arrow-left"></i> Back</button>
                   <button type="button" className="btn-next" onClick={nextStep}>Next <i className="fas fa-arrow-right"></i></button>

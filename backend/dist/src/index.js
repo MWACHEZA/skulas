@@ -4,6 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 require("dotenv/config");
+const dns_1 = __importDefault(require("dns"));
+dns_1.default.setDefaultResultOrder('ipv4first');
 const express_1 = __importDefault(require("express"));
 const cors_1 = __importDefault(require("cors"));
 const morgan_1 = __importDefault(require("morgan"));
@@ -65,7 +67,6 @@ const courses_1 = __importDefault(require("./api/courses"));
 const study_materials_1 = __importDefault(require("./api/study-materials"));
 const payslips_1 = __importDefault(require("./api/payslips"));
 const announcements_1 = __importDefault(require("./api/announcements"));
-const messages_1 = __importDefault(require("./api/messages"));
 const meeting_minutes_1 = __importDefault(require("./api/meeting-minutes"));
 const reception_1 = __importDefault(require("./api/reception"));
 const website_settings_1 = __importDefault(require("./api/website-settings"));
@@ -94,7 +95,12 @@ const fiscal_1 = __importDefault(require("./api/fiscal"));
 const tills_1 = __importDefault(require("./api/tills"));
 const credit_notes_1 = __importDefault(require("./api/credit-notes"));
 const compliance_1 = __importDefault(require("./api/compliance"));
+const client_ip_1 = require("./lib/client-ip");
 const app = (0, express_1.default)();
+const trustProxy = (0, client_ip_1.resolveTrustProxySetting)();
+if (trustProxy !== false) {
+    app.set('trust proxy', trustProxy);
+}
 const port = process.env.PORT || 5000;
 // Middleware
 app.use((0, helmet_1.default)({
@@ -124,8 +130,10 @@ const rate_limit_1 = require("./middleware/rate-limit");
 const audit_2 = require("./middleware/audit");
 const notification_worker_1 = require("./jobs/notification-worker");
 const library_reminder_job_1 = require("./jobs/library-reminder-job");
+const login_attempts_cleanup_job_1 = require("./jobs/login-attempts-cleanup-job");
 notification_worker_1.notificationWorker.start();
 library_reminder_job_1.libraryReminderWorker.start();
+login_attempts_cleanup_job_1.loginAttemptsCleanupWorker.start();
 app.use(rate_limit_1.globalLimiter);
 app.use(rate_limit_1.mutationLimiter);
 app.use(audit_2.auditMiddleware);
@@ -204,7 +212,6 @@ app.use('/api/funding', funding_1.default);
 const sports_extended_1 = __importDefault(require("./api/sports-extended"));
 app.use('/api/announcements', announcements_1.default);
 app.use('/api/sports-extended', sports_extended_1.default);
-app.use('/api/messages', messages_1.default);
 app.use('/api/meeting-minutes', meeting_minutes_1.default);
 app.use('/api/farm', farm_1.default);
 app.use('/api/dining-hall', dining_hall_1.default);
@@ -241,6 +248,8 @@ app.use('/api/qr', qr_1.default);
 app.use('/api', qr_1.default);
 const payments_1 = __importDefault(require("./api/payments"));
 app.use('/api/payments', payments_1.default);
+const alumni_1 = __importDefault(require("./api/alumni"));
+app.use('/api/alumni', alumni_1.default);
 // Health check endpoint
 app.get('/api/health', (req, res) => {
     res.status(200).send('OK');

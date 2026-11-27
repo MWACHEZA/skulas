@@ -61,10 +61,10 @@ export default function ClinicWellnessPage() {
   );
 
   return (
-    <div className="portal-container" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
+    <div className="portal-container" style={{ padding: '16px 12px', maxWidth: '1400px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       {/* Header */}
       <div className="portal-page-header" style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 10 }}>
+        <h1 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <i className="fas fa-heartbeat" style={{ color: 'var(--portal-primary, #4f46e5)' }} />
           Preventative Care & Wellness
         </h1>
@@ -74,7 +74,7 @@ export default function ClinicWellnessPage() {
       </div>
 
       {/* Tabs */}
-      <div className="portal-tabs" style={{ display: 'flex', gap: 8, borderBottom: '1px solid #e2e8f0', marginBottom: 20 }}>
+      <div className="portal-tabs portal-scroll-tabs" style={{ borderBottom: '1px solid #e2e8f0', marginBottom: 20, paddingBottom: 4 }}>
         <button
           onClick={() => handleTabChange('appointments')}
           style={{
@@ -127,8 +127,8 @@ export default function ClinicWellnessPage() {
 
       {/* TAB 1: Appointments */}
       {activeTab === 'appointments' && (
-        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 24 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: '20px 16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
             <h2 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#1e293b' }}>Wellness & Screening Appointments</h2>
             <button
               onClick={loadData}
@@ -148,10 +148,11 @@ export default function ClinicWellnessPage() {
               <p>No wellness appointments scheduled.</p>
             </div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
+            <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+              <div className="portal-table-scroll-hint"><i className="fas fa-arrows-left-right" /> Swipe table horizontally</div>
+              <PaginatedTable style={{ width: '100%', minWidth: 700, borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
                 <thead>
-                  <tr style={{ borderBottom: '2px solid #f1f5f9', color: '#475569' }}>
+                  <tr style={{ borderBottom: '2px solid #f1f5f9', color: '#475569', whiteSpace: 'nowrap' }}>
                     <th style={{ padding: '12px 16px' }}>Student / Staff</th>
                     <th style={{ padding: '12px 16px' }}>Appointment Type</th>
                     <th style={{ padding: '12px 16px' }}>Scheduled Date</th>
@@ -164,7 +165,7 @@ export default function ClinicWellnessPage() {
                     <tr key={app.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                       <td style={{ padding: '12px 16px', fontWeight: 600 }}>{app.user?.name || 'Student'}</td>
                       <td style={{ padding: '12px 16px', color: '#4f46e5', fontWeight: 500 }}>{app.type || 'Routine Checkup'}</td>
-                      <td style={{ padding: '12px 16px', color: '#475569' }}>
+                      <td style={{ padding: '12px 16px', color: '#475569', whiteSpace: 'nowrap' }}>
                         {new Date(app.date).toLocaleDateString()} {new Date(app.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </td>
                       <td style={{ padding: '12px 16px', maxWidth: '300px' }}>{app.reason || 'Annual Health Screening'}</td>
@@ -191,8 +192,8 @@ export default function ClinicWellnessPage() {
 
       {/* TAB 2: Vaccines & Immunization Register */}
       {activeTab === 'vaccines' && (
-        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 24 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: '20px 16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
             <div>
               <h2 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#1e293b' }}>Immunization Register & Ministry Compliance</h2>
               <p style={{ color: '#64748b', fontSize: '0.85rem', marginTop: 4 }}>
@@ -217,10 +218,11 @@ export default function ClinicWellnessPage() {
               <p>No immunization doses logged yet.</p>
             </div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <PaginatedTable style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
+            <div style={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}>
+              <div className="portal-table-scroll-hint"><i className="fas fa-arrows-left-right" /> Swipe table horizontally</div>
+              <PaginatedTable style={{ width: '100%', minWidth: 700, borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
                 <thead>
-                  <tr style={{ borderBottom: '2px solid #f1f5f9', color: '#475569' }}>
+                  <tr style={{ borderBottom: '2px solid #f1f5f9', color: '#475569', whiteSpace: 'nowrap' }}>
                     <th style={{ padding: '12px 16px' }}>Student Name</th>
                     <th style={{ padding: '12px 16px' }}>Vaccine</th>
                     <th style={{ padding: '12px 16px' }}>Dose Number</th>
@@ -235,7 +237,7 @@ export default function ClinicWellnessPage() {
                       <td style={{ padding: '12px 16px', fontWeight: 600 }}>{vac.user?.name || 'Student'}</td>
                       <td style={{ padding: '12px 16px', color: '#1e40af', fontWeight: 600 }}>{vac.vaccineName}</td>
                       <td style={{ padding: '12px 16px' }}>Dose #{vac.doseNumber || 1}</td>
-                      <td style={{ padding: '12px 16px', color: '#475569' }}>
+                      <td style={{ padding: '12px 16px', color: '#475569', whiteSpace: 'nowrap' }}>
                         {new Date(vac.date).toLocaleDateString()}
                       </td>
                       <td style={{ padding: '12px 16px', fontFamily: 'monospace' }}>{vac.batchNumber || 'N/A'}</td>
