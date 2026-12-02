@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import api from '../../../lib/api';
 import { useToast } from '../../../context/ToastContext';
 import { SkeletonLoader, PaginatedTable } from '../../../components/shared';
+import { printSafeDocument, escapeHtml } from '../../../utils/printDocument';
 
 interface Leave {
   id: string;
@@ -95,47 +96,28 @@ export default function AncillaryHRServices() {
   };
 
   const handleDownloadPayslip = (payslip: Payslip) => {
-    const html = `<!DOCTYPE html>
-<html>
-<head>
-  <title>Payslip - ${payslip.period}</title>
-  <style>
-    body { font-family: Arial, sans-serif; max-width: 700px; margin: 40px auto; color: #1a202c; }
-    .header { text-align: center; margin-bottom: 30px; border-bottom: 3px solid #2d3748; padding-bottom: 20px; }
-    .header h1 { margin: 0; font-size: 1.8rem; color: #2d3748; }
-    .header p { margin: 4px 0; color: #718096; }
-    h2 { background: #f7fafc; padding: 10px 16px; border-left: 4px solid #3182ce; margin: 24px 0 12px; }
-    .row { display: flex; justify-content: space-between; padding: 8px 16px; border-bottom: 1px solid #f1f5f9; }
-    .row.total { font-weight: bold; font-size: 1.1rem; background: #ebf8ff; }
-    .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; background: #c6f6d5; color: #276749; font-size: 0.85rem; }
-    @media print { body { margin: 0; } }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <h1>Payslip</h1>
-    <p>Period: <strong>${payslip.period}</strong></p>
-    <p>Generated: ${new Date().toLocaleDateString()}</p>
-    <span class="badge">OFFICIAL PAYSLIP</span>
-  </div>
-  <h2>Earnings</h2>
-  <div class="row"><span>Basic Salary</span><span>$${(payslip.basicSalary || 0).toFixed(2)}</span></div>
-  <div class="row"><span>Gross Salary</span><span>$${(payslip.grossSalary || 0).toFixed(2)}</span></div>
-  <h2>Deductions</h2>
-  <div class="row"><span>Total Deductions</span><span>-$${(payslip.deductions || 0).toFixed(2)}</span></div>
-  <h2>Net Pay</h2>
-  <div class="row total"><span>Net Salary (Take-Home)</span><span>$${(payslip.netSalary || 0).toFixed(2)}</span></div>
-</body>
-</html>`;
-
-    const win = window.open('', '_blank');
-    if (win) {
-      win.document.write(html);
-      win.document.close();
-      win.focus();
-      setTimeout(() => win.print(), 500);
-    }
-    showToast('Payslip ready to print/download', 'success');
+    const bodyHtml = `
+      <div class="doc-header" style="text-align:center;">
+        <h1 style="font-size:20px;">OFFICIAL PAYSLIP</h1>
+        <p class="doc-meta">Period: <strong>${escapeHtml(payslip.period)}</strong> &bull; Generated: ${escapeHtml(new Date().toLocaleDateString())}</p>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Description</th><th class="num">Amount (USD)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Basic Salary</td><td class="num">$${(payslip.basicSalary || 0).toFixed(2)}</td></tr>
+          <tr><td>Gross Salary</td><td class="num">$${(payslip.grossSalary || 0).toFixed(2)}</td></tr>
+          <tr><td>Total Deductions</td><td class="num">-$${(payslip.deductions || 0).toFixed(2)}</td></tr>
+          <tr class="keep-together" style="font-weight:700;background:#f8fafc;">
+            <td>Net Salary (Take-Home)</td>
+            <td class="num">$${(payslip.netSalary || 0).toFixed(2)}</td>
+          </tr>
+        </tbody>
+      </table>
+    `;
+    printSafeDocument({ title: `Payslip - ${payslip.period}`, bodyHtml });
+    showToast('Payslip ready to print/save as PDF', 'success');
   };
 
   const getStatusColor = (status: string) => {

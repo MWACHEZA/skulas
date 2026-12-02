@@ -4,6 +4,7 @@ import api from '../../../lib/api';
 import { useToast } from '../../../context/ToastContext';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useTerminology } from '../../../hooks/useTerminology';
+import { printSafeTable } from '../../../utils/printDocument';
 import '../../../styles/portal.css';
 
 interface SchoolClass {
@@ -367,69 +368,33 @@ export default function ClassMigration() {
 
   // Export functions
   const handlePrint = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
     const sourceClass = classes.find((c) => c.id === sourceClassId);
-    const rows = students
-      .map((s) => {
-        const dec = decisions[s.id];
-        const tgtClass = classes.find((c) => c.id === dec?.targetClassId);
-        return `
-      <tr>
-        <td style="border: 1px solid #e2e8f0; padding: 10px; font-family: monospace;">${s.studentId}</td>
-        <td style="border: 1px solid #e2e8f0; padding: 10px; font-weight: bold;">${s.name}</td>
-        <td style="border: 1px solid #e2e8f0; padding: 10px;">${s.standing}</td>
-        <td style="border: 1px solid #e2e8f0; padding: 10px; font-weight: bold;">${dec?.action || 'PROMOTE'}</td>
-        <td style="border: 1px solid #e2e8f0; padding: 10px;">${
-          dec?.action === 'GRADUATE' ? 'Alumni Association' : tgtClass ? tgtClass.name : 'N/A'
-        }</td>
-        <td style="border: 1px solid #e2e8f0; padding: 10px;">$${s.outstandingBalance.toFixed(2)}</td>
-      </tr>
-    `;
-      })
-      .join('');
+    const rows = students.map((s) => {
+      const dec = decisions[s.id];
+      const tgtClass = classes.find((c) => c.id === dec?.targetClassId);
+      return [
+        s.studentId,
+        s.name,
+        s.standing,
+        dec?.action || 'PROMOTE',
+        dec?.action === 'GRADUATE' ? 'Alumni Association' : tgtClass ? tgtClass.name : 'N/A',
+        `$${s.outstandingBalance.toFixed(2)}`,
+      ];
+    });
 
-    printWindow.document.write(`
-      <html>
-        <head>
-          <title>Class Migration Manifest - ${sourceClass?.name || 'Class'}</title>
-          <style>
-            body { font-family: 'Inter', system-ui, -apple-system, sans-serif; padding: 40px; color: #1e293b; background: #fff; }
-            h1 { font-size: 1.8rem; font-weight: 900; margin-bottom: 4px; color: #0f172a; }
-            p { font-size: 1rem; color: #64748b; margin-bottom: 24px; }
-            table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-            th { background-color: #f8fafc; border: 1px solid #e2e8f0; padding: 12px 10px; text-align: left; font-weight: 700; font-size: 0.85rem; text-transform: uppercase; color: #475569; }
-            td { font-size: 0.95rem; color: #334155; }
-          </style>
-        </head>
-        <body>
-          <h1>Class Migration Manifest</h1>
-          <p><strong>Source Registry:</strong> ${sourceClass?.name || 'N/A'} &bull; <strong>Target Academic Year:</strong> ${targetAcademicYear} Term ${targetTerm}</p>
-          <table>
-            <thead>
-              <tr>
-                <th>Student ID</th>
-                <th>Name</th>
-                <th>Standing</th>
-                <th>Action</th>
-                <th>Destination</th>
-                <th>Debt Carried Over</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${rows}
-            </tbody>
-          </table>
-          <script>
-            window.onload = function() {
-              window.print();
-              window.close();
-            }
-          </script>
-        </body>
-      </html>
-    `);
-    printWindow.document.close();
+    printSafeTable({
+      title: `Class Migration Manifest — ${sourceClass?.name || 'Class'}`,
+      subtitle: `Source Registry: ${sourceClass?.name || 'N/A'} | Target Academic Year: ${targetAcademicYear} Term ${targetTerm}`,
+      columns: [
+        { header: 'Student ID' },
+        { header: 'Name' },
+        { header: 'Standing' },
+        { header: 'Action' },
+        { header: 'Destination' },
+        { header: 'Debt Carried Over', align: 'right' },
+      ],
+      rows,
+    });
   };
 
   const handleExportExcel = () => {

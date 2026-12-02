@@ -972,7 +972,7 @@ export default function AdminApplications() {
                                   <a
                                     href={`${BASE_URL}/api/storage/media/${doc.url}`}
                                     target="_blank"
-                                    rel="noreferrer"
+                                    rel="noopener noreferrer"
                                     style={{ background: '#fff', border: '1px solid #cbd5e1', color: '#334155', borderRadius: 6, padding: '4px 10px', fontSize: '0.74rem', fontWeight: 700, textDecoration: 'none' }}
                                   >
                                     View

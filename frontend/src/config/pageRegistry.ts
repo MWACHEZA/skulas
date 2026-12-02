@@ -23,7 +23,7 @@ export interface PageDefinition {
   showTour?: boolean;
 }
 
-export type CanonicalGroupId = 
+export type CanonicalGroupId =
   | 'PEOPLE_ENROLLMENT'
   | 'ACADEMICS'
   | 'STUDENT_LIFE'
@@ -158,52 +158,19 @@ export const PAGE_REGISTRY: PageDefinition[] = [
   {
     id: 'admin-finance-billing',
     label: 'Fees & Billing',
-    route: '/admin/finance/billing',
+    route: '/admin/finance',
     group: 'FINANCE_BILLING',
     icon: 'fas fa-receipt',
     permissionKey: PERMISSIONS.FINANCE_FEES_BILLING,
     portalVisibility: ['admin'],
     tabs: [
-      { id: 'invoices', label: 'Invoices' },
-      { id: 'receipts', label: 'Receipts' },
-      { id: 'ledgers', label: 'Student Ledgers' }
+      { id: 'overview', label: 'Overview' },
+      { id: 'billing', label: 'Billing & Invoices' },
+      { id: 'fee-groups', label: 'Fee Groups & Structure' },
+      { id: 'payment-plans', label: 'Payment Plans' },
+      { id: 'wallets', label: 'Tuckshop & Canteen', module: 'tuckshop' }
     ],
-    searchKeywords: ['invoices', 'receipts', 'student ledgers', 'billing', 'payments', 'statements']
-  },
-  {
-    id: 'admin-fee-groups',
-    label: 'Fee Groups & Structure',
-    route: '/admin/fee-groups',
-    group: 'FINANCE_BILLING',
-    icon: 'fas fa-layer-group',
-    permissionKey: PERMISSIONS.FINANCE_FEES_BILLING,
-    portalVisibility: ['admin'],
-    searchKeywords: ['fee groups', 'fee structure', 'tuition', 'levy', 'class fees', 'term billing', 'amounts']
-  },
-  {
-    id: 'admin-finance-payment-plans',
-    label: 'Payment Plans',
-    route: '/admin/finance/payment-plans',
-    group: 'FINANCE_BILLING',
-    icon: 'fas fa-calendar-check',
-    permissionKey: PERMISSIONS.FINANCE_FEES_BILLING,
-    portalVisibility: ['admin'],
-    searchKeywords: ['payment agreements', 'milestones', 'installments']
-  },
-  {
-    id: 'admin-finance-wallets',
-    label: 'Tuckshop & Canteen',
-    route: '/admin/finance/wallets',
-    group: 'FINANCE_BILLING',
-    icon: 'fas fa-cash-register',
-    module: 'tuckshop',
-    permissionKey: PERMISSIONS.FINANCE_FEES_BILLING,
-    portalVisibility: ['admin'],
-    tabs: [
-      { id: 'sales', label: 'Tuckshop Sales' },
-      { id: 'inventory', label: 'Store Inventory' }
-    ],
-    searchKeywords: ['canteen', 'tuckshop', 'groceries', 'pos', 'card', 'cash']
+    searchKeywords: ['invoices', 'receipts', 'student ledgers', 'billing', 'payments', 'statements', 'fee groups', 'payment plans', 'tuckshop']
   },
   {
     id: 'admin-academics-setup',
@@ -216,22 +183,13 @@ export const PAGE_REGISTRY: PageDefinition[] = [
     tabs: [
       { id: 'subjects', label: 'Subjects' },
       { id: 'classes', label: 'Classes & Streams' },
+      { id: 'departments', label: 'Departments' },
       { id: 'enrolments', label: 'Enrolments & Modules' },
       { id: 'lifecycle', label: 'Transfers & Promotions' },
       { id: 'grading', label: 'Grading Scales' },
       { id: 'academic-year', label: 'Academic Calendar' }
     ],
-    searchKeywords: ['curriculum', 'subjects', 'classes', 'streams', 'enrolments', 'transfer', 'promotion', 'graduation', 'grading settings', 'academic calendar', 'terms', 'semesters']
-  },
-  {
-    id: 'admin-departments',
-    label: 'Academic Departments',
-    route: '/admin/departments',
-    group: 'ACADEMICS',
-    icon: 'fas fa-sitemap',
-    permissionKey: PERMISSIONS.ACADEMICS_SUBJECTS_MANAGE,
-    portalVisibility: ['admin'],
-    searchKeywords: ['departments', 'hod', 'faculty', 'subject departments', 'academic departments']
+    searchKeywords: ['curriculum', 'subjects', 'classes', 'streams', 'departments', 'hod', 'enrolments', 'transfer', 'promotion', 'graduation', 'grading settings', 'academic calendar', 'terms', 'semesters']
   },
   {
     id: 'admin-academics-marks',
@@ -246,17 +204,7 @@ export const PAGE_REGISTRY: PageDefinition[] = [
       { id: 'reports', label: 'Academic Reports' },
       { id: 'assignments', label: 'Homework & Assignments' }
     ],
-    searchKeywords: ['marks entry', 'report cards', 'scores', 'transcripts', 'terminal reports']
-  },
-  {
-    id: 'admin-assignments',
-    label: 'Homework & Assignments',
-    route: '/admin/assignments',
-    group: 'ACADEMICS',
-    icon: 'fas fa-tasks',
-    permissionKey: PERMISSIONS.ACADEMICS_MARKS_ENTRY,
-    portalVisibility: ['admin'],
-    searchKeywords: ['assignments', 'homework', 'tasks', 'submissions', 'grading', 'classwork', 'projects']
+    searchKeywords: ['marks entry', 'report cards', 'scores', 'transcripts', 'terminal reports', 'assignments', 'homework']
   },
   {
     id: 'admin-textbooks',
@@ -637,22 +585,11 @@ export const PAGE_REGISTRY: PageDefinition[] = [
     tabs: [
       { id: 'billing', label: 'Fee Billing' },
       { id: 'invoices', label: 'Invoices & Receipts' },
-      { id: 'bulk-invoices', label: 'Bulk Invoicing' },
-      { id: 'ledgers', label: 'Student Ledgers' },
-      { id: 'reminders', label: 'Payment Reminders' },
-      { id: 'payment-methods', label: 'Payment Methods' }
+      { id: 'defaulters', label: 'Debtors & Reminders' },
+      { id: 'fee-groups', label: 'Fee Groups & Structure' },
+      { id: 'payment-plans', label: 'Payment Plans' }
     ],
-    searchKeywords: ['fees', 'billing', 'invoices', 'receipts', 'student ledgers', 'reminders']
-  },
-  {
-    id: 'bursar-fee-groups',
-    label: 'Fee Groups & Structure',
-    route: '/bursar/fee-groups',
-    group: 'FINANCE_BILLING',
-    icon: 'fas fa-layer-group',
-    permissionKey: PERMISSIONS.FINANCE_FEES_BILLING,
-    portalVisibility: ['bursar'],
-    searchKeywords: ['fee groups', 'fee structure', 'tuition', 'levy', 'class fees', 'term billing', 'amounts']
+    searchKeywords: ['fees', 'billing', 'invoices', 'receipts', 'student ledgers', 'reminders', 'debtors', 'fee groups', 'payment plans']
   },
   {
     id: 'bursar-tuckshop',
@@ -669,36 +606,6 @@ export const PAGE_REGISTRY: PageDefinition[] = [
       { id: 'cashup', label: 'Till Sessions & Cash-Up' }
     ],
     searchKeywords: ['tuckshop', 'canteen', 'pos', 'inventory', 'cashup', 'card', 'cash']
-  },
-  {
-    id: 'bursar-payment-plans',
-    label: 'Payment Plans',
-    route: '/bursar/payment-plans',
-    group: 'FINANCE_BILLING',
-    icon: 'fas fa-calendar-check',
-    permissionKey: PERMISSIONS.FINANCE_FEES_BILLING,
-    portalVisibility: ['bursar'],
-    searchKeywords: ['payment agreements', 'installments', 'debt relief']
-  },
-  {
-    id: 'admin-coa',
-    label: 'Chart of Accounts (COA)',
-    route: '/admin/accounts/coa',
-    group: 'FINANCE_BILLING',
-    icon: 'fas fa-sitemap',
-    permissionKey: PERMISSIONS.FINANCE_COA_MANAGE,
-    portalVisibility: ['admin'],
-    searchKeywords: ['coa', 'chart of accounts', 'account codes', 'ledger accounts', 'taxonomy']
-  },
-  {
-    id: 'bursar-coa',
-    label: 'Chart of Accounts (COA)',
-    route: '/bursar/accounts/coa',
-    group: 'FINANCE_BILLING',
-    icon: 'fas fa-sitemap',
-    permissionKey: PERMISSIONS.FINANCE_FEES_VIEW,
-    portalVisibility: ['bursar'],
-    searchKeywords: ['coa', 'chart of accounts', 'account codes', 'ledger accounts', 'taxonomy']
   },
   {
     id: 'admin-gl',

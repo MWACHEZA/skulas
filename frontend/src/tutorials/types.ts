@@ -16,8 +16,8 @@ export type RoleId =
 export type TutorialStatus = 'pending' | 'in_progress' | 'completed' | 'dismissed';
 
 export interface TutorialContext {
-  user: any;
-  school?: any;
+  user: unknown;
+  school?: unknown;
   role: string;
 }
 
@@ -27,6 +27,8 @@ export interface TutorialStep {
   description?: string;
   route: string;
   target?: TourTargetId;
+  whatToDo?: string[];
+  tabsHint?: string[];
   autoCompleteOn?: string;
   skipIf?: (ctx?: TutorialContext) => boolean;
 }

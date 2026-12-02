@@ -1,12 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../context/ToastContext';
-import { applySchoolTheme } from '../../../utils/theme';
+import { applySchoolTheme, checkBrandContrast } from '../../../utils/theme';
 
 interface SystemColorsConfigProps {
   onSaved?: () => void;
 }
+
+interface ApiErrorShape {
+  response?: { data?: { error?: string } };
+}
+
+type SidebarTheme = 'dark' | 'primary' | 'light' | 'slate';
+type HeaderTheme = 'white' | 'slate' | 'primary-tint';
+type InterfaceMode = 'light' | 'dark';
+type TextDirection = 'Left-to-right' | 'Right-to-left';
 
 const PRIMARY_PALETTES = [
   { name: 'Royal Blue', hex: '#2563eb' },
@@ -48,20 +57,16 @@ export default function SystemColorsConfig({ onSaved }: SystemColorsConfigProps)
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    fetchColors();
-  }, []);
-
-  const fetchColors = async () => {
+  const fetchColors = useCallback(async () => {
     setLoading(true);
     try {
       const [settingsRes, schoolRes] = await Promise.all([
         api.get('/api/schools/settings').catch(() => ({ data: {} })),
-        api.get('/api/schools/info').catch(() => ({ data: {} }))
+        api.get('/api/schools/me').catch(() => ({ data: {} }))
       ]);
 
       const settings = settingsRes.data || {};
-      const school = schoolRes.data?.school || user?.school || {};
+      const school = schoolRes.data?.school || schoolRes.data || user?.school || {};
       const branding = school.branding || user?.schoolBranding || {};
 
       if (branding.primaryColor) setPrimaryColor(branding.primaryColor);
@@ -77,14 +82,18 @@ export default function SystemColorsConfig({ onSaved }: SystemColorsConfigProps)
     } finally {
       setLoading(false);
     }
-  };
+  }, [user?.school, user?.schoolBranding]);
+
+  useEffect(() => {
+    fetchColors();
+  }, [fetchColors]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
       // 1. Update branding in School model
-      const brandRes = await api.patch('/api/schools/branding', {
+      await api.patch('/api/schools/branding', {
         primaryColor,
         accentColor,
         sidebarTheme,
@@ -109,7 +118,7 @@ export default function SystemColorsConfig({ onSaved }: SystemColorsConfigProps)
           school: {
             ...(user.school || {}),
             branding: {
-              ...((user.school as any)?.branding || {}),
+              ...(user.school?.branding || {}),
               primaryColor,
               accentColor,
               sidebarTheme,
@@ -124,7 +133,7 @@ export default function SystemColorsConfig({ onSaved }: SystemColorsConfigProps)
             sidebarTheme,
             headerTheme,
             mode
-          } as any
+          }
         });
       }
 
@@ -133,8 +142,8 @@ export default function SystemColorsConfig({ onSaved }: SystemColorsConfigProps)
       localStorage.setItem('school_settings_updated', Date.now().toString());
       showToast('System color palette and visual themes saved successfully!', 'success');
       if (onSaved) onSaved();
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to save system colors', 'error');
+    } catch (err) {
+      showToast((err as ApiErrorShape).response?.data?.error || 'Failed to save system colors', 'error');
     } finally {
       setSaving(false);
     }
@@ -217,7 +226,7 @@ export default function SystemColorsConfig({ onSaved }: SystemColorsConfigProps)
           
           {/* Card 1: Primary Brand Color */}
           <div className="portal-card" style={{ background: '#fff', borderRadius: 12, padding: 24, border: '1px solid #e2e8f0' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#1e293b', display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span style={{ width: 14, height: 14, borderRadius: '50%', background: primaryColor, display: 'inline-block' }} />
@@ -228,6 +237,22 @@ export default function SystemColorsConfig({ onSaved }: SystemColorsConfigProps)
                 </p>
               </div>
             </div>
+
+            {(() => {
+              const contrast = checkBrandContrast(primaryColor);
+              if (contrast.meetsAAOnWhite) {
+                return (
+                  <div style={{ marginBottom: 14, padding: '8px 12px', borderRadius: 6, background: 'var(--status-success-bg, #f0fdf4)', border: '1px solid var(--status-success-border, #bbf7d0)', color: 'var(--status-success, #15803d)', fontSize: '12px', fontWeight: 500 }}>
+                    WCAG AA contrast passed ({contrast.contrastOnBrand}:1 button text, {contrast.contrastOnWhite}:1 on white).
+                  </div>
+                );
+              }
+              return (
+                <div role="alert" style={{ marginBottom: 14, padding: '8px 12px', borderRadius: 6, background: 'var(--status-warning-bg, #fffbeb)', border: '1px solid var(--status-warning-border, #fde68a)', color: 'var(--status-warning, #b45309)', fontSize: '12px', fontWeight: 500 }}>
+                  Low contrast warning ({contrast.contrastOnWhite}:1 on white; WCAG AA requires at least 4.5:1). Text on buttons will automatically use {contrast.onBrandHex === '#ffffff' ? 'white' : 'dark slate'} ({contrast.contrastOnBrand}:1), or pick a darker shade for crisper links.
+                </div>
+              );
+            })()}
 
             {/* Custom Input */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
@@ -375,7 +400,7 @@ export default function SystemColorsConfig({ onSaved }: SystemColorsConfigProps)
                 ].map(opt => (
                   <div
                     key={opt.id}
-                    onClick={() => setSidebarTheme(opt.id as any)}
+                    onClick={() => setSidebarTheme(opt.id as SidebarTheme)}
                     style={{
                       border: sidebarTheme === opt.id ? '2px solid #4f46e5' : '1px solid #e2e8f0',
                       borderRadius: 10,
@@ -410,7 +435,7 @@ export default function SystemColorsConfig({ onSaved }: SystemColorsConfigProps)
                 ].map(opt => (
                   <div
                     key={opt.id}
-                    onClick={() => setHeaderTheme(opt.id as any)}
+                    onClick={() => setHeaderTheme(opt.id as HeaderTheme)}
                     style={{
                       border: headerTheme === opt.id ? '2px solid #4f46e5' : '1px solid #e2e8f0',
                       borderRadius: 10,
@@ -433,7 +458,7 @@ export default function SystemColorsConfig({ onSaved }: SystemColorsConfigProps)
                 <select
                   className="portal-input"
                   value={textAlignment}
-                  onChange={e => setTextAlignment(e.target.value as any)}
+                  onChange={e => setTextAlignment(e.target.value as TextDirection)}
                 >
                   <option value="Left-to-right">Left-to-Right (LTR - Standard)</option>
                   <option value="Right-to-left">Right-to-Left (RTL - Arabic/Hebrew)</option>
@@ -445,7 +470,7 @@ export default function SystemColorsConfig({ onSaved }: SystemColorsConfigProps)
                 <select
                   className="portal-input"
                   value={mode}
-                  onChange={e => setMode(e.target.value as any)}
+                  onChange={e => setMode(e.target.value as InterfaceMode)}
                 >
                   <option value="light">Light Mode (Academic Clean)</option>
                   <option value="dark">Dark Theme (Low Light)</option>

@@ -1,7 +1,11 @@
-import React, { useState } from 'react';
-import api from '../../lib/api';
+import React, { useEffect, useState } from 'react';
+import { AlertTriangle, RotateCcw } from 'lucide-react';
+import api, { createIdempotencyKey, getFriendlyApiError } from '../../lib/api';
+import { useAuth } from '../../contexts/AuthContext';
 import FiscalReceiptModal, { type FiscalReceiptData } from './FiscalReceiptModal';
 import { useToast } from '../../context/ToastContext';
+import { Button, FormField, Modal, Select, Textarea } from '../ui';
+import { formatCurrency } from '../../utils/currency';
 
 interface Props {
   isOpen: boolean;
@@ -9,8 +13,18 @@ interface Props {
   journalEntryId: string;
   entryNumber?: string;
   originalAmount?: number;
+  currency?: string;
   onSuccess?: () => void;
 }
+
+const CREDIT_NOTE_REASONS = [
+  'Customer return / refund',
+  'Billing / pricing error',
+  'Duplicate transaction',
+  'Incorrect student account debited',
+  'Damaged / defective goods',
+  'Other',
+] as const;
 
 export default function CreditNoteModal({
   isOpen,
@@ -18,62 +32,91 @@ export default function CreditNoteModal({
   journalEntryId,
   entryNumber,
   originalAmount,
-  onSuccess
+  currency = 'USD',
+  onSuccess,
 }: Props) {
-  const [reason, setReason] = useState('Customer return / refund');
-  const [customReason, setCustomReason] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [receiptData, setReceiptData] = useState<FiscalReceiptData | null>(null);
-  const [showReceipt, setShowReceipt] = useState(false);
+  const { user } = useAuth();
   const { showToast } = useToast();
 
-  if (!isOpen) return null;
+  const [reason, setReason] = useState<string>(CREDIT_NOTE_REASONS[0]);
+  const [customReason, setCustomReason] = useState('');
+  const [customReasonError, setCustomReasonError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(() => createIdempotencyKey());
+  const [receiptData, setReceiptData] = useState<FiscalReceiptData | null>(null);
+  const [showReceipt, setShowReceipt] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setIdempotencyKey(createIdempotencyKey());
+      setReason(CREDIT_NOTE_REASONS[0]);
+      setCustomReason('');
+      setCustomReasonError('');
+    }
+  }, [isOpen, journalEntryId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+
+    const finalReason = reason === 'Other' ? customReason.trim() : reason;
+    if (reason === 'Other' && finalReason.length < 5) {
+      setCustomReasonError('Enter a detailed audit reason (at least 5 characters).');
+      return;
+    }
+    setCustomReasonError('');
     setSubmitting(true);
-    const finalReason = reason === 'Other' ? customReason : reason;
 
     try {
-      const res = await api.post('/credit-notes', {
-        originalJournalEntryId: journalEntryId,
-        reason: finalReason
-      });
+      const res = await api.post(
+        '/credit-notes',
+        {
+          originalJournalEntryId: journalEntryId,
+          reason: finalReason,
+        },
+        {
+          headers: {
+            'X-Idempotency-Key': idempotencyKey,
+          },
+        }
+      );
 
-      const { creditNote, reversingEntry, fiscalCreditNote } = res.data;
+      const { creditNote, fiscalCreditNote } = res.data;
 
-      // Populate printable receipt
       setReceiptData({
-        schoolName: 'ACADEX Boarding School',
-        vatNumber: '100234567',
+        schoolName:
+          fiscalCreditNote?.schoolName ||
+          user?.schoolName ||
+          'School Account',
+        vatNumber: fiscalCreditNote?.vatNumber || 'N/A',
         receiptNo: creditNote.creditNoteNumber,
         fiscalCode: fiscalCreditNote?.fiscalCode,
-        fiscalDayNo: 1,
+        fiscalDayNo: fiscalCreditNote?.fiscalDayNo ?? 1,
         qrCode: fiscalCreditNote?.qrCode,
-        deviceSerial: 'VFD-01',
+        deviceSerial: fiscalCreditNote?.deviceSerial || 'VFD-01',
         date: new Date().toLocaleString(),
         paymentMethod: 'REVERSAL / CREDIT NOTE',
-        currency: creditNote.currency,
+        currency: creditNote.currency || currency,
         items: [
           {
             name: `Reversal of ${entryNumber || 'Transaction'}: ${finalReason}`,
             quantity: 1,
             unitPrice: creditNote.totalAmount,
             totalAmount: creditNote.totalAmount,
-            taxCode: creditNote.totalVat > 0 ? 'A' : 'E'
-          }
+            taxCode: creditNote.totalVat > 0 ? 'A' : 'E',
+          },
         ],
         grossTotal: creditNote.totalAmount,
         vatTotal: creditNote.totalVat,
         isCreditNote: true,
-        originalFiscalCode: fiscalCreditNote?.originalFiscalCode
+        originalFiscalCode: fiscalCreditNote?.originalFiscalCode,
       });
 
-      showToast('Credit note issued successfully', 'success');
+      showToast('Credit note issued.', 'success');
       setShowReceipt(true);
       if (onSuccess) onSuccess();
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to issue credit note', 'error');
+    } catch (err: unknown) {
+      showToast(getFriendlyApiError(err, 'Failed to issue credit note.'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -81,93 +124,129 @@ export default function CreditNoteModal({
 
   return (
     <>
-      <div
-        style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.5)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999
-        }}
+      <Modal
+        isOpen={isOpen && !showReceipt}
+        onClose={onClose}
+        title="Issue credit note reversal"
+        description="Immutable GL reversal with optional ZIMRA fiscal credit note"
+        maxWidth={480}
+        closeOnBackdrop={!submitting}
+        footer={
+          <>
+            <Button variant="secondary" onClick={onClose} disabled={submitting}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="acadex-credit-note-form"
+              variant="danger"
+              loading={submitting}
+              loadingText="Posting..."
+              leftIcon={<RotateCcw size={15} strokeWidth={1.75} aria-hidden="true" />}
+            >
+              Confirm and post credit note
+            </Button>
+          </>
+        }
       >
-        <div style={{ background: '#fff', borderRadius: 12, padding: 24, width: '100%', maxWidth: 460 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-            <h3 style={{ margin: 0, fontWeight: 800, color: '#dc2626' }}>
-              <i className="fas fa-undo-alt" style={{ marginRight: 8 }} />
-              Issue Credit Note Reversal
-            </h3>
-            <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '1.2rem', cursor: 'pointer' }}>
-              &times;
-            </button>
+        <div
+          style={{
+            display: 'flex',
+            gap: 10,
+            alignItems: 'flex-start',
+            background: 'var(--status-danger-bg, #FEF2F2)',
+            border: '1px solid var(--status-danger-border, #FECACA)',
+            borderRadius: 'var(--radius-md, 6px)',
+            padding: '10px 12px',
+            marginBottom: 14,
+            fontSize: '0.82rem',
+            color: 'var(--status-danger-fg, #B91C1C)',
+            lineHeight: 1.45,
+          }}
+        >
+          <AlertTriangle size={16} strokeWidth={1.75} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+          <div>
+            <strong>Immutable reversal policy:</strong> Posted transactions cannot be deleted.
+            Issuing this credit note atomically posts exact opposite GL lines and emits a ZIMRA
+            FiscalCreditNote where configured.
           </div>
-
-          <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, padding: 12, marginBottom: 16, fontSize: '0.85rem', color: '#991b1b' }}>
-            <strong>Immutable Reversal Policy:</strong> Posted transactions cannot be deleted. Issuing this credit note will atomically post exact opposite GL lines and emit a ZIMRA FiscalCreditNote if applicable.
-          </div>
-
-          <div style={{ marginBottom: 14, fontSize: '0.9rem', color: '#334155' }}>
-            <div><strong>Original Transaction:</strong> {entryNumber || journalEntryId}</div>
-            {originalAmount !== undefined && (
-              <div><strong>Reversal Amount:</strong> ${originalAmount.toFixed(2)}</div>
-            )}
-          </div>
-
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div>
-              <label style={{ fontSize: '0.85rem', fontWeight: 600 }}>Reason for Reversal *</label>
-              <select
-                value={reason}
-                onChange={e => setReason(e.target.value)}
-                style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #cbd5e1', marginTop: 4 }}
-              >
-                <option value="Customer return / refund">Customer return / refund</option>
-                <option value="Billing / pricing error">Billing / pricing error</option>
-                <option value="Duplicate transaction">Duplicate transaction</option>
-                <option value="Incorrect student account debited">Incorrect student account debited</option>
-                <option value="Damaged / defective goods">Damaged / defective goods</option>
-                <option value="Other">Other (specify below)</option>
-              </select>
-            </div>
-
-            {reason === 'Other' && (
-              <div>
-                <label style={{ fontSize: '0.85rem', fontWeight: 600 }}>Specify Reason *</label>
-                <textarea
-                  required
-                  rows={2}
-                  placeholder="Enter detailed reason for auditor review..."
-                  value={customReason}
-                  onChange={e => setCustomReason(e.target.value)}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #cbd5e1', marginTop: 4 }}
-                />
-              </div>
-            )}
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 10 }}>
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={submitting}
-                style={{ padding: '8px 16px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff' }}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                style={{ padding: '8px 20px', borderRadius: 6, border: 'none', background: '#dc2626', color: '#fff', fontWeight: 700 }}
-              >
-                {submitting ? 'Processing...' : 'Confirm & Post Credit Note'}
-              </button>
-            </div>
-          </form>
         </div>
-      </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr auto',
+            gap: '6px 12px',
+            padding: '10px 12px',
+            background: 'var(--bg-subtle, #F8FAFC)',
+            border: '1px solid var(--border-default, #E2E8F0)',
+            borderRadius: 'var(--radius-md, 6px)',
+            marginBottom: 16,
+            fontSize: '0.85rem',
+          }}
+        >
+          <span style={{ color: 'var(--text-secondary, #475569)' }}>Original transaction</span>
+          <strong style={{ color: 'var(--text-primary, #0F172A)', fontVariantNumeric: 'tabular-nums' }}>
+            {entryNumber || journalEntryId}
+          </strong>
+          {originalAmount !== undefined && (
+            <>
+              <span style={{ color: 'var(--text-secondary, #475569)' }}>Reversal amount</span>
+              <strong style={{ color: 'var(--status-danger-fg, #B91C1C)', fontVariantNumeric: 'tabular-nums' }}>
+                {formatCurrency(originalAmount, currency)}
+              </strong>
+            </>
+          )}
+        </div>
+
+        <form
+          id="acadex-credit-note-form"
+          onSubmit={handleSubmit}
+          noValidate
+          style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+        >
+          <FormField label="Reason for reversal" htmlFor="credit-note-reason" required>
+            <Select
+              id="credit-note-reason"
+              value={reason}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setCustomReasonError('');
+              }}
+              disabled={submitting}
+            >
+              {CREDIT_NOTE_REASONS.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt === 'Other' ? 'Other (specify below)' : opt}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+
+          {reason === 'Other' && (
+            <FormField
+              label="Specify audit reason"
+              htmlFor="credit-note-custom-reason"
+              required
+              error={customReasonError}
+            >
+              <Textarea
+                id="credit-note-custom-reason"
+                rows={3}
+                maxLength={500}
+                placeholder="Enter detailed reason for auditor review..."
+                value={customReason}
+                onChange={(e) => {
+                  setCustomReason(e.target.value);
+                  if (customReasonError) setCustomReasonError('');
+                }}
+                hasError={Boolean(customReasonError)}
+                disabled={submitting}
+              />
+            </FormField>
+          )}
+        </form>
+      </Modal>
 
       {showReceipt && (
         <FiscalReceiptModal

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import api from '../../../lib/api';
+import api, { getFriendlyApiError } from '../../../lib/api';
 import { useToast } from '../../../context/ToastContext';
+import { ConfirmDialog } from '../../../components/ui';
 
 interface AdminProof {
   id: string;
@@ -53,32 +54,39 @@ export default function SuperAdminBillingPage() {
     fetchOverview();
   }, [fetchOverview]);
 
-  const handleApproveProof = async (proofId: string) => {
-    if (!window.confirm('Approve this payment proof? This marks the invoice Paid, activates the school, and generates the next invoice.')) return;
-    setBusy(true);
-    try {
-      await api.post(`/api/saas-billing/admin/payment-proofs/${proofId}/approve`, { durationDays: 30 });
-      showToast('Payment approved & school activated!', 'success');
-      fetchOverview();
-    } catch (err: unknown) {
-      const apiErr = err as { response?: { data?: { error?: string } } };
-      showToast(apiErr.response?.data?.error || 'Failed to approve payment', 'error');
-    } finally {
-      setBusy(false);
-    }
+  const [proofAction, setProofAction] = useState<{ type: 'approve' | 'reject'; proofId: string } | null>(null);
+
+  const handleApproveProof = (proofId: string) => {
+    setProofAction({ type: 'approve', proofId });
   };
 
-  const handleRejectProof = async (proofId: string) => {
-    const reason = window.prompt('Enter rejection reason (sent to the school by email):');
-    if (!reason?.trim()) return;
+  const handleRejectProof = (proofId: string) => {
+    setProofAction({ type: 'reject', proofId });
+  };
+
+  const executeProofAction = async (reason?: string) => {
+    if (!proofAction) return;
     setBusy(true);
     try {
-      await api.post(`/api/saas-billing/admin/payment-proofs/${proofId}/reject`, { reason: reason.trim() });
-      showToast('Payment proof rejected', 'warning');
+      if (proofAction.type === 'approve') {
+        await api.post(`/api/saas-billing/admin/payment-proofs/${proofAction.proofId}/approve`, { durationDays: 30 });
+        showToast('Payment approved and school activated.', 'success');
+      } else {
+        await api.post(`/api/saas-billing/admin/payment-proofs/${proofAction.proofId}/reject`, {
+          reason: (reason || '').trim(),
+        });
+        showToast('Payment proof rejected.', 'warning');
+      }
+      setProofAction(null);
       fetchOverview();
     } catch (err: unknown) {
-      const apiErr = err as { response?: { data?: { error?: string } } };
-      showToast(apiErr.response?.data?.error || 'Failed to reject payment', 'error');
+      showToast(
+        getFriendlyApiError(
+          err,
+          proofAction.type === 'approve' ? 'Failed to approve payment.' : 'Failed to reject payment.'
+        ),
+        'error'
+      );
     } finally {
       setBusy(false);
     }
@@ -218,6 +226,30 @@ export default function SuperAdminBillingPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(proofAction)}
+        onClose={() => setProofAction(null)}
+        onConfirm={executeProofAction}
+        title={proofAction?.type === 'approve' ? 'Approve payment proof' : 'Reject payment proof'}
+        recordName={
+          (() => {
+            const p = proofs.find((x) => x.id === proofAction?.proofId);
+            return p ? `${p.school.name} — ${p.invoice.invoiceNumber} ($${p.amount})` : 'Selected payment proof';
+          })()
+        }
+        consequence={
+          proofAction?.type === 'approve'
+            ? 'Marks the invoice Paid, activates the school tenant for 30 days, and generates the next billing invoice.'
+            : 'Marks this payment proof Rejected and emails your rejection reason to the school administrator.'
+        }
+        confirmLabel={proofAction?.type === 'approve' ? 'Approve & activate' : 'Reject proof'}
+        variant={proofAction?.type === 'approve' ? 'primary' : 'danger'}
+        requireReason={proofAction?.type === 'reject'}
+        reasonLabel="Rejection reason (emailed to school)"
+        reasonPlaceholder="e.g. Reference number not found on bank statement..."
+        loading={busy}
+      />
     </div>
   );
 }

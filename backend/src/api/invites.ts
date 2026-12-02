@@ -12,8 +12,8 @@ const PASSWORD_POLICY_REGEX = /^(?=.*[A-Z])(?=.*\d).{8,}$/;
 export function getInviteExpiryHours(role: string): number {
   const r = role.toUpperCase();
   if (r === 'SUPER_ADMIN' || r === 'SCHOOL_ADMIN') return 24;
-  if (r === 'PARENT') return 72;
-  return 48; // TEACHER, BURSAR, SECRETARY, etc.
+  if (r === 'PARENT' || r === 'STUDENT' || r === 'SUPPLIER') return 72;
+  return 48; // TEACHER, BURSAR, SECRETARY, LIBRARIAN, CLINIC, ANCILLARY, DRIVER
 }
 
 function getLoginPathForRole(role: string): string {
@@ -24,6 +24,11 @@ function getLoginPathForRole(role: string): string {
   if (r === 'BURSAR') return '/bursar/login';
   if (r === 'PARENT') return '/parent/login';
   if (r === 'STUDENT') return '/student/login';
+  if (r === 'LIBRARIAN') return '/librarian/login';
+  if (r === 'CLINIC') return '/clinic/login';
+  if (r === 'ANCILLARY') return '/ancillary/login';
+  if (r === 'DRIVER') return '/driver/login';
+  if (r === 'SUPPLIER') return '/supplier/login';
   return '/admin/login';
 }
 

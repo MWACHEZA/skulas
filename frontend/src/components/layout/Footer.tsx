@@ -1,7 +1,33 @@
 import { Link, useParams } from 'react-router-dom';
 
+interface SchoolFooterData {
+  code?: string;
+  name?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  plan?: { features?: string[] };
+  branding?: {
+    motto?: string;
+    facebook?: string;
+    twitter?: string;
+    linkedin?: string;
+  };
+  schoolSetting?: {
+    facebook?: string;
+    twitter?: string;
+    linkedin?: string;
+    instagram?: string;
+    youtube?: string;
+    tiktok?: string;
+    phone?: string;
+    systemEmail?: string;
+    address?: string;
+  };
+}
+
 interface Props {
-  school?: any;
+  school?: SchoolFooterData | null;
 }
 
 export default function Footer({ school }: Props) {
@@ -27,17 +53,17 @@ export default function Footer({ school }: Props) {
   const base = code ? `/school/${code}` : '/';
 
   // Social links — read from SchoolSetting (single source of truth)
-  const facebook  = school?.schoolSetting?.facebook  || school?.branding?.facebook;
-  const twitter   = school?.schoolSetting?.twitter   || school?.branding?.twitter;
-  const linkedin  = school?.schoolSetting?.linkedin  || school?.branding?.linkedin;
+  const facebook = school?.schoolSetting?.facebook || school?.branding?.facebook;
+  const twitter = school?.schoolSetting?.twitter || school?.branding?.twitter;
+  const linkedin = school?.schoolSetting?.linkedin || school?.branding?.linkedin;
   const instagram = school?.schoolSetting?.instagram;
-  const youtube   = school?.schoolSetting?.youtube;
-  const tiktok    = school?.schoolSetting?.tiktok;
+  const youtube = school?.schoolSetting?.youtube;
+  const tiktok = school?.schoolSetting?.tiktok;
 
-  const phone   = school?.schoolSetting?.phone || school?.phone;
-  const email   = school?.schoolSetting?.systemEmail || school?.email;
+  const phone = school?.schoolSetting?.phone || school?.phone;
+  const email = school?.schoolSetting?.systemEmail || school?.email;
   const address = school?.schoolSetting?.address || school?.address;
-  const motto   = school?.branding?.motto;
+  const motto = school?.branding?.motto;
 
   return (
     <footer style={{ background: 'linear-gradient(to bottom, #0f172a 0%, #1e293b 100%)', color: '#cbd5e1', marginTop: 'auto', width: '100%', overflow: 'hidden' }}>
@@ -77,24 +103,16 @@ export default function Footer({ school }: Props) {
               </p>
             )}
 
-            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '10px' }}>
-              {(facebook || twitter || linkedin || instagram || youtube || tiktok) ? (
-                <>
-                  {facebook  && <a href={facebook}  target="_blank" rel="noopener noreferrer" style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#cbd5e1', transition: 'background 0.2s', textDecoration: 'none' }}><i className="fab fa-facebook-f"></i></a>}
-                  {twitter   && <a href={twitter}   target="_blank" rel="noopener noreferrer" style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#cbd5e1', transition: 'background 0.2s', textDecoration: 'none' }}><i className="fab fa-twitter"></i></a>}
-                  {instagram && <a href={instagram} target="_blank" rel="noopener noreferrer" style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#cbd5e1', transition: 'background 0.2s', textDecoration: 'none' }}><i className="fab fa-instagram"></i></a>}
-                  {linkedin  && <a href={linkedin}  target="_blank" rel="noopener noreferrer" style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#cbd5e1', transition: 'background 0.2s', textDecoration: 'none' }}><i className="fab fa-linkedin-in"></i></a>}
-                  {youtube   && <a href={youtube}   target="_blank" rel="noopener noreferrer" style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#cbd5e1', transition: 'background 0.2s', textDecoration: 'none' }}><i className="fab fa-youtube"></i></a>}
-                  {tiktok    && <a href={tiktok}    target="_blank" rel="noopener noreferrer" style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#cbd5e1', transition: 'background 0.2s', textDecoration: 'none' }}><i className="fab fa-tiktok"></i></a>}
-                </>
-              ) : (
-                <>
-                  <a href="#" style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#cbd5e1', textDecoration: 'none' }}><i className="fab fa-facebook-f"></i></a>
-                  <a href="#" style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#cbd5e1', textDecoration: 'none' }}><i className="fab fa-twitter"></i></a>
-                  <a href="#" style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#cbd5e1', textDecoration: 'none' }}><i className="fab fa-instagram"></i></a>
-                </>
-              )}
-            </div>
+            {(facebook || twitter || linkedin || instagram || youtube || tiktok) && (
+              <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '10px' }}>
+                {facebook && <a href={facebook} target="_blank" rel="noopener noreferrer" aria-label="Facebook" style={{ width: '36px', height: '36px', borderRadius: '6px', background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#cbd5e1', textDecoration: 'none' }}><i className="fab fa-facebook-f" aria-hidden="true"></i></a>}
+                {twitter && <a href={twitter} target="_blank" rel="noopener noreferrer" aria-label="Twitter" style={{ width: '36px', height: '36px', borderRadius: '6px', background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#cbd5e1', textDecoration: 'none' }}><i className="fab fa-twitter" aria-hidden="true"></i></a>}
+                {instagram && <a href={instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram" style={{ width: '36px', height: '36px', borderRadius: '6px', background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#cbd5e1', textDecoration: 'none' }}><i className="fab fa-instagram" aria-hidden="true"></i></a>}
+                {linkedin && <a href={linkedin} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" style={{ width: '36px', height: '36px', borderRadius: '6px', background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#cbd5e1', textDecoration: 'none' }}><i className="fab fa-linkedin-in" aria-hidden="true"></i></a>}
+                {youtube && <a href={youtube} target="_blank" rel="noopener noreferrer" aria-label="YouTube" style={{ width: '36px', height: '36px', borderRadius: '6px', background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#cbd5e1', textDecoration: 'none' }}><i className="fab fa-youtube" aria-hidden="true"></i></a>}
+                {tiktok && <a href={tiktok} target="_blank" rel="noopener noreferrer" aria-label="TikTok" style={{ width: '36px', height: '36px', borderRadius: '6px', background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#cbd5e1', textDecoration: 'none' }}><i className="fab fa-tiktok" aria-hidden="true"></i></a>}
+              </div>
+            )}
           </div>
 
           {/* Quick Links */}
@@ -112,7 +130,7 @@ export default function Footer({ school }: Props) {
                 featureEnabled('careers') ? { to: `${base}/careers`, label: 'Careers' } : null,
                 { to: `${base}/contact`, label: 'Contact Us' },
                 featureEnabled('admissions') ? { to: `${base}/apply`, label: 'Apply Online' } : null,
-              ].filter(Boolean).map((link: any) => (
+              ].filter((item): item is { to: string; label: string } => Boolean(item)).map((link) => (
                 <li key={link.label}>
                   <Link to={link.to} style={{ color: '#94a3b8', textDecoration: 'none', fontSize: '0.9rem', transition: 'color 0.2s', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <i className="fas fa-chevron-right" style={{ fontSize: '10px', color: 'var(--school-primary, #3b82f6)' }}></i>
@@ -147,9 +165,8 @@ export default function Footer({ school }: Props) {
         {/* Footer Bottom */}
         <div style={{ padding: '20px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
           <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b' }}>
-            {school?.schoolSetting?.footer
-              ? school.schoolSetting.footer
-              : `© ${currentYear} ${schoolName}. All Rights Reserved.`}
+            {(school?.schoolSetting as { footer?: string } | undefined)?.footer
+              || `© ${currentYear} ${schoolName}. All Rights Reserved.`}
           </p>
           <p style={{ margin: 0, fontSize: '0.8rem', color: '#475569' }}>
             Powered by <strong style={{ color: 'var(--school-primary, #3b82f6)' }}>ACADEX</strong>&nbsp;|&nbsp; Designed by <span style={{ color: '#94a3b8' }}>Santana IT Solutions</span>

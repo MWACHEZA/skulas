@@ -600,20 +600,24 @@ export default function AdminGateDashboard() {
                       </td>
                       <td style={{ padding: '12px 16px' }}>
                         {s.parentPhone && (
-                          <button
-                            onClick={() => alert(`Prompting absent SMS reminder to ${s.parentPhone} for ${s.name}...`)}
+                          <a
+                            href={`sms:${encodeURIComponent(s.parentPhone)}?body=${encodeURIComponent(`Attendance notice: ${s.name} has not checked in at the school gate today.`)}`}
                             style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
                               padding: '5px 10px',
                               backgroundColor: '#f1f5f9',
                               border: '1px solid #cbd5e1',
-                              borderRadius: '6px',
+                              borderRadius: '4px',
                               fontSize: '12px',
-                              fontWeight: '600',
+                              fontWeight: 500,
+                              color: '#0f172a',
+                              textDecoration: 'none',
                               cursor: 'pointer'
                             }}
                           >
                             Send SMS Notice
-                          </button>
+                          </a>
                         )}
                       </td>
                     </tr>

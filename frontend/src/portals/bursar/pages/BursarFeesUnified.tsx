@@ -1,18 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { PaginatedTable } from '../../../components/shared/Pagination';
 import ReceiptModal from '../../../components/shared/ReceiptModal';
 import { useSearchParams } from 'react-router-dom';
 import FeesBillingPage from '../../shared/pages/FeesBillingPage';
 import ManageInvoicesPage from '../../shared/pages/ManageInvoicesPage';
+import FeeGroupsPage from '../../shared/pages/FeeGroupsPage';
+import ManagePaymentPlans from '../../shared/pages/human-resources/ManagePaymentPlans';
 import { useToast } from '../../../context/ToastContext';
 import { useAuth } from '../../../contexts/AuthContext';
-import api from '../../../lib/api';
+import api, { createIdempotencyKey, getFriendlyApiError } from '../../../lib/api';
+import { ConfirmDialog } from '../../../components/ui';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import SearchInput from '../../../components/shared/SearchInput';
 import ExportButton from '../../../components/shared/ExportButton';
 
-export type BursarFeesTab = 'billing' | 'collection' | 'invoices' | 'ledgers' | 'bulk-invoices' | 'defaulters';
+export type BursarFeesTab = 'billing' | 'collection' | 'invoices' | 'ledgers' | 'bulk-invoices' | 'defaulters' | 'fee-groups' | 'payment-plans';
 
 interface DefaulterRecord {
   id: string;
@@ -86,13 +89,13 @@ export default function BursarFeesUnified() {
   const normalizeTab = (t: string | null): BursarFeesTab => {
     if (t === 'ledgers') return 'invoices';
     if (t === 'bulk-invoices') return 'billing';
-    if (t && ['billing', 'collection', 'invoices', 'defaulters'].includes(t)) return t as BursarFeesTab;
+    if (t && ['billing', 'collection', 'invoices', 'defaulters', 'fee-groups', 'payment-plans'].includes(t)) return t as BursarFeesTab;
     return 'billing';
   };
   const rawTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState<BursarFeesTab>(normalizeTab(rawTab));
-  const [billingSubTab, setBillingSubTab] = useState<'standard' | 'custom' | 'batch-history'>(rawTab === 'bulk-invoices' ? 'batch-history' : 'standard');
-  const [invoicesSubTab, setInvoicesSubTab] = useState<'invoices' | 'statements'>(rawTab === 'ledgers' ? 'statements' : 'invoices');
+  const [billingSubTab] = useState<'standard' | 'custom' | 'batch-history'>(rawTab === 'bulk-invoices' ? 'batch-history' : 'standard');
+  const [invoicesSubTab] = useState<'invoices' | 'statements'>(rawTab === 'ledgers' ? 'statements' : 'invoices');
   const { showToast } = useToast();
   const { user } = useAuth();
   const [schoolInfo, setSchoolInfo] = useState<{
@@ -151,6 +154,13 @@ export default function BursarFeesUnified() {
   const exchangeRate = 26.5; // USD to ZiG rate
   const [processingPayment, setProcessingPayment] = useState(false);
   const [lastReceipt, setLastReceipt] = useState<RapidReceipt | null>(null);
+  const [smsConfirmTargets, setSmsConfirmTargets] = useState<DefaulterRecord[] | null>(null);
+  const paymentIdempotencyKeyRef = useRef<string>(createIdempotencyKey());
+
+  // Rotate idempotency key when starting a distinct payment (different student/amount/currency)
+  useEffect(() => {
+    paymentIdempotencyKeyRef.current = createIdempotencyKey();
+  }, [selectedStudent?.id, paymentAmount, paymentCurrency]);
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
 
   const [studentDatabase, setStudentDatabase] = useState<CollectionStudent[]>([]);
@@ -245,13 +255,14 @@ export default function BursarFeesUnified() {
   // Real Payment Handler calling /api/bursar/receipts
   const handleProcessPayment = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (processingPayment) return;
     if (!selectedStudent) {
-      showToast('Please search and select a student first', 'warning');
+      showToast('Select a student before recording payment.', 'warning');
       return;
     }
     const amt = Number(paymentAmount);
     if (isNaN(amt) || amt <= 0) {
-      showToast('Please enter a valid payment amount', 'error');
+      showToast('Enter a valid payment amount greater than zero.', 'error');
       return;
     }
 
@@ -264,18 +275,29 @@ export default function BursarFeesUnified() {
         'POS Swipe': paymentCurrency === 'ZiG' ? 'bank_zig' : 'bank_usd'
       };
 
-      const idempotencyKey = `rcpt_${Date.now()}_${selectedStudent.id}`;
-      const res = await api.post('/api/bursar/receipts', {
-        idempotencyKey,
-        studentId: selectedStudent.id,
-        amount: amt,
-        paymentCurrency,
-        invoiceCurrency: 'USD',
-        exchangeRate,
-        paymentMethod: methodMap[paymentMethod] || 'cash_usd',
-        fiscalize: true,
-        allocateStrategy: 'oldest_first'
-      });
+      const idempotencyKey = paymentIdempotencyKeyRef.current;
+      const res = await api.post(
+        '/api/bursar/receipts',
+        {
+          idempotencyKey,
+          studentId: selectedStudent.id,
+          amount: amt,
+          paymentCurrency,
+          invoiceCurrency: 'USD',
+          exchangeRate,
+          paymentMethod: methodMap[paymentMethod] || 'cash_usd',
+          fiscalize: true,
+          allocateStrategy: 'oldest_first'
+        },
+        {
+          headers: {
+            'X-Idempotency-Key': idempotencyKey,
+          },
+        }
+      );
+
+      // Rotate key after successful receipt creation so the next payment gets a fresh key
+      paymentIdempotencyKeyRef.current = createIdempotencyKey();
 
       const rcptData = res.data?.receipt || res.data;
       const baseUSD = paymentCurrency === 'ZiG' ? Number((amt / exchangeRate).toFixed(2)) : amt;
@@ -299,7 +321,10 @@ export default function BursarFeesUnified() {
       };
 
       setLastReceipt(receipt);
-      showToast(`Payment processed: ${receipt.receiptNo} for ${selectedStudent.name}. ${sendSmsReceipt ? 'SMS dispatch confirmed.' : ''}`, 'success');
+      showToast(
+        `Payment processed: ${receipt.receiptNo} for ${selectedStudent.name}.${sendSmsReceipt ? ' SMS receipt queued.' : ''}`,
+        'success'
+      );
       setPaymentAmount('');
       setReferenceCode('');
 
@@ -308,8 +333,10 @@ export default function BursarFeesUnified() {
       loadDefaulters();
     } catch (err: unknown) {
       console.error('Payment receipt processing error:', err);
-      const apiErr = err as { response?: { data?: { error?: string } }; message?: string };
-      showToast('Payment processing failed: ' + (apiErr.response?.data?.error || apiErr.message || 'Unknown error'), 'error');
+      showToast(
+        getFriendlyApiError(err, 'Payment processing failed. Verify the receipt ledger before retrying.'),
+        'error'
+      );
     } finally {
       setProcessingPayment(false);
     }
@@ -342,16 +369,23 @@ export default function BursarFeesUnified() {
     }
   };
 
-  // Defaulters Bulk Actions: Send SMS via backend
-  const handleBroadcastDefaultersSms = async () => {
+  // Defaulters Bulk Actions: Send SMS via backend (requires confirmation first)
+  const handleBroadcastDefaultersSms = () => {
     const targets = selectedDefaulterIds.length > 0
       ? filteredDefaulters.filter(d => selectedDefaulterIds.includes(d.id))
       : filteredDefaulters;
 
     if (targets.length === 0) {
-      showToast('No defaulters to send SMS to', 'warning');
+      showToast('No defaulters selected to send SMS reminders to.', 'warning');
       return;
     }
+
+    setSmsConfirmTargets(targets);
+  };
+
+  const confirmBroadcastDefaultersSms = async () => {
+    if (!smsConfirmTargets || smsConfirmTargets.length === 0 || broadcastingSms) return;
+    const targets = smsConfirmTargets;
 
     setBroadcastingSms(true);
     try {
@@ -364,11 +398,17 @@ export default function BursarFeesUnified() {
           guardianPhone: t.guardianPhone
         }))
       });
-      showToast(res.data?.message || `Dispatched SMS reminders to ${targets.length} parents via gateway`, 'success');
+      setSmsConfirmTargets(null);
+      showToast(
+        res.data?.message || `Queued SMS reminders for ${targets.length} guardian(s).`,
+        'success'
+      );
     } catch (err: unknown) {
       console.error('Bulk SMS broadcast error:', err);
-      // Fallback display if mock data
-      showToast(`Dispatched overdue fee warning SMS to ${targets.length} parents via gateway`, 'success');
+      showToast(
+        getFriendlyApiError(err, 'Failed to dispatch SMS reminders via gateway.'),
+        'error'
+      );
     } finally {
       setBroadcastingSms(false);
     }
@@ -764,6 +804,34 @@ export default function BursarFeesUnified() {
       </div>
 
       {/* Tab 1: Daily Rapid Collection UI */}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onClick={() => handleTabChange('fee-groups')}
+          style={{
+            padding: '7px 14px', borderRadius: 9, border: activeTab === 'fee-groups' ? '1px solid #0284c7' : '1px solid #cbd5e1',
+            background: activeTab === 'fee-groups' ? '#0284c7' : '#fff', color: activeTab === 'fee-groups' ? '#fff' : '#334155',
+            fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer'
+          }}
+        >
+          <i className="fas fa-layer-group" style={{ marginRight: 6 }} />
+          Fee Groups &amp; Structure
+        </button>
+        <button
+          type="button"
+          onClick={() => handleTabChange('payment-plans')}
+          style={{
+            padding: '7px 14px', borderRadius: 9, border: activeTab === 'payment-plans' ? '1px solid #0284c7' : '1px solid #cbd5e1',
+            background: activeTab === 'payment-plans' ? '#0284c7' : '#fff', color: activeTab === 'payment-plans' ? '#fff' : '#334155',
+            fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer'
+          }}
+        >
+          <i className="fas fa-calendar-check" style={{ marginRight: 6 }} />
+          Payment Plans
+        </button>
+      </div>
+      {activeTab === 'fee-groups' && <FeeGroupsPage />}
+      {activeTab === 'payment-plans' && <ManagePaymentPlans />}
       {activeTab === 'collection' && (
         <div className="portal-grid-2" style={{ gridTemplateColumns: '1.2fr 1fr', gap: 24 }}>
           {/* Collection Terminal Card */}
@@ -1197,7 +1265,7 @@ export default function BursarFeesUnified() {
                     <i className="fas fa-sms" style={{ color: '#0284c7' }} />
                   )}
                   <span>
-                    Bulk Warning SMS {selectedDefaulterIds.length > 0 && `(${selectedDefaulterIds.length})`}
+                    Send Reminders (Email / WA / SMS) {selectedDefaulterIds.length > 0 && `(${selectedDefaulterIds.length})`}
                   </span>
                 </button>
 
@@ -1415,6 +1483,18 @@ export default function BursarFeesUnified() {
           school={user?.school}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(smsConfirmTargets)}
+        onClose={() => setSmsConfirmTargets(null)}
+        onConfirm={confirmBroadcastDefaultersSms}
+        title="Broadcast overdue fee SMS"
+        recordName={`${smsConfirmTargets?.length ?? 0} guardian account(s)`}
+        consequence="Sends an overdue fee reminder SMS to each selected guardian via the configured SMS gateway. Standard gateway charges apply."
+        confirmLabel="Send SMS reminders"
+        variant="primary"
+        loading={broadcastingSms}
+      />
     </div>
   );
 }

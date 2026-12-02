@@ -1,20 +1,34 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import api from '../../../../lib/api';
-import { useTerminology } from '../../../../hooks/useTerminology';
 import { format } from 'date-fns';
 import { useToast } from '../../../../context/ToastContext';
 import { SkeletonLoader, PaginatedTable } from '../../../../components/shared';
 
+interface StudentSubjectItem {
+  id: string;
+  name: string;
+  code?: string | null;
+}
+
+interface StudentMaterialItem {
+  id: string;
+  title: string;
+  description?: string | null;
+  date?: string | null;
+  subjectId?: string | null;
+  documentUrl?: string | null;
+  teacher?: { name?: string; user?: { name?: string } | null } | null;
+}
+
 export default function StudentStudyMaterial() {
   const { showToast } = useToast();
-  const { t } = useTerminology();
-  const [materials, setMaterials] = useState<any[]>([]);
-  const [subjects, setSubjects] = useState<any[]>([]);
+  const [materials, setMaterials] = useState<StudentMaterialItem[]>([]);
+  const [subjects, setSubjects] = useState<StudentSubjectItem[]>([]);
   const [loading, setLoading] = useState(true);
-  
+
   // Folder Explorer State
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
-  const [previewMaterial, setPreviewMaterial] = useState<any | null>(null);
+  const [previewMaterial, setPreviewMaterial] = useState<StudentMaterialItem | null>(null);
 
   useEffect(() => {
     fetchInitialData();
@@ -27,35 +41,32 @@ export default function StudentStudyMaterial() {
         api.get('/api/study-materials'),
         api.get('/api/subjects')
       ]);
-      setMaterials(materialsRes.data);
-      setSubjects(subjectsRes.data);
+      setMaterials(Array.isArray(materialsRes.data) ? materialsRes.data : []);
+      setSubjects(Array.isArray(subjectsRes.data) ? subjectsRes.data : []);
     } catch (error) {
       console.error('Error fetching materials', error);
-    
     } finally {
       setLoading(false);
     }
   };
 
-  const getAuthenticatedUrl = (url: string) => {
+  const getAuthenticatedUrl = (url?: string | null) => {
     if (!url) return '';
-    const token = localStorage.getItem('acadex_token');
-    const tokenParam = token ? `?token=${token}` : '';
-    return url.startsWith('http') ? `${url}${tokenParam}` : `${api.defaults.baseURL || ''}${url}${tokenParam}`;
+    return url.startsWith('http') ? url : `${api.defaults.baseURL || ''}${url}`;
   };
 
-  const handleDownload = (material: any) => {
+  const handleDownload = (material: StudentMaterialItem) => {
     if (material.documentUrl) {
-      window.open(getAuthenticatedUrl(material.documentUrl), '_blank');
+      window.open(getAuthenticatedUrl(material.documentUrl), '_blank', 'noopener,noreferrer');
     } else {
       showToast('No document attached to this study material.', 'error');
     }
   };
 
   // Helper to resolve YouTube embed URL
-  const getYoutubeEmbedUrl = (url: string) => {
+  const getYoutubeEmbedUrl = (url?: string | null) => {
     if (!url) return null;
-    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
     const match = url.match(regExp);
     if (match && match[2].length === 11) {
       return `https://www.youtube.com/embed/${match[2]}`;
@@ -64,7 +75,7 @@ export default function StudentStudyMaterial() {
   };
 
   // Group materials by subject for folder explorer
-  const groupedMaterials: Record<string, any[]> = {};
+  const groupedMaterials: Record<string, StudentMaterialItem[]> = {};
   materials.forEach(m => {
     const subId = m.subjectId || 'Unassigned';
     if (!groupedMaterials[subId]) {
@@ -98,18 +109,18 @@ export default function StudentStudyMaterial() {
                 {subjects.map(s => {
                   const fileCount = (groupedMaterials[s.id] || []).length;
                   return (
-                    <div 
+                    <div
                       key={s.id}
-                      className="folder-item" 
-                      style={{ 
-                        padding: '24px', 
-                        background: '#fff', 
-                        borderRadius: '16px', 
-                        border: '1px solid #edf2f7', 
-                        cursor: 'pointer', 
-                        display: 'flex', 
-                        flexDirection: 'column', 
-                        alignItems: 'center', 
+                      className="folder-item"
+                      style={{
+                        padding: '24px',
+                        background: '#fff',
+                        borderRadius: '16px',
+                        border: '1px solid #edf2f7',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
                         gap: '12px',
                         boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)',
                         transition: 'all 0.2s',
@@ -130,7 +141,7 @@ export default function StudentStudyMaterial() {
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <button className="portal-btn-ghost" onClick={() => setSelectedSubjectId(null)} style={{ padding: '6px 12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <button type="button" className="portal-btn-ghost" onClick={() => setSelectedSubjectId(null)} style={{ padding: '6px 12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <i className="fas fa-arrow-left"></i> Back to Folders
                   </button>
                   <span style={{ color: '#cbd5e1', fontSize: '1.25rem' }}>/</span>
@@ -169,7 +180,7 @@ export default function StudentStudyMaterial() {
                         <td style={{ fontSize: '0.85rem', color: '#64748b' }}>{m.description}</td>
                         <td>
                           {m.documentUrl ? (
-                            <button className="portal-btn-primary" style={{ padding: '6px 12px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '6px' }} onClick={() => setPreviewMaterial(m)}>
+                            <button type="button" className="portal-btn-primary" style={{ padding: '6px 12px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '6px' }} onClick={() => setPreviewMaterial(m)}>
                               <i className={m.documentUrl.includes('youtube') || m.documentUrl.includes('youtu.be') || m.documentUrl.endsWith('.mp4') ? 'fas fa-play' : 'fas fa-eye'}></i>
                               {m.documentUrl.includes('youtube') || m.documentUrl.includes('youtu.be') || m.documentUrl.endsWith('.mp4') ? 'Play Media' : 'Open Document'}
                             </button>
@@ -179,7 +190,7 @@ export default function StudentStudyMaterial() {
                         </td>
                         <td>
                           {m.documentUrl ? (
-                            <button className="portal-btn-ghost" style={{ padding: '6px 12px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '6px' }} onClick={() => handleDownload(m)}>
+                            <button type="button" className="portal-btn-ghost" style={{ padding: '6px 12px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '6px' }} onClick={() => handleDownload(m)}>
                               <i className="fas fa-download"></i> Download
                             </button>
                           ) : (
@@ -207,17 +218,18 @@ export default function StudentStudyMaterial() {
                   Uploaded by {previewMaterial.teacher?.name} on {previewMaterial.date ? format(new Date(previewMaterial.date), 'yyyy-MM-dd') : 'N/A'}
                 </p>
               </div>
-              <button className="close-panel" onClick={() => setPreviewMaterial(null)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: '#94a3b8' }}>&times;</button>
+              <button type="button" className="close-panel" aria-label="Close preview" onClick={() => setPreviewMaterial(null)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: '#94a3b8' }}>&times;</button>
             </div>
             <div className="portal-modal-body" style={{ background: '#0f172a', padding: '0px', overflow: 'hidden' }}>
               <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                
+
                 {/* YOUTUBE EMBED PLAYER */}
                 {getYoutubeEmbedUrl(previewMaterial.documentUrl) ? (
                   <div style={{ position: 'relative', width: '100%', paddingBottom: '56.25%', height: 0 }}>
                     <iframe
                       src={getYoutubeEmbedUrl(previewMaterial.documentUrl) || ''}
                       title="YouTube video player"
+                      sandbox="allow-scripts allow-same-origin allow-presentation"
                       frameBorder="0"
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                       allowFullScreen
@@ -226,15 +238,17 @@ export default function StudentStudyMaterial() {
                   </div>
                 ) : /* MP4 DIRECT VIDEO PLAYER */
                 previewMaterial.documentUrl?.endsWith('.mp4') || previewMaterial.documentUrl?.endsWith('.webm') ? (
-                  <video 
-                    controls 
-                    src={getAuthenticatedUrl(previewMaterial.documentUrl)} 
+                  <video
+                    controls
+                    src={getAuthenticatedUrl(previewMaterial.documentUrl)}
                     style={{ width: '100%', maxHeight: '450px', background: '#000' }}
                   />
                 ) : /* PDF EMBED VIEWER */
                 previewMaterial.documentUrl?.endsWith('.pdf') ? (
-                  <iframe 
+                  <iframe
                     src={getAuthenticatedUrl(previewMaterial.documentUrl)}
+                    title={previewMaterial.title || 'PDF Document'}
+                    sandbox="allow-same-origin"
                     style={{ width: '100%', height: '500px', border: 'none' }}
                   />
                 ) : /* STANDARD DOCUMENT DOWNLOAD CARD */
@@ -245,7 +259,7 @@ export default function StudentStudyMaterial() {
                     <p style={{ fontSize: '0.9rem', maxWidth: '500px', margin: '10px auto 20px', lineHeight: 1.6 }}>
                       {previewMaterial.description || 'This file cannot be previewed in-app. Please use the download options to view the material.'}
                     </p>
-                    <a 
+                    <a
                       href={getAuthenticatedUrl(previewMaterial.documentUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -269,7 +283,7 @@ export default function StudentStudyMaterial() {
           </div>
         </div>
       )}
-    
+
       <style>{`
         @media (max-width: 640px) {
           .study-material-folder-grid {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useToast } from '../../../../context/ToastContext';
 import api from '../../../../lib/api';
 import { useTerminology } from '../../../../hooks/useTerminology';
@@ -6,13 +6,59 @@ import { format } from 'date-fns';
 import { useAuth } from '../../../../contexts/AuthContext';
 import { SkeletonLoader, SearchInput, PaginatedTable } from '../../../../components/shared';
 
+interface TeacherSubjectLink {
+  id?: string;
+  subjectId?: string;
+  subject?: { id?: string } | null;
+}
+
+interface SubjectTeacherLink {
+  id?: string;
+  teacherId?: string;
+  teacher?: { id?: string; userId?: string } | null;
+}
+
+interface SubjectItem {
+  id: string;
+  name: string;
+  code?: string | null;
+  isAssignedToCaller?: boolean;
+  activeTeachers?: Array<{ id?: string }>;
+  teachers?: SubjectTeacherLink[];
+  classTeachers?: SubjectTeacherLink[];
+}
+
+interface SchoolClassOption {
+  id: string;
+  name: string;
+}
+
+interface StudyMaterialItem {
+  id: string;
+  title: string;
+  description?: string | null;
+  date?: string | null;
+  subjectId?: string | null;
+  documentUrl?: string | null;
+  videoUrl?: string | null;
+  teacherId?: string | null;
+  class?: { id?: string; name?: string } | null;
+  teacher?: { id?: string; name?: string; user?: { name?: string } | null } | null;
+}
+
+interface TeacherWithAllocations {
+  id?: string;
+  subjects?: TeacherSubjectLink[];
+  subjectClasses?: TeacherSubjectLink[];
+}
+
 export default function StudyMaterial() {
   const { showToast } = useToast();
   const { t } = useTerminology();
   const { user } = useAuth();
-  const [materials, setMaterials] = useState<any[]>([]);
-  const [classes, setClasses] = useState<any[]>([]);
-  const [subjects, setSubjects] = useState<any[]>([]);
+  const [materials, setMaterials] = useState<StudyMaterialItem[]>([]);
+  const [classes, setClasses] = useState<SchoolClassOption[]>([]);
+  const [subjects, setSubjects] = useState<SubjectItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -20,7 +66,7 @@ export default function StudyMaterial() {
 
   // Folder Explorer State
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
-  const [previewMaterial, setPreviewMaterial] = useState<any | null>(null);
+  const [previewMaterial, setPreviewMaterial] = useState<StudyMaterialItem | null>(null);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -32,45 +78,30 @@ export default function StudyMaterial() {
     videoUrl: ''
   });
 
-  useEffect(() => {
-    loadAllData();
-  }, []);
-
-  const loadAllData = async () => {
-    setLoading(true);
-    try {
-      await Promise.all([fetchMaterials(), fetchClasses(), fetchSubjects()]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const getAuthenticatedUrl = (url: string) => {
     if (!url) return '';
-    const token = localStorage.getItem('acadex_token');
-    const tokenParam = token ? `?token=${token}` : '';
-    return url.startsWith('http') ? `${url}${tokenParam}` : `${api.defaults.baseURL || ''}${url}${tokenParam}`;
+    return url.startsWith('http') ? url : `${api.defaults.baseURL || ''}${url}`;
   };
 
-  const fetchMaterials = async () => {
+  const fetchMaterials = useCallback(async () => {
     try {
       const res = await api.get('/api/study-materials');
       setMaterials(Array.isArray(res.data) ? res.data : []);
     } catch (error) {
       console.error('Error fetching materials', error);
     }
-  };
+  }, []);
 
-  const fetchClasses = async () => {
+  const fetchClasses = useCallback(async () => {
     try {
       const res = await api.get('/api/classes');
       setClasses(Array.isArray(res.data) ? res.data : []);
     } catch (error) {
       console.error('Error fetching classes', error);
     }
-  };
+  }, []);
 
-  const fetchSubjects = async () => {
+  const fetchSubjects = useCallback(async () => {
     try {
       const res = await api.get('/api/subjects');
       const allSubjects = Array.isArray(res.data) ? res.data : (res.data?.subjects || []);
@@ -78,7 +109,20 @@ export default function StudyMaterial() {
     } catch (error) {
       console.error('Error fetching subjects', error);
     }
-  };
+  }, []);
+
+  const loadAllData = useCallback(async () => {
+    setLoading(true);
+    try {
+      await Promise.all([fetchMaterials(), fetchClasses(), fetchSubjects()]);
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchMaterials, fetchClasses, fetchSubjects]);
+
+  useEffect(() => {
+    void loadAllData();
+  }, [loadAllData]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -120,7 +164,7 @@ export default function StudyMaterial() {
         videoUrl: ''
       });
       setIsModalOpen(false);
-    } catch (error) {
+    } catch {
       showToast('Failed to save study material', 'error');
     } finally {
       setSaving(false);
@@ -133,14 +177,14 @@ export default function StudyMaterial() {
       await api.delete(`/api/study-materials/${id}`);
       showToast('Study material deleted successfully', 'success');
       fetchMaterials();
-    } catch (error) {
+    } catch {
       showToast('Failed to delete study material', 'error');
     }
   };
 
   const getYoutubeEmbedUrl = (url: string) => {
     if (!url) return null;
-    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
     const match = url.match(regExp);
     if (match && match[2].length === 11) {
       return `https://www.youtube.com/embed/${match[2]}`;
@@ -153,29 +197,30 @@ export default function StudyMaterial() {
       return subjects;
     }
     if (user?.role === 'TEACHER') {
+      const teacherProfile = user.teacher as TeacherWithAllocations | undefined;
       // 1. Collect teacher's directly assigned subject IDs
       const assignedIds = new Set<string>();
-      (user.teacher?.subjects || []).forEach((ts: any) => {
+      (teacherProfile?.subjects || []).forEach((ts) => {
         const id = ts.subjectId || ts.subject?.id || ts.id;
         if (id) assignedIds.add(id);
       });
       // 2. Collect class subject teacher allocations
-      ((user.teacher as any)?.subjectClasses || []).forEach((sc: any) => {
+      (teacherProfile?.subjectClasses || []).forEach((sc) => {
         const id = sc.subjectId || sc.subject?.id || sc.id;
         if (id) assignedIds.add(id);
       });
 
-      const filtered = subjects.filter((s: any) => {
+      const filtered = subjects.filter((s) => {
         if (assignedIds.has(s.id)) return true;
         if (s.isAssignedToCaller) return true;
         if (s.activeTeachers && Array.isArray(s.activeTeachers)) {
-          if (s.activeTeachers.some((t: any) => t.id === user.teacher?.id || t.id === user.id)) return true;
+          if (s.activeTeachers.some((at) => at.id === teacherProfile?.id || at.id === user.id)) return true;
         }
         if (s.teachers && Array.isArray(s.teachers)) {
-          if (s.teachers.some((t: any) => t.teacherId === user.teacher?.id || t.teacher?.userId === user.id || t.teacher?.id === user.teacher?.id)) return true;
+          if (s.teachers.some((st) => st.teacherId === teacherProfile?.id || st.teacher?.userId === user.id || st.teacher?.id === teacherProfile?.id)) return true;
         }
         if (s.classTeachers && Array.isArray(s.classTeachers)) {
-          if (s.classTeachers.some((ct: any) => ct.teacherId === user.teacher?.id || ct.teacher?.userId === user.id)) return true;
+          if (s.classTeachers.some((ct) => ct.teacherId === teacherProfile?.id || ct.teacher?.userId === user.id)) return true;
         }
         return false;
       });
@@ -188,7 +233,7 @@ export default function StudyMaterial() {
 
   // Group materials by subject
   const groupedMaterials = useMemo(() => {
-    const groups: Record<string, any[]> = {};
+    const groups: Record<string, StudyMaterialItem[]> = {};
     materials.forEach(m => {
       const subId = m.subjectId || 'Unassigned';
       if (!groups[subId]) groups[subId] = [];
@@ -198,7 +243,10 @@ export default function StudyMaterial() {
   }, [materials]);
 
   const selectedSubject = subjects.find(s => s.id === selectedSubjectId);
-  const folderMaterials = selectedSubjectId ? (groupedMaterials[selectedSubjectId] || []) : [];
+  const folderMaterials = useMemo(
+    () => (selectedSubjectId ? (groupedMaterials[selectedSubjectId] || []) : []),
+    [selectedSubjectId, groupedMaterials]
+  );
 
   const filteredSubjects = useMemo(() => {
     if (!searchTerm.trim()) return eligibleSubjects;
@@ -707,11 +755,12 @@ export default function StudyMaterial() {
             </div>
 
             <div className="portal-modal-body" style={{ background: '#020617', padding: 0, overflow: 'hidden' }}>
-              {getYoutubeEmbedUrl(previewMaterial.documentUrl || previewMaterial.videoUrl) ? (
+              {getYoutubeEmbedUrl(previewMaterial.documentUrl || previewMaterial.videoUrl || '') ? (
                 <div style={{ position: 'relative', width: '100%', paddingBottom: '56.25%', height: 0 }}>
                   <iframe
-                    src={getYoutubeEmbedUrl(previewMaterial.documentUrl || previewMaterial.videoUrl) || ''}
+                    src={getYoutubeEmbedUrl(previewMaterial.documentUrl || previewMaterial.videoUrl || '') || ''}
                     title="YouTube video player"
+                    sandbox="allow-scripts allow-same-origin allow-presentation"
                     frameBorder="0"
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                     allowFullScreen
@@ -727,6 +776,8 @@ export default function StudyMaterial() {
               ) : previewMaterial.documentUrl?.endsWith('.pdf') ? (
                 <iframe
                   src={getAuthenticatedUrl(previewMaterial.documentUrl)}
+                  title={previewMaterial.title || 'PDF Document'}
+                  sandbox="allow-same-origin"
                   style={{ width: '100%', height: '520px', border: 'none' }}
                 />
               ) : (
@@ -737,7 +788,7 @@ export default function StudyMaterial() {
                     {previewMaterial.description || 'This file cannot be previewed in-app. Click below to download directly to your computer.'}
                   </p>
                   <a
-                    href={getAuthenticatedUrl(previewMaterial.documentUrl)}
+                    href={getAuthenticatedUrl(previewMaterial.documentUrl || '')}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="portal-btn portal-btn-primary"

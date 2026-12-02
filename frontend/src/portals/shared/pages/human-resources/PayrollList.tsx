@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import api from '../../../../lib/api';
+import api, { getFriendlyApiError } from '../../../../lib/api';
 import { useToast } from '../../../../context/ToastContext';
 import { useAuth } from '../../../../contexts/AuthContext';
 import SearchInput from '../../../../components/shared/SearchInput';
 import ExportButton from '../../../../components/shared/ExportButton';
 import { SkeletonLoader, PaginatedTable } from '../../../../components/shared';
+import { ConfirmDialog } from '../../../../components/ui';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import '../../../../components/portals/portal.css';
@@ -210,16 +211,23 @@ export default function PayrollList() {
     }
   };
 
-  const handleClosePeriod = async () => {
+  const [isClosePeriodOpen, setIsClosePeriodOpen] = useState(false);
+
+  const handleClosePeriod = () => {
     if (!currentRun) return;
-    if (!window.confirm(`Are you sure you want to lock and close the payroll period for ${MONTHS[selectedMonth - 1]} ${selectedYear}? This action is final.`)) return;
+    setIsClosePeriodOpen(true);
+  };
+
+  const confirmClosePeriod = async (reason?: string) => {
+    if (!currentRun) return;
     setActionLoading('close');
     try {
-      await api.post(`/api/payroll/runs/${currentRun.id}/close-period`);
-      showToast(`Payroll period ${MONTHS[selectedMonth - 1]} ${selectedYear} locked and closed`, 'success');
+      await api.post(`/api/payroll/runs/${currentRun.id}/close-period`, reason ? { reason } : undefined);
+      setIsClosePeriodOpen(false);
+      showToast(`Payroll period ${MONTHS[selectedMonth - 1]} ${selectedYear} locked and closed.`, 'success');
       fetchPayrollRuns();
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to close payroll period', 'error');
+    } catch (err: unknown) {
+      showToast(getFriendlyApiError(err, 'Failed to close payroll period.'), 'error');
     } finally {
       setActionLoading(null);
     }
@@ -227,7 +235,7 @@ export default function PayrollList() {
 
   const handleBankExport = () => {
     if (!currentRun) return;
-    window.open(`/api/payroll/runs/${currentRun.id}/bank-export`, '_blank');
+    window.open(`/api/payroll/runs/${currentRun.id}/bank-export`, '_blank', 'noopener,noreferrer');
   };
 
 
@@ -1253,6 +1261,21 @@ export default function PayrollList() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={isClosePeriodOpen}
+        onClose={() => setIsClosePeriodOpen(false)}
+        onConfirm={confirmClosePeriod}
+        title="Lock and close payroll period"
+        recordName={`${MONTHS[selectedMonth - 1]} ${selectedYear} Payroll Run`}
+        consequence="Locks all payslips, statutory deductions, and GL entries for this payroll period. Closed payroll periods cannot be reopened."
+        confirmLabel="Close payroll period"
+        requireReason
+        reasonLabel="Sign-off note"
+        reasonPlaceholder="e.g. Bank EFT batch verified and signed off by Bursar..."
+        variant="danger"
+        loading={actionLoading === 'close'}
+      />
     </div>
   );
 }

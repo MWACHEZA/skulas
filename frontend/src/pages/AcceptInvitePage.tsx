@@ -136,7 +136,12 @@ export default function AcceptInvitePage() {
             )}
 
             <Link
-              to={activated.loginPath}
+              to={activated.schoolCode ? `${activated.loginPath}?schoolCode=${encodeURIComponent(activated.schoolCode)}` : activated.loginPath}
+              onClick={() => {
+                if (activated.schoolCode) {
+                  localStorage.setItem('last_school_code', activated.schoolCode.toUpperCase());
+                }
+              }}
               style={{ display: 'block', textAlign: 'center', padding: '12px 20px', borderRadius: 12, background: '#2563eb', color: '#ffffff', textDecoration: 'none', fontWeight: 800 }}
             >
               Proceed to Login &rarr;

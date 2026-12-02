@@ -121,9 +121,15 @@ app.use(cors({
   },
   credentials: true
 }));
-app.use(express.json({ limit: '50mb' }));
+app.use(express.json({
+  limit: '2mb',
+  verify: (req: any, _res, buf) => {
+    req.rawBody = buf;
+  }
+}));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(morgan('dev'));
-app.use(express.static(path.join(__dirname, '../storage')));
+// Security: Removed global express.static('../storage') to enforce tenant & RBAC isolation via /api/storage/*
 // Security: Rate Limiting
 // Apply global rate limiter to all requests
 import { globalLimiter, authLimiter, mutationLimiter } from './middleware/rate-limit';
@@ -265,6 +271,8 @@ import saasBillingRoutes from './api/saas-billing';
 app.use('/api/saas-billing', saasBillingRoutes);
 import { startDailyBillingScheduler } from './jobs/daily-billing-lifecycle.job';
 startDailyBillingScheduler();
+import { startDataRetentionScheduler } from './jobs/data-retention.job';
+startDataRetentionScheduler();
 import schoolInvitesRoutes from './api/school-invites';
 app.use('/api/school-invites', schoolInvitesRoutes);
 import superAdminOverviewRoutes from './api/super-admin-overview';
@@ -285,6 +293,47 @@ app.get('/api/health', (req, res) => {
   res.status(200).send('OK');
 });
 
-app.listen(port, () => {
+// Central Express 5 error handler — never leak stack traces or Prisma internals to clients
+app.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (res.headersSent) return next(err);
+
+  if (err?.type === 'entity.too.large' || err?.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({ error: 'Uploaded payload exceeds the allowed size limit.' });
+  }
+  if (err?.type === 'entity.parse.failed' || (err instanceof SyntaxError && 'body' in err)) {
+    return res.status(400).json({ error: 'Malformed JSON request body.' });
+  }
+  if (err?.code === 'P2002') {
+    return res.status(409).json({ error: 'A conflicting record already exists.' });
+  }
+  if (err?.code === 'P2025') {
+    return res.status(404).json({ error: 'Requested record was not found.' });
+  }
+
+  console.error('[UnhandledError]', err?.message || err);
+  const status = typeof err?.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500;
+  const message = status < 500 && err?.message ? err.message : 'Internal server error';
+  return res.status(status).json({ error: message });
+});
+
+import prisma from './lib/prisma';
+
+const server = app.listen(port, () => {
   console.log(`Server is running on port ${port}`);
 });
+
+const shutdown = (signal: string) => {
+  console.log(`Received ${signal}. Shutting down gracefully...`);
+  server.close(async () => {
+    try {
+      await prisma.$disconnect();
+    } catch {
+      // ignore disconnect errors during shutdown
+    }
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 10000).unref();
+};
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

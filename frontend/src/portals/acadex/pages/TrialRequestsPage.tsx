@@ -406,7 +406,7 @@ export default function TrialRequestsPage() {
                   <a
                     href={`https://wa.me/${approveForm.adminPhone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(approvedResult.whatsappBody)}`}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="portal-btn-primary"
                     style={{ padding: '8px 14px', textDecoration: 'none', borderRadius: 8 }}
                   >

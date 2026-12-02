@@ -3,7 +3,18 @@ import prisma from '../lib/prisma';
 import { BursarService } from './bursar.service';
 import { startOfDay, endOfDay, format } from 'date-fns';
 
-const GATE_SECRET = process.env.GATE_SECRET || process.env.JWT_SECRET || 'skulas-gate-secret-key-2026';
+const GATE_SECRET = (process.env.GATE_SECRET || process.env.QR_SIGNING_SECRET || process.env.JWT_SECRET || '').trim();
+const GATE_VERIFICATION_SECRETS: string[] = [
+  GATE_SECRET,
+  ...(process.env.GATE_SECRET_PREVIOUS || process.env.QR_SIGNING_SECRET_PREVIOUS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 16),
+].filter(Boolean);
+
+if (!GATE_SECRET && process.env.NODE_ENV === 'production') {
+  console.error('CRITICAL ERROR: GATE_SECRET, QR_SIGNING_SECRET, or JWT_SECRET must be set in production.');
+}
 
 export interface FeeComplianceResult {
   allowed: boolean;
@@ -67,8 +78,16 @@ export class GateService {
       }
       const [v, schoolId, identifier, nonce, signature] = parts;
       const rawPayload = `${v}:${schoolId}:${identifier}:${nonce}`;
-      const expectedHmac = crypto.createHmac('sha256', GATE_SECRET).update(rawPayload).digest('hex').substring(0, 16);
-      if (expectedHmac !== signature) {
+      if (GATE_VERIFICATION_SECRETS.length === 0) {
+        return { isValid: false };
+      }
+      const actualBuf = Buffer.from(String(signature || ''), 'utf8');
+      const matched = GATE_VERIFICATION_SECRETS.some((secret) => {
+        const expectedHmac = crypto.createHmac('sha256', secret).update(rawPayload).digest('hex').substring(0, 16);
+        const expectedBuf = Buffer.from(expectedHmac, 'utf8');
+        return expectedBuf.length === actualBuf.length && crypto.timingSafeEqual(expectedBuf, actualBuf);
+      });
+      if (!matched) {
         return { isValid: false };
       }
       return { isValid: true, schoolId, identifier };

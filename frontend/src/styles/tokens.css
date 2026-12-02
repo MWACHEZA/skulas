@@ -1,0 +1,131 @@
+/* ==============================================================================
+ * ACADEX Design System — Single Source of Truth (Flat Enterprise ERP)
+ * ==============================================================================
+ * - Single UI font: self-hosted Inter (400, 500, 600)
+ * - Neutral flat surfaces, 1px hairline borders, max 6px/8px radii
+ * - Dynamic tenant brand tokens (--brand*) derived in src/utils/theme.ts
+ * - Fixed semantic status colours (independent of tenant brand)
+ * ============================================================================== */
+
+:root {
+  /* Typography */
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* Spacing (4px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Control heights */
+  --control-sm: 32px;
+  --control-md: 36px;
+  --control-lg: 40px;
+
+  /* Radii (strictly restrained) */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  /* Neutral surfaces & ink */
+  --surface-page: #f8fafc;
+  --surface-card: #ffffff;
+  --surface-subtle: #f1f5f9;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  --ink-primary: #0f172a;
+  --ink-secondary: #334155;
+  --ink-muted: #64748b;
+
+  /* Single subtle shadow for modals & popovers only */
+  --shadow-overlay: 0 8px 24px rgba(15, 23, 42, 0.12);
+
+  /* Dynamic School Brand Tokens (overridden at runtime by utils/theme.ts) */
+  --brand: #1d4ed8;
+  --brand-hover: #1e40af;
+  --brand-active: #1e3a8a;
+  --brand-subtle: #eff6ff;
+  --brand-ring: rgba(29, 78, 216, 0.25);
+  --on-brand: #ffffff;
+
+  /* Backwards-compatible aliases */
+  --school-primary: var(--brand);
+  --school-primary-dark: var(--brand-hover);
+  --portal-primary: var(--brand);
+  --primary-color: var(--brand);
+  --admin-primary: var(--brand);
+
+  /* Fixed Semantic Status Colours (NEVER overridden by school brand) */
+  --status-success: #15803d;
+  --status-success-bg: #f0fdf4;
+  --status-success-border: #bbf7d0;
+
+  --status-warning: #b45309;
+  --status-warning-bg: #fffbeb;
+  --status-warning-border: #fde68a;
+
+  --status-danger: #b91c1c;
+  --status-danger-bg: #fef2f2;
+  --status-danger-border: #fecaca;
+
+  --status-info: #0369a1;
+  --status-info-bg: #f0f9ff;
+  --status-info-border: #bae6fd;
+
+  --status-neutral: #475569;
+  --status-neutral-bg: #f1f5f9;
+  --status-neutral-border: #e2e8f0;
+}
+
+html,
+body {
+  font-family: var(--font-sans);
+  color: var(--ink-primary);
+  background-color: var(--surface-page);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tabular numerals for financial values, ledgers, and data tables */
+.tabular-nums,
+table td[data-numeric='true'],
+.portal-table td.numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Consistent accessible keyboard focus ring */
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Respect user motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+

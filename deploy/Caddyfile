@@ -1,0 +1,45 @@
+{
+    email {$ACME_EMAIL}
+}
+
+{$APP_DOMAIN} {
+    # Enforce 12 MB upload body cap (matches backend 10 MB Multer cap + multipart overhead)
+    request_body {
+        max_size 12MB
+    }
+
+    encode zstd gzip
+
+    # Security headers (TLS 1.2/1.3 & Let's Encrypt handled automatically by Caddy)
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Frame-Options "SAMEORIGIN"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+        -Server
+        -X-Powered-By
+    }
+
+    # Block hidden dotfiles, env files, and JS source maps
+    @blocked path_regexp blocked /(\.|\.env|.*\.map$)
+    respond @blocked 404
+
+    # Same-origin API proxy — keeps HttpOnly; Secure; SameSite=Lax cookies first-party
+    handle /api/* {
+        reverse_proxy backend:5000 {
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+            transport http {
+                dial_timeout 10s
+                response_header_timeout 60s
+            }
+        }
+    }
+
+    # Frontend SPA served by Nginx container on internal network
+    handle {
+        reverse_proxy frontend:80
+    }
+}
+

@@ -28,10 +28,16 @@ if (typeof Node === 'function' && Node.prototype) {
 
 import React, { Component, type ErrorInfo, type ReactNode } from 'react'
 import ReactDOM from 'react-dom/client'
+import '@fontsource/inter/400.css'
+import '@fontsource/inter/500.css'
+import '@fontsource/inter/600.css'
 import App from './App'
+import './styles/tokens.css'
+import './components/ui/ui.css'
 import './assets/css/style.css'
 import './assets/css/common.css'
 import './assets/css/portal.css'
+import './styles/print.css'
 import './i18n'
 
 // Global utility for confirm dialogs that return a promise
@@ -47,19 +53,29 @@ class RootErrorBoundary extends Component<{ children: ReactNode }, { error: Erro
   render() {
     if (this.state.error) {
       const err = this.state.error as Error;
+      const isDev = import.meta.env.DEV;
       return (
-        <div style={{ fontFamily: 'sans-serif', padding: 40, background: '#fff0f0', minHeight: '100vh' }}>
-          <h1 style={{ color: '#c00', marginBottom: 8 }}>⚠️ App crashed on startup</h1>
-          <p style={{ color: '#555', marginBottom: 16 }}>
-            Open <strong>DevTools → Console</strong> for the full stack trace.
-          </p>
-          <pre style={{ background: '#1e1e1e', color: '#f8f8f2', padding: 24, borderRadius: 8, overflowX: 'auto', fontSize: 13, whiteSpace: 'pre-wrap' }}>
-            {err.message}{'\n\n'}{err.stack}
-          </pre>
-          <button onClick={() => window.location.reload()}
-            style={{ marginTop: 20, padding: '10px 24px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: 8, cursor: 'pointer', fontWeight: 700 }}>
-            Reload
-          </button>
+        <div style={{ fontFamily: 'Inter, system-ui, -apple-system, sans-serif', padding: 40, background: '#f8fafc', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ maxWidth: 520, width: '100%', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 8, padding: 32 }}>
+            <h1 style={{ color: '#0f172a', fontSize: 20, fontWeight: 600, margin: '0 0 8px' }}>
+              Something went wrong
+            </h1>
+            <p style={{ color: '#475569', fontSize: 14, lineHeight: 1.5, margin: '0 0 20px' }}>
+              An unexpected display error occurred. Reload the page to continue, or contact your school administrator if the issue persists.
+            </p>
+            {isDev && (
+              <pre style={{ background: '#0f172a', color: '#f8fafc', padding: 16, borderRadius: 6, overflowX: 'auto', fontSize: 12, whiteSpace: 'pre-wrap', marginBottom: 20 }}>
+                {err.message}{'\n\n'}{err.stack}
+              </pre>
+            )}
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              style={{ padding: '8px 16px', background: 'var(--brand, #1d4ed8)', color: 'var(--on-brand, #ffffff)', border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 500, fontSize: 14 }}
+            >
+              Reload page
+            </button>
+          </div>
         </div>
       );
     }

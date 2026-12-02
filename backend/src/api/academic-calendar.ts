@@ -405,7 +405,22 @@ router.post('/years/next', requireAuth, requireRole('SCHOOL_ADMIN', 'SUPER_ADMIN
     if (!schoolId) return res.status(403).json({ error: 'School context required' });
 
     const { name, startDate, endDate, periods } = req.body || {};
-    if (!name?.trim()) return res.status(400).json({ error: 'Next academic year name is required.' });
+    const trimmedName = String(name || '').trim();
+    if (!trimmedName) return res.status(400).json({ error: 'Next academic year name is required.' });
+
+    const existingYear = await prisma.academicYear.findFirst({
+      where: { schoolId, name: trimmedName },
+      include: { periods: { orderBy: { periodNumber: 'asc' } } }
+    });
+    if (existingYear) {
+      return res.json({
+        success: true,
+        alreadyExists: true,
+        academicYear: existingYear,
+        year: existingYear,
+        periods: existingYear.periods
+      });
+    }
 
     const yStart = new Date(startDate);
     const yEnd = new Date(endDate);
@@ -418,7 +433,7 @@ router.post('/years/next', requireAuth, requireRole('SCHOOL_ADMIN', 'SUPER_ADMIN
       const year = await tx.academicYear.create({
         data: {
           schoolId,
-          name: String(name).trim(),
+          name: trimmedName,
           startDate: yStart,
           endDate: yEnd,
           status: 'Upcoming',

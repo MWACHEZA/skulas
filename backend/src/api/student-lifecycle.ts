@@ -20,47 +20,55 @@ router.post('/transfer', requireRole('SCHOOL_ADMIN', 'SECRETARY'), async (req: A
     const { studentId, toClassId, reason = 'Class Balancing', effectiveDate, keepFeesBalance = true } = req.body || {};
     if (!studentId || !toClassId) return res.status(400).json({ error: 'Student and destination class are required.' });
 
-    const [student, currentEnrolment, toClass] = await Promise.all([
+    const [student, currentEnrolment, toClass, currentYear] = await Promise.all([
       prisma.student.findFirst({ where: { id: String(studentId), schoolId } }),
       prisma.enrolment.findFirst({
         where: { studentId: String(studentId), schoolId, status: 'Active' },
         include: { schoolClass: true }
       }),
-      prisma.schoolClass.findFirst({ where: { id: String(toClassId), schoolId } })
+      prisma.schoolClass.findFirst({ where: { id: String(toClassId), schoolId } }),
+      prisma.academicYear.findFirst({ where: { schoolId, isCurrent: true } })
     ]);
 
     if (!student) return res.status(404).json({ error: 'Student not found in your school.' });
-    if (!currentEnrolment) return res.status(400).json({ error: 'Student has no active enrolment to transfer.' });
     if (!toClass) return res.status(404).json({ error: 'Destination class not found.' });
-    if (toClass.id === currentEnrolment.classId) return res.status(400).json({ error: 'Student is already in that class.' });
 
-    if (toClass.academicYearId && toClass.academicYearId !== currentEnrolment.academicYearId) {
+    const currentClassId = currentEnrolment?.classId || student.classId;
+    if (toClass.id === currentClassId) return res.status(400).json({ error: 'Student is already in that class.' });
+
+    if (currentEnrolment && toClass.academicYearId && toClass.academicYearId !== currentEnrolment.academicYearId) {
       return res.status(400).json({ error: 'Class transfer must be within the same academic year. Use Promotion for next year.' });
     }
-    if (toClass.programId && toClass.programId !== currentEnrolment.programId) {
+    if (currentEnrolment && toClass.programId && toClass.programId !== currentEnrolment.programId) {
       return res.status(400).json({ error: 'Destination class belongs to a different program. Use Change Program instead.' });
     }
 
     const effDate = effectiveDate ? new Date(effectiveDate) : new Date();
+    const resolvedYearId = currentEnrolment?.academicYearId || toClass.academicYearId || currentYear?.id || null;
+    const resolvedProgramId = currentEnrolment?.programId || toClass.programId || 'ZIMSEC';
 
     const result = await prisma.$transaction(async (tx) => {
-      await tx.enrolment.update({
-        where: { id: currentEnrolment.id },
-        data: { status: 'Transferred', endDate: effDate, promotionReason: String(reason) }
-      });
+      if (currentEnrolment) {
+        await tx.enrolment.update({
+          where: { id: currentEnrolment.id },
+          data: { status: 'Transferred', endDate: effDate, promotionReason: String(reason) }
+        });
+      }
 
-      const newEnrolment = await tx.enrolment.create({
-        data: {
-          studentId: student.id,
-          schoolId,
-          academicYearId: currentEnrolment.academicYearId,
-          classId: toClass.id,
-          programId: currentEnrolment.programId,
-          status: 'Active',
-          startDate: effDate,
-          promotionReason: String(reason)
-        }
-      });
+      const newEnrolment = resolvedYearId
+        ? await tx.enrolment.create({
+            data: {
+              studentId: student.id,
+              schoolId,
+              academicYearId: resolvedYearId,
+              classId: toClass.id,
+              programId: resolvedProgramId,
+              status: 'Active',
+              startDate: effDate,
+              promotionReason: String(reason)
+            }
+          })
+        : null;
 
       // Keep student record & admission number untouched; only update current class pointer
       await tx.student.update({
@@ -78,7 +86,7 @@ router.post('/transfer', requireRole('SCHOOL_ADMIN', 'SECRETARY'), async (req: A
           ipAddress: req.ip || 'unknown',
           details: {
             admissionNumber: student.studentId,
-            fromClassId: currentEnrolment.classId,
+            fromClassId: currentClassId,
             toClassId: toClass.id,
             reason,
             keepFeesBalance: Boolean(keepFeesBalance)
@@ -179,7 +187,12 @@ router.post('/promote-bulk', requireRole('SCHOOL_ADMIN'), async (req: AuthReques
     const [fromYear, toYear, nextYearClassCount] = await Promise.all([
       prisma.academicYear.findFirst({ where: { id: String(fromYearId), schoolId } }),
       prisma.academicYear.findFirst({ where: { id: String(toYearId), schoolId } }),
-      prisma.schoolClass.count({ where: { schoolId, academicYearId: String(toYearId) } })
+      prisma.schoolClass.count({
+        where: {
+          schoolId,
+          OR: [{ academicYearId: String(toYearId) }, { academicYearId: null }]
+        }
+      })
     ]);
 
     if (!fromYear || !toYear) {
@@ -204,17 +217,28 @@ router.post('/promote-bulk', requireRole('SCHOOL_ADMIN'), async (req: AuthReques
           where: { studentId: stuId, schoolId, academicYearId: fromYear.id, status: 'Active' },
           include: { schoolClass: true }
         });
-        if (!activeEnr) continue;
+        const studentRow = !activeEnr
+          ? await tx.student.findFirst({ where: { id: stuId, schoolId }, include: { class: true } })
+          : null;
+        if (!activeEnr && !studentRow) continue;
 
         if (action === 'Promote' || action === 'Repeat') {
           if (!d.toClassId) throw new Error(`Missing destination class for student ${stuId}`);
-          const destClass = await tx.schoolClass.findFirst({ where: { id: String(d.toClassId), schoolId, academicYearId: toYear.id } });
-          if (!destClass) throw new Error(`Destination class ${d.toClassId} does not belong to ${toYear.name}`);
-
-          await tx.enrolment.update({
-            where: { id: activeEnr.id },
-            data: { status: action === 'Repeat' ? 'Repeated' : 'Promoted', endDate: new Date(), promotionReason: action }
+          const destClass = await tx.schoolClass.findFirst({
+            where: {
+              id: String(d.toClassId),
+              schoolId,
+              OR: [{ academicYearId: toYear.id }, { academicYearId: null }]
+            }
           });
+          if (!destClass) throw new Error(`Destination class ${d.toClassId} not found in school`);
+
+          if (activeEnr) {
+            await tx.enrolment.update({
+              where: { id: activeEnr.id },
+              data: { status: action === 'Repeat' ? 'Repeated' : 'Promoted', endDate: new Date(), promotionReason: action }
+            });
+          }
 
           await tx.enrolment.create({
             data: {
@@ -222,7 +246,7 @@ router.post('/promote-bulk', requireRole('SCHOOL_ADMIN'), async (req: AuthReques
               schoolId,
               academicYearId: toYear.id,
               classId: destClass.id,
-              programId: destClass.programId || activeEnr.programId,
+              programId: destClass.programId || activeEnr?.programId || studentRow?.class?.programId || 'ZIMSEC',
               status: 'Active',
               startDate: toYear.startDate,
               promotionReason: action
@@ -233,17 +257,21 @@ router.post('/promote-bulk', requireRole('SCHOOL_ADMIN'), async (req: AuthReques
           if (action === 'Repeat') summary.repeated++;
           else summary.promoted++;
         } else if (action === 'Do Not Promote') {
-          await tx.enrolment.update({
-            where: { id: activeEnr.id },
-            data: { status: 'Dropped', endDate: new Date(), promotionReason: 'Do Not Promote' }
-          });
+          if (activeEnr) {
+            await tx.enrolment.update({
+              where: { id: activeEnr.id },
+              data: { status: 'Dropped', endDate: new Date(), promotionReason: 'Do Not Promote' }
+            });
+          }
           await tx.student.update({ where: { id: stuId }, data: { currentStatus: 'Inactive', status: 'Inactive' } });
           summary.notPromoted++;
         } else if (action === 'Graduate') {
-          await tx.enrolment.update({
-            where: { id: activeEnr.id },
-            data: { status: 'Graduated', endDate: new Date(), promotionReason: 'Graduated' }
-          });
+          if (activeEnr) {
+            await tx.enrolment.update({
+              where: { id: activeEnr.id },
+              data: { status: 'Graduated', endDate: new Date(), promotionReason: 'Graduated' }
+            });
+          }
           await tx.student.update({ where: { id: stuId }, data: { currentStatus: 'Alumni', status: 'Graduated' } });
           summary.graduated++;
         }
@@ -361,10 +389,19 @@ router.post('/graduate', requireRole('SCHOOL_ADMIN'), async (req: AuthRequest, r
     if (!studentId && !classId) return res.status(400).json({ error: 'Provide either studentId or classId to graduate.' });
 
     const targetStudents = studentId
-      ? await prisma.student.findMany({ where: { id: String(studentId), schoolId }, include: { user: true, enrolments: { where: { status: 'Active' }, include: { schoolClass: true } } } })
+      ? await prisma.student.findMany({
+          where: { id: String(studentId), schoolId },
+          include: { user: true, class: true, enrolments: { where: { status: 'Active' }, include: { schoolClass: true } } }
+        })
       : await prisma.student.findMany({
-          where: { schoolId, enrolments: { some: { classId: String(classId), status: 'Active' } } },
-          include: { user: true, enrolments: { where: { status: 'Active' }, include: { schoolClass: true } } }
+          where: {
+            schoolId,
+            OR: [
+              { enrolments: { some: { classId: String(classId), status: 'Active' } } },
+              { classId: String(classId), currentStatus: { notIn: ['Alumni', 'Graduated'] } }
+            ]
+          },
+          include: { user: true, class: true, enrolments: { where: { status: 'Active' }, include: { schoolClass: true } } }
         });
 
     if (targetStudents.length === 0) return res.status(404).json({ error: 'No active students found to graduate.' });
@@ -407,8 +444,8 @@ router.post('/graduate', requireRole('SCHOOL_ADMIN'), async (req: AuthRequest, r
           where: { studentId: stu.id },
           update: {
             graduationYear: gradYear,
-            finalClass: activeEnr?.schoolClass?.name || null,
-            finalProgram: activeEnr?.programId || null,
+            finalClass: activeEnr?.schoolClass?.name || stu.class?.name || null,
+            finalProgram: activeEnr?.programId || stu.class?.programId || null,
             contactEmail: alumniEmail,
             contactPhone: contactPhone ? String(contactPhone) : stu.phone || null,
             currentStatus: 'Alumni - Active',
@@ -418,8 +455,8 @@ router.post('/graduate', requireRole('SCHOOL_ADMIN'), async (req: AuthRequest, r
             studentId: stu.id,
             schoolId,
             graduationYear: gradYear,
-            finalClass: activeEnr?.schoolClass?.name || null,
-            finalProgram: activeEnr?.programId || null,
+            finalClass: activeEnr?.schoolClass?.name || stu.class?.name || null,
+            finalProgram: activeEnr?.programId || stu.class?.programId || null,
             contactEmail: alumniEmail,
             contactPhone: contactPhone ? String(contactPhone) : stu.phone || null,
             currentStatus: 'Alumni - Active',

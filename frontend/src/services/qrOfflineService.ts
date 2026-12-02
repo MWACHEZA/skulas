@@ -121,10 +121,9 @@ class QrOfflineService {
   /**
    * Downloads and caches the active student roster and tenant public key for offline verification.
    */
-  public async syncOfflineManifest(token: string): Promise<{ studentCount: number; keyId: string }> {
-    const res = await api.get('/api/qr/manifest', {
-      headers: { Authorization: `Bearer ${token}` }
-    });
+  public async syncOfflineManifest(token?: string): Promise<{ studentCount: number; keyId: string }> {
+    const headers = token && token !== 'cookie' ? { Authorization: `Bearer ${token}` } : undefined;
+    const res = await api.get('/api/qr/manifest', headers ? { headers } : undefined);
 
     const { tenant, students } = res.data;
     const db = await this.getDb();
@@ -549,7 +548,7 @@ class QrOfflineService {
   /**
    * Synchronizes queued offline scans back to server idempotently.
    */
-  public async syncPendingQueue(token: string): Promise<{ inserted: number; skipped: number }> {
+  public async syncPendingQueue(token?: string): Promise<{ inserted: number; skipped: number }> {
     const db = await this.getDb();
     const pending: OfflineScanLog[] = await new Promise((resolve) => {
       const tx = db.transaction('scanQueue', 'readonly');
@@ -560,9 +559,8 @@ class QrOfflineService {
 
     if (pending.length === 0) return { inserted: 0, skipped: 0 };
 
-    const res = await api.post('/api/qr/sync-scans', { scans: pending }, {
-      headers: { Authorization: `Bearer ${token}` }
-    });
+    const headers = token && token !== 'cookie' ? { Authorization: `Bearer ${token}` } : undefined;
+    const res = await api.post('/api/qr/sync-scans', { scans: pending }, headers ? { headers } : undefined);
 
     // Clear synced items from scanQueue
     await new Promise<void>((resolve, reject) => {

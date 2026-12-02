@@ -6,6 +6,7 @@ import { useToast } from '../../../context/ToastContext';
 import { useTerminology } from '../../../hooks/useTerminology';
 import { getAvatarUrl } from '../../../utils/formatters';
 import { SkeletonLoader, PaginatedTable } from '../../../components/shared';
+import { SensitiveField } from '../../../components/ui';
 
 export default function StudentProfile() {
   const location = useLocation();
@@ -609,7 +610,9 @@ export default function StudentProfile() {
               </div>
               <div>
                 <p style={{ margin: '0 0 4px', color: '#64748b', fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase' }}>National ID / Birth Cert</p>
-                <p style={{ margin: 0, fontWeight: 700, color: '#0f172a' }}>{nationalId || '—'}</p>
+                <div style={{ margin: 0, fontWeight: 700, color: '#0f172a' }}>
+                  <SensitiveField label="National ID" value={nationalId} />
+                </div>
               </div>
               <div>
                 <p style={{ margin: '0 0 4px', color: '#64748b', fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase' }}>Nationality</p>
@@ -617,7 +620,13 @@ export default function StudentProfile() {
               </div>
               <div>
                 <p style={{ margin: '0 0 4px', color: '#64748b', fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase' }}>Physical Address</p>
-                <p style={{ margin: 0, fontWeight: 700, color: '#0f172a' }}>{student.address || student.user?.metadata?.address || '—'}</p>
+                <div style={{ margin: 0, fontWeight: 700, color: '#0f172a' }}>
+                  <SensitiveField
+                    label="Physical address"
+                    value={student.address || student.user?.metadata?.address}
+                    maskPreviewLength={6}
+                  />
+                </div>
               </div>
               <div>
                 <p style={{ margin: '0 0 4px', color: '#64748b', fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase' }}>Student Email</p>
@@ -668,9 +677,9 @@ export default function StudentProfile() {
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                 {student.birthCertificateUrl ? (
                   <a
-                    href={`${BASE_URL}/api/storage/file/${student.birthCertificateUrl}?token=${localStorage.getItem('acadex_token')}`}
+                    href={`${BASE_URL}/api/storage/file/${student.birthCertificateUrl}`}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="portal-btn"
                     style={{ height: '32px', minHeight: '32px', padding: '0 12px', fontSize: '0.8rem', borderRadius: 6, background: '#f8fafc', border: '1px solid #cbd5e1', color: '#0284c7', textDecoration: 'none' }}
                   >
@@ -682,9 +691,9 @@ export default function StudentProfile() {
 
                 {student.transferCertificateUrl && (
                   <a
-                    href={`${BASE_URL}/api/storage/file/${student.transferCertificateUrl}?token=${localStorage.getItem('acadex_token')}`}
+                    href={`${BASE_URL}/api/storage/file/${student.transferCertificateUrl}`}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="portal-btn"
                     style={{ height: '32px', minHeight: '32px', padding: '0 12px', fontSize: '0.8rem', borderRadius: 6, background: '#f8fafc', border: '1px solid #cbd5e1', color: '#0284c7', textDecoration: 'none' }}
                   >
@@ -853,7 +862,12 @@ export default function StudentProfile() {
               <div>
                 <p style={{ margin: '0 0 2px', color: '#64748b', fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase' }}>Phone Contact</p>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <p style={{ margin: 0, fontWeight: 700, color: '#0f172a', fontSize: '1rem' }}>{primaryGuardianPhone}</p>
+                  <div style={{ margin: 0, fontWeight: 700, color: '#0f172a', fontSize: '1rem' }}>
+                    <SensitiveField
+                      label="Guardian phone"
+                      value={primaryGuardianPhone && primaryGuardianPhone !== '—' ? primaryGuardianPhone : null}
+                    />
+                  </div>
                   {primaryGuardianPhone && primaryGuardianPhone !== '—' && (
                     <a
                       href={`tel:${primaryGuardianPhone}`}
@@ -868,12 +882,25 @@ export default function StudentProfile() {
 
               <div>
                 <p style={{ margin: '0 0 2px', color: '#64748b', fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase' }}>Email Address</p>
-                <p style={{ margin: 0, fontWeight: 600, color: '#475569' }}>{primaryGuardianEmail}</p>
+                <div style={{ margin: 0, fontWeight: 600, color: '#475569' }}>
+                  <SensitiveField
+                    label="Guardian email"
+                    value={primaryGuardianEmail && primaryGuardianEmail !== '—' ? primaryGuardianEmail : null}
+                    maskPreviewLength={6}
+                  />
+                </div>
               </div>
 
               <div>
                 <p style={{ margin: '0 0 2px', color: '#64748b', fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase' }}>Residential Address</p>
-                <p style={{ margin: 0, fontWeight: 600, color: '#475569' }}>{student.address || student.user?.metadata?.address || 'Same as Student'}</p>
+                <div style={{ margin: 0, fontWeight: 600, color: '#475569' }}>
+                  <SensitiveField
+                    label="Residential address"
+                    value={student.address || student.user?.metadata?.address}
+                    maskPreviewLength={6}
+                    emptyFallback="Same as Student"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -902,8 +929,15 @@ export default function StudentProfile() {
                           {pLink.relation || 'Parent'}
                         </span>
                       </div>
-                      <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: 4 }}>
-                        <i className="fas fa-phone mr-1" /> {pUser.phone || '—'} &bull; <i className="fas fa-envelope mr-1 ml-2" /> {pUser.email || '—'}
+                      <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <i className="fas fa-phone" aria-hidden="true" />
+                          <SensitiveField label="Parent phone" value={pUser.phone} />
+                        </span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <i className="fas fa-envelope" aria-hidden="true" />
+                          <SensitiveField label="Parent email" value={pUser.email} maskPreviewLength={6} />
+                        </span>
                       </div>
                     </div>
                   );
@@ -939,12 +973,26 @@ export default function StudentProfile() {
 
             <div style={{ padding: 16, background: health.allergies ? '#fff1f2' : '#f8fafc', borderRadius: 10, border: `1px solid ${health.allergies ? '#fecdd3' : '#e2e8f0'}` }}>
               <p style={{ margin: '0 0 4px', color: health.allergies ? '#9f1239' : '#64748b', fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase' }}>Allergies & Reactions</p>
-              <p style={{ margin: 0, fontWeight: 700, color: health.allergies ? '#be123c' : '#0f172a' }}>{health.allergies || 'No known allergies'}</p>
+              <div style={{ margin: 0, fontWeight: 700, color: health.allergies ? '#be123c' : '#0f172a' }}>
+                <SensitiveField
+                  label="Allergies and reactions"
+                  value={health.allergies}
+                  maskPreviewLength={0}
+                  emptyFallback="No known allergies"
+                />
+              </div>
             </div>
 
             <div style={{ padding: 16, background: health.medicalConditions ? '#fff1f2' : '#f8fafc', borderRadius: 10, border: `1px solid ${health.medicalConditions ? '#fecdd3' : '#e2e8f0'}` }}>
               <p style={{ margin: '0 0 4px', color: health.medicalConditions ? '#9f1239' : '#64748b', fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase' }}>Chronic Conditions / Illnesses</p>
-              <p style={{ margin: 0, fontWeight: 700, color: health.medicalConditions ? '#be123c' : '#0f172a' }}>{health.medicalConditions || 'None registered'}</p>
+              <div style={{ margin: 0, fontWeight: 700, color: health.medicalConditions ? '#be123c' : '#0f172a' }}>
+                <SensitiveField
+                  label="Chronic medical conditions"
+                  value={health.medicalConditions}
+                  maskPreviewLength={0}
+                  emptyFallback="None registered"
+                />
+              </div>
             </div>
 
             <div style={{ padding: 16, background: '#f8fafc', borderRadius: 10, border: '1px solid #e2e8f0' }}>

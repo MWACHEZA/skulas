@@ -262,7 +262,8 @@ export default function ProfilePage() {
   };
 
   const pData = profileData || user;
-  const staffId = pData?.staffId || (pData?.employeeProfile?.staffId) || targetStudent?.studentId || 'N/A';
+  const staffId = isParent ? (pData?.parent?.globalId || 'N/A') : (pData?.staffId || (pData?.employeeProfile?.staffId) || targetStudent?.studentId || 'N/A');
+  const linkedChildren: Array<{ student?: { id?: string; name?: string; studentId?: string; class?: { name?: string }; school?: { name?: string } } }> = Array.isArray(pData?.parent?.students) ? pData.parent.students : [];
   const departmentName = pData?.dept?.name || pData?.teacher?.department || (pData?.employeeProfile?.department) || 'Institutional Services';
   const jobTitle = pData?.employeeProfile?.jobTitle || pData?.employeeProfile?.designation || pData?.role;
 
@@ -462,13 +463,14 @@ export default function ProfilePage() {
               </div>
 
               <h1 style={{ margin: '0 0 4px 0', fontSize: '2rem', fontWeight: 900, color: '#ffffff', letterSpacing: '-0.02em' }}>
-                {isParent ? (activeEntity?.name || targetStudent?.name || pData?.name) : pData?.name}
+                {pData?.name}
               </h1>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap', color: '#94a3b8', fontSize: '0.9rem' }}>
                 <span><i className="fas fa-envelope mr-2"></i>{pData?.email}</span>
                 {pData?.phone && <span><i className="fas fa-phone mr-2"></i>{pData?.phone}</span>}
-                <span><i className="fas fa-building mr-2"></i>{departmentName}</span>
+                {!isParent && <span><i className="fas fa-building mr-2"></i>{departmentName}</span>}
+                {isParent && linkedChildren.length > 0 && <span><i className="fas fa-child mr-2"></i>{linkedChildren.length} Linked {linkedChildren.length === 1 ? 'Child' : 'Children'}</span>}
                 <span><i className="fas fa-school mr-2"></i>{user?.schoolName || 'Main Campus'}</span>
               </div>
 
@@ -723,7 +725,7 @@ export default function ProfilePage() {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '16px' }}>
               <InfoCardItem label="Legal Name" value={pData?.name} icon="fas fa-user" />
-              <InfoCardItem label="Staff ID / Admission #" value={staffId} icon="fas fa-id-badge" />
+              <InfoCardItem label={isParent ? 'Parent / Guardian ID' : 'Staff ID / Admission #'} value={staffId} icon="fas fa-id-badge" />
               <InfoCardItem label="Gender" value={pData?.student?.gender || pData?.metadata?.gender || 'Not Specified'} icon="fas fa-venus-mars" />
               <InfoCardItem label="Date of Birth" value={formatDate(pData?.student?.dob || pData?.metadata?.dob)} icon="fas fa-birthday-cake" />
               <InfoCardItem label="National ID / Birth Cert" value={pData?.metadata?.nationalId || pData?.student?.nationalId} icon="fas fa-fingerprint" />
@@ -764,7 +766,32 @@ export default function ProfilePage() {
               <InfoCardItem label="Official Email" value={pData?.email} icon="fas fa-envelope" />
               <InfoCardItem label="Mobile Phone" value={pData?.phone} icon="fas fa-phone-alt" />
               <InfoCardItem label="Physical Residential Address" value={pData?.metadata?.address || pData?.student?.address} icon="fas fa-map-marker-alt" />
-              <InfoCardItem label="Assigned Department" value={departmentName} icon="fas fa-building" />
+              {isParent ? (
+                <InfoCardItem label="Occupation / Employer" value={[pData?.parent?.occupation, pData?.parent?.employer].filter(Boolean).join(' — ') || 'Not Specified'} icon="fas fa-briefcase" />
+              ) : (
+                <InfoCardItem label="Assigned Department" value={departmentName} icon="fas fa-building" />
+              )}
+              {isParent && linkedChildren.length > 0 && (
+                <div style={{ gridColumn: '1 / -1', marginTop: 8, padding: '14px 16px', borderRadius: 12, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#2563eb', textTransform: 'uppercase', marginBottom: 10 }}>
+                    <i className="fas fa-user-graduate mr-2"></i>Linked Children ({linkedChildren.length})
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                    {linkedChildren.map((link, idx) => {
+                      const st = link.student || {};
+                      return (
+                        <div key={st.id || idx} style={{ padding: '10px 12px', borderRadius: 10, background: '#ffffff', border: '1px solid #e2e8f0' }}>
+                          <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.92rem' }}>{st.name || 'Linked Student'}</div>
+                          <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: 2 }}>
+                            ID: <strong>{st.studentId || 'N/A'}</strong> &bull; {st.class?.name || 'Enrolled'}
+                          </div>
+                          {st.school?.name && <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: 2 }}>{st.school.name}</div>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

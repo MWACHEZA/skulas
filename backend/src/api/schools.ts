@@ -16,9 +16,13 @@ const router = Router();
 router.get('/settings', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const schoolId = req.user!.schoolId!;
-    const [settingsRecord, school] = await Promise.all([
+    const startOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    const [settingsRecord, school, smsSentThisMonth, whatsappSentThisMonth, emailSentThisMonth] = await Promise.all([
       prisma.schoolSetting.findFirst({ where: { schoolId } }),
-      prisma.school.findUnique({ where: { id: schoolId }, select: { id: true, name: true, type: true, code: true, settings: true } })
+      prisma.school.findUnique({ where: { id: schoolId }, select: { id: true, name: true, type: true, code: true, subdomain: true, slug: true, settings: true } }),
+      prisma.notificationQueue.count({ where: { schoolId, type: 'SMS', createdAt: { gte: startOfMonth } } }),
+      prisma.notificationQueue.count({ where: { schoolId, type: 'WhatsApp', createdAt: { gte: startOfMonth } } }),
+      prisma.notificationQueue.count({ where: { schoolId, type: 'Email', createdAt: { gte: startOfMonth } } })
     ]);
     
     let settings = settingsRecord;
@@ -35,7 +39,12 @@ router.get('/settings', requireAuth, async (req: AuthRequest, res: Response) => 
       ...schoolSettingsJson,
       ...settings,
       school: school || undefined,
-      schoolType: school?.type
+      schoolType: school?.type,
+      communicationUsage: {
+        smsSentThisMonth,
+        whatsappSentThisMonth,
+        emailSentThisMonth
+      }
     } as any;
 
     // Sanitize credentials for non-admins to prevent credential leakage
@@ -150,7 +159,8 @@ router.patch('/settings', requireAuth, requireRole('SCHOOL_ADMIN', 'BURSAR'), va
       'exchangeRate',
       'autoPostToLedger',
       'paynowMerchantId',
-      'paynowMerchantKey'
+      'paynowMerchantKey',
+      'communicationLadder'
     ];
 
     const accountingData: Record<string, any> = {};
@@ -1580,6 +1590,151 @@ router.get('/tenant/export', requireAuth, requireRole('SCHOOL_ADMIN'), async (re
   } catch (error) {
     console.error('Export error:', error);
     res.status(500).json({ error: 'Failed to export data' });
+  }
+});
+
+/**
+ * @route   GET /api/schools/notification-queue
+ * @desc    [SCHOOL_ADMIN, BURSAR] View Email / WhatsApp / SMS delivery log (sent, pending, failed, cap-blocked)
+ */
+router.get('/notification-queue', requireAuth, requireRole('SCHOOL_ADMIN', 'BURSAR'), async (req: AuthRequest, res: Response) => {
+  try {
+    const schoolId = req.user!.schoolId;
+    if (!schoolId) return res.status(403).json({ error: 'School context required' });
+
+    const typeFilter = String(req.query.type || 'ALL');
+    const statusFilter = String(req.query.status || 'ALL');
+
+    const where: any = { schoolId };
+    if (typeFilter !== 'ALL') where.type = typeFilter;
+    if (statusFilter !== 'ALL') where.status = statusFilter;
+
+    const [items, completed, pending, failed, capExceeded] = await Promise.all([
+      prisma.notificationQueue.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        take: 120,
+        select: {
+          id: true,
+          type: true,
+          recipientEmail: true,
+          recipientPhone: true,
+          template: true,
+          status: true,
+          retries: true,
+          errorDetails: true,
+          nextAttempt: true,
+          createdAt: true,
+          updatedAt: true
+        }
+      }),
+      prisma.notificationQueue.count({ where: { schoolId, status: 'COMPLETED' } }),
+      prisma.notificationQueue.count({ where: { schoolId, status: 'PENDING' } }),
+      prisma.notificationQueue.count({ where: { schoolId, status: 'FAILED' } }),
+      prisma.notificationQueue.count({ where: { schoolId, status: 'CAP_EXCEEDED' } })
+    ]);
+
+    res.json({
+      summary: { completed, pending, failed, capExceeded },
+      items
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to load delivery log' });
+  }
+});
+
+/**
+ * @route   POST /api/schools/notification-queue/retry
+ * @desc    [SCHOOL_ADMIN, BURSAR] Retry one failed/cap-blocked notification or all failed jobs for this school
+ */
+router.post('/notification-queue/retry', requireAuth, requireRole('SCHOOL_ADMIN', 'BURSAR'), async (req: AuthRequest, res: Response) => {
+  try {
+    const schoolId = req.user!.schoolId;
+    if (!schoolId) return res.status(403).json({ error: 'School context required' });
+
+    const { jobId, retryAllFailed, type } = req.body || {};
+
+    if (jobId) {
+      const existing = await prisma.notificationQueue.findFirst({ where: { id: String(jobId), schoolId } });
+      if (!existing) return res.status(404).json({ error: 'Notification job not found for this school.' });
+
+      await prisma.notificationQueue.update({
+        where: { id: existing.id },
+        data: { status: 'PENDING', retries: 0, errorDetails: null, nextAttempt: new Date() }
+      });
+
+      await logAction(req, 'RETRIED_NOTIFICATION', 'NotificationQueue', existing.id, { type: existing.type }, 'SUCCESS', schoolId);
+      return res.json({ success: true, retriedCount: 1, message: 'Message queued for immediate retry.' });
+    }
+
+    if (retryAllFailed) {
+      const where: any = { schoolId, status: { in: ['FAILED', 'CAP_EXCEEDED'] } };
+      if (type && type !== 'ALL') where.type = String(type);
+
+      const updated = await prisma.notificationQueue.updateMany({
+        where,
+        data: { status: 'PENDING', retries: 0, errorDetails: null, nextAttempt: new Date() }
+      });
+
+      await logAction(req, 'RETRIED_ALL_FAILED_NOTIFICATIONS', 'NotificationQueue', schoolId, { type: type || 'ALL', count: updated.count }, 'SUCCESS', schoolId);
+      return res.json({
+        success: true,
+        retriedCount: updated.count,
+        message: `Queued ${updated.count} failed message(s) for retry.`
+      });
+    }
+
+    return res.status(400).json({ error: 'Provide jobId or retryAllFailed: true.' });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to retry notification(s)' });
+  }
+});
+
+/**
+ * @route   POST /api/schools/test-email
+ * @desc    [SCHOOL_ADMIN, BURSAR] Send a live test email immediately using saved SMTP settings
+ */
+router.post('/test-email', requireAuth, requireRole('SCHOOL_ADMIN', 'BURSAR'), async (req: AuthRequest, res: Response) => {
+  try {
+    const schoolId = req.user!.schoolId;
+    if (!schoolId) return res.status(403).json({ error: 'School context required' });
+
+    const [schoolSetting, school] = await Promise.all([
+      prisma.schoolSetting.findFirst({ where: { schoolId } }),
+      prisma.school.findUnique({ where: { id: schoolId }, select: { name: true } })
+    ]);
+
+    const toEmail = String(req.body?.to || schoolSetting?.smtpEmail || req.user!.email || '').trim();
+    const smtpHost = schoolSetting?.smtpHost || process.env.SMTP_HOST || '';
+    const smtpPort = Number(schoolSetting?.smtpPort || process.env.SMTP_PORT || 587);
+    const smtpUser = schoolSetting?.smtpEmail || process.env.SMTP_USER || '';
+    const smtpPass = String(schoolSetting?.smtpPassword || process.env.SMTP_PASS || '').replace(/\s+/g, '');
+
+    if (!smtpHost || !smtpUser || !smtpPass) {
+      return res.status(400).json({ error: 'Save your SMTP Host, Email, and 16-character App Password first.' });
+    }
+    if (!toEmail) {
+      return res.status(400).json({ error: 'Target email address is required.' });
+    }
+
+    const nodemailer = await import('nodemailer');
+    const transporter = nodemailer.default.createTransport({
+      host: smtpHost,
+      port: smtpPort,
+      secure: smtpPort === 465,
+      auth: { user: smtpUser, pass: smtpPass }
+    });
+
+    const info = await transporter.sendMail({
+      from: `"${school?.name || 'ACADEX'}" <${smtpUser}>`,
+      to: toEmail,
+      subject: `ACADEX SMTP Test — ${school?.name || 'Your School'}`,
+      text: `Hello,\n\nYour ACADEX SMTP Email Gateway (${smtpHost}:${smtpPort}) is working properly!\n\nSent at: ${new Date().toLocaleString()}`
+    });
+
+    res.json({ success: true, messageId: info.messageId, message: `Test email sent to ${toEmail}! Check your inbox (and spam folder).` });
+  } catch (error: any) {
+    res.status(400).json({ error: `SMTP Test Failed: ${error.message}` });
   }
 });
 

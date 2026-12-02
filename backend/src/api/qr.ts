@@ -1,9 +1,11 @@
 import { Router, Response } from 'express';
 import prisma from '../lib/prisma';
-import { requireAuth, AuthRequest } from '../middleware/auth';
+import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
+import { strictLimiter } from '../middleware/rate-limit';
 import { QrCryptoService, QrType, VALID_QR_TYPES } from '../lib/qr-crypto';
 import { BursarService } from '../services/bursar.service';
 import { GateService } from '../services/gate.service';
+import { generateDocumentQrPng, verifyDocumentQrSignature } from '../utils/documentQr';
 
 const router = Router();
 
@@ -935,6 +937,102 @@ router.post('/rotate-keys', requireAuth, async (req: AuthRequest, res: Response)
   } catch (error: any) {
     console.error('Error rotating tenant key:', error);
     res.status(500).json({ error: error.message || 'Failed to rotate tenant key' });
+  }
+});
+
+const maskMinorName = (fullName?: string | null): string | null => {
+  if (!fullName) return null;
+  return fullName
+    .trim()
+    .split(/\s+/)
+    .map(part => (part.length <= 1 ? part : `${part[0]}${'*'.repeat(Math.min(part.length - 1, 4))}`))
+    .join(' ');
+};
+
+/**
+ * GET /api/qr/document-qr
+ * Authenticated endpoint to generate an HMAC-signed PNG QR code for the caller's own school ONLY.
+ */
+router.get('/document-qr', requireAuth, requireRole('SCHOOL_ADMIN', 'BURSAR', 'TEACHER', 'SECRETARY', 'SUPER_ADMIN'), async (req: AuthRequest, res: Response) => {
+  try {
+    const type = String(req.query.type || 'DOCUMENT').trim().toUpperCase();
+    const ref = String(req.query.ref || 'PREVIEW').trim();
+    // Pin schoolCode strictly to the authenticated user's school (prevent cross-tenant forgery)
+    const school = (req.user?.role === 'SUPER_ADMIN' && req.query.school
+      ? String(req.query.school)
+      : (req.user?.schoolCode || 'ACADEX')
+    ).trim().toUpperCase();
+    const student = req.query.student ? String(req.query.student).trim() : undefined;
+    const amount = req.query.amount ? String(req.query.amount).trim() : undefined;
+    const baseUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+
+    const png = await generateDocumentQrPng({ type, ref, school, student, amount }, baseUrl, 180);
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.send(png);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to generate document QR code' });
+  }
+});
+
+/**
+ * GET /api/qr/verify-document
+ * Rate-limited public cryptographic verification endpoint for scanned school document QR codes.
+ * Masks minor full names to initials to prevent PII harvesting.
+ */
+router.get('/verify-document', strictLimiter, async (req, res: Response) => {
+  try {
+    const type = String(req.query.type || '').trim().toUpperCase();
+    const ref = String(req.query.ref || '').trim();
+    const schoolCode = String(req.query.school || '').trim().toUpperCase();
+    const studentCode = req.query.student ? String(req.query.student).trim() : undefined;
+    const amount = req.query.amount ? String(req.query.amount).trim() : undefined;
+    const sig = String(req.query.sig || '').trim();
+
+    if (!type || !ref || !schoolCode || !sig) {
+      return res.status(400).json({ valid: false, reason: 'Incomplete document verification parameters.' });
+    }
+
+    const sigValid = verifyDocumentQrSignature(
+      { type, ref, school: schoolCode, student: studentCode, amount },
+      sig
+    );
+    if (!sigValid) {
+      return res.status(200).json({
+        valid: false,
+        reason: 'Invalid cryptographic signature. This document may have been altered or forged.'
+      });
+    }
+
+    const school = await prisma.school.findUnique({
+      where: { code: schoolCode },
+      select: { id: true, name: true, code: true, address: true, phone: true, email: true }
+    });
+
+    let studentRecord: { name: string; studentId: string; class?: { name: string } | null } | null = null;
+    if (school && studentCode) {
+      studentRecord = await prisma.student.findFirst({
+        where: { schoolId: school.id, studentId: studentCode },
+        select: { name: true, studentId: true, class: { select: { name: true } } }
+      });
+    }
+
+    res.json({
+      valid: true,
+      documentType: type,
+      reference: ref,
+      schoolName: school?.name || schoolCode,
+      schoolCode,
+      schoolPhone: school?.phone || null,
+      schoolEmail: school?.email || null,
+      studentName: maskMinorName(studentRecord?.name),
+      studentId: studentRecord?.studentId || studentCode || null,
+      className: studentRecord?.class?.name || null,
+      amount: amount || null,
+      verifiedAt: new Date().toISOString()
+    });
+  } catch (error: any) {
+    res.status(500).json({ valid: false, reason: error.message || 'Verification error' });
   }
 });
 

@@ -3,7 +3,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import prisma from '../lib/prisma';
-import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
+import { requireAuth, requireRole, AuthRequest, setAuthCookie, clearAuthCookie, invalidateAuthCache } from '../middleware/auth';
 import { generateSequentialId } from '../lib/id-generator';
 import { saveBase64Image } from '../lib/file-utils';
 import { normalizeSchoolCode } from '../lib/utils';
@@ -67,8 +67,22 @@ router.post('/impersonate/:userId', requireAuth, requireRole('SUPER_ADMIN'), asy
         impersonatorId: req.user!.id
       },
       JWT_SECRET,
-      { expiresIn: '1h' } // Shorter duration for impersonation sessions
+      { algorithm: 'HS256', expiresIn: '1h' } // Shorter duration for impersonation sessions
     );
+
+    setAuthCookie(res, token, 60 * 60 * 1000);
+
+    if (targetUser.schoolId) {
+      logSecurityEvent({
+        actorId: req.user!.id,
+        action: 'SUPER_ADMIN_IMPERSONATE',
+        entityType: 'User',
+        entityId: targetUser.id,
+        details: { targetEmail: targetUser.email, targetRole: targetUser.role },
+        schoolId: targetUser.schoolId,
+        ipAddress: getClientIp(req),
+      });
+    }
 
     res.json({ 
       token, 
@@ -679,10 +693,10 @@ router.post('/login', authLimiter, validate(LoginSchema), async (req, res) => {
           code: 'SCHOOL_PORTAL_MISMATCH'
         });
       }
-      if (normalizedCode && userAuth.school?.code !== normalizedCode) {
+      const isGlobalRole = userRole === 'PARENT' || userRole === 'SUPPLIER';
+      if (!isGlobalRole && normalizedCode && userAuth.school?.code !== normalizedCode) {
         return res.status(401).json({ error: 'Invalid school code' });
       }
-      const isGlobalRole = userRole === 'PARENT' || userRole === 'SUPPLIER';
       if (!isGlobalRole && !normalizedCode && !normalizedSubdomain) {
         return res.status(401).json({
           error: 'Please enter your School Access Code (e.g., AX-EMBAKWE) to log in. You can find this in your welcome email.',
@@ -771,8 +785,10 @@ router.post('/login', authLimiter, validate(LoginSchema), async (req, res) => {
         sessionId: session.id
       },
       JWT_SECRET,
-      { expiresIn: `${sessionExpiryHours}h` }
+      { algorithm: 'HS256', expiresIn: `${sessionExpiryHours}h` }
     );
+
+    setAuthCookie(res, token, sessionExpiryHours * 60 * 60 * 1000);
 
     // Populate linkedEntities for frontend compatibility
     let linkedEntities: any[] = [];
@@ -856,6 +872,8 @@ router.post('/logout', requireAuth, async (req: AuthRequest, res) => {
         });
       }
     }
+    invalidateAuthCache(req.user?.id);
+    clearAuthCookie(res);
     res.json({ success: true, message: 'Logged out successfully' });
   } catch (error) {
     console.error('Logout error:', error);
@@ -1361,18 +1379,17 @@ router.post('/link-entity', requireAuth, async (req: AuthRequest, res) => {
       let linkStatus: 'APPROVED' | 'PENDING' = 'PENDING';
       if (password && String(password).trim()) {
         if (!student.user) {
-          return res.status(400).json({ error: 'This student does not have a portal password configured; leave the password field blank to link.' });
+          return res.status(400).json({ error: 'This student does not have a portal password configured; leave the password field blank to request admin approval.' });
         }
         const valid = await bcrypt.compare(String(password), student.user.password);
         if (!valid) {
-          return res.status(401).json({ error: 'Incorrect student portal password (or leave blank to link within your school)' });
+          return res.status(401).json({ error: 'Incorrect student portal password (or leave blank to request school admin approval)' });
         }
         linkStatus = 'APPROVED';
       } else {
-        const hasApprovedInSchool = user.parent.students.some(
-          ps => ps.student.schoolId === targetSchool!.id && ps.status === 'APPROVED'
-        );
-        linkStatus = hasApprovedInSchool ? 'APPROVED' : 'PENDING';
+        // Security: never auto-approve linking additional students without verification;
+        // school administration must explicitly approve new guardian-student links.
+        linkStatus = 'PENDING';
       }
 
       if (!user.schoolId) {

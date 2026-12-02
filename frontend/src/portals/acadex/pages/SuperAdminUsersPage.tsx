@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import api from '../../../lib/api';
+import { Eye, EyeOff } from 'lucide-react';
+import api, { getFriendlyApiError } from '../../../lib/api';
 import { useToast } from '../../../context/ToastContext';
+import { Button, ConfirmDialog, FormField, Input, Modal } from '../../../components/ui';
+import { STRONG_PASSWORD_REGEX } from '../../../schemas/forms';
 
 interface GlobalUser {
   id: string;
@@ -43,28 +46,65 @@ export default function SuperAdminUsersPage() {
     fetchUsers();
   }, [fetchUsers]);
 
-  const handleResetPassword = async (u: GlobalUser) => {
-    const pw = window.prompt(`Enter a new temporary password for ${u.email} (min 8 chars, 1 capital, 1 number):`);
-    if (!pw) return;
+  const [resetTarget, setResetTarget] = useState<GlobalUser | null>(null);
+  const [resetPasswordVal, setResetPasswordVal] = useState('');
+  const [resetPasswordErr, setResetPasswordErr] = useState('');
+  const [showResetPw, setShowResetPw] = useState(false);
+  const [resettingPw, setResettingPw] = useState(false);
+
+  const [statusTarget, setStatusTarget] = useState<{ user: GlobalUser; nextStatus: string } | null>(null);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  const handleResetPassword = (u: GlobalUser) => {
+    setResetTarget(u);
+    setResetPasswordVal('');
+    setResetPasswordErr('');
+    setShowResetPw(false);
+  };
+
+  const confirmResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetTarget || resettingPw) return;
+    if (!STRONG_PASSWORD_REGEX.test(resetPasswordVal)) {
+      setResetPasswordErr('Use at least 8 characters with uppercase, lowercase, a number, and a symbol.');
+      return;
+    }
+    setResetPasswordErr('');
+    setResettingPw(true);
     try {
-      await api.post(`/api/super-admin/overview/users/${u.id}/reset-password`, { newPassword: pw });
-      showToast(`Password reset for ${u.email}`, 'success');
+      await api.post(`/api/super-admin/overview/users/${resetTarget.id}/reset-password`, {
+        newPassword: resetPasswordVal,
+      });
+      showToast(`Temporary password set for ${resetTarget.email}.`, 'success');
+      setResetTarget(null);
+      setResetPasswordVal('');
     } catch (err: unknown) {
-      const apiErr = err as { response?: { data?: { error?: string } } };
-      showToast(apiErr.response?.data?.error || 'Failed to reset password', 'error');
+      showToast(getFriendlyApiError(err, 'Failed to reset password.'), 'error');
+    } finally {
+      setResettingPw(false);
     }
   };
 
-  const handleToggleStatus = async (u: GlobalUser) => {
-    const next = u.status === 'Active' ? 'Suspended' : 'Active';
-    if (!window.confirm(`Mark ${u.email} as ${next}?`)) return;
+  const handleToggleStatus = (u: GlobalUser) => {
+    const nextStatus = u.status === 'Active' ? 'Suspended' : 'Active';
+    setStatusTarget({ user: u, nextStatus });
+  };
+
+  const confirmToggleStatus = async (reason?: string) => {
+    if (!statusTarget || updatingStatus) return;
+    setUpdatingStatus(true);
     try {
-      await api.patch(`/api/super-admin/overview/users/${u.id}/status`, { status: next });
-      showToast(`User marked ${next}`, 'success');
+      await api.patch(`/api/super-admin/overview/users/${statusTarget.user.id}/status`, {
+        status: statusTarget.nextStatus,
+        ...(reason ? { reason } : {}),
+      });
+      showToast(`User marked ${statusTarget.nextStatus}.`, 'success');
+      setStatusTarget(null);
       fetchUsers();
     } catch (err: unknown) {
-      const apiErr = err as { response?: { data?: { error?: string } } };
-      showToast(apiErr.response?.data?.error || 'Failed to update status', 'error');
+      showToast(getFriendlyApiError(err, 'Failed to update status.'), 'error');
+    } finally {
+      setUpdatingStatus(false);
     }
   };
 
@@ -180,6 +220,92 @@ export default function SuperAdminUsersPage() {
           </div>
         </div>
       )}
+
+      <Modal
+        isOpen={Boolean(resetTarget)}
+        onClose={() => setResetTarget(null)}
+        title="Reset user password"
+        description={resetTarget ? `Set a temporary password for ${resetTarget.email}` : undefined}
+        maxWidth={440}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setResetTarget(null)} disabled={resettingPw}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="super-admin-reset-pw-form"
+              variant="primary"
+              loading={resettingPw}
+              loadingText="Updating..."
+            >
+              Reset password
+            </Button>
+          </>
+        }
+      >
+        <form id="super-admin-reset-pw-form" onSubmit={confirmResetPassword} noValidate>
+          <FormField
+            label="New temporary password"
+            htmlFor="super-admin-temp-pw"
+            required
+            error={resetPasswordErr}
+            helperText="Minimum 8 characters with uppercase, lowercase, number, and symbol."
+          >
+            <div style={{ position: 'relative' }}>
+              <Input
+                id="super-admin-temp-pw"
+                type={showResetPw ? 'text' : 'password'}
+                autoComplete="new-password"
+                maxLength={128}
+                placeholder="Enter strong temporary password"
+                value={resetPasswordVal}
+                onChange={(e) => {
+                  setResetPasswordVal(e.target.value);
+                  if (resetPasswordErr) setResetPasswordErr('');
+                }}
+                hasError={Boolean(resetPasswordErr)}
+                style={{ paddingRight: 40 }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowResetPw((p) => !p)}
+                aria-label={showResetPw ? 'Hide password' : 'Show password'}
+                style={{
+                  position: 'absolute',
+                  right: 6,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'transparent',
+                  border: 'none',
+                  padding: 6,
+                  cursor: 'pointer',
+                  color: 'var(--text-muted, #64748B)',
+                }}
+              >
+                {showResetPw ? <EyeOff size={16} strokeWidth={1.75} /> : <Eye size={16} strokeWidth={1.75} />}
+              </button>
+            </div>
+          </FormField>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(statusTarget)}
+        onClose={() => setStatusTarget(null)}
+        onConfirm={confirmToggleStatus}
+        title={statusTarget?.nextStatus === 'Suspended' ? 'Suspend user account' : 'Reactivate user account'}
+        recordName={statusTarget ? `${statusTarget.user.name} (${statusTarget.user.email})` : ''}
+        consequence={
+          statusTarget?.nextStatus === 'Suspended'
+            ? 'This user will immediately lose access to ACADEX until reactivated.'
+            : 'This user will be able to sign in again immediately.'
+        }
+        confirmLabel={statusTarget?.nextStatus === 'Suspended' ? 'Suspend account' : 'Activate account'}
+        variant={statusTarget?.nextStatus === 'Suspended' ? 'danger' : 'primary'}
+        requireReason={statusTarget?.nextStatus === 'Suspended'}
+        loading={updatingStatus}
+      />
     </div>
   );
 }

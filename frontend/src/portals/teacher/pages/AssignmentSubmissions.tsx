@@ -172,7 +172,7 @@ export default function TeacherAssignmentSubmissions() {
     if (isPDF) {
       return (
         <div style={{ height: 220, border: '1px solid #e2e8f0', borderRadius: 8, overflow: 'hidden', background: '#fff' }}>
-          <iframe src={fullUrl} title={name} style={{ width: '100%', height: '190px', border: 'none' }} />
+          <iframe src={fullUrl} title={name} sandbox="allow-same-origin" style={{ width: '100%', height: '190px', border: 'none' }} />
           <div style={{ padding: '4px 8px', fontSize: '0.72rem', color: '#475569' }}>{name}</div>
         </div>
       );
@@ -368,7 +368,7 @@ export default function TeacherAssignmentSubmissions() {
                                 key={idx} 
                                 href={resolveFileUrl(file.url)} 
                                 target="_blank" 
-                                rel="noreferrer" 
+                                rel="noopener noreferrer" 
                                 style={{ color: '#2563eb', textDecoration: 'none', fontWeight: 500, fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px' }}
                               >
                                 <i className="fas fa-paperclip"></i>
@@ -582,7 +582,7 @@ export default function TeacherAssignmentSubmissions() {
                               key={fIdx} 
                               href={resolveFileUrl(f.url)} 
                               target="_blank" 
-                              rel="noreferrer" 
+                              rel="noopener noreferrer" 
                               style={{ fontSize: '0.72rem', background: '#e2e8f0', color: '#1e293b', padding: '2px 6px', borderRadius: 4, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}
                             >
                               <i className="fas fa-paperclip"></i>{f.name}

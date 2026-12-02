@@ -478,7 +478,7 @@ export default function Library() {
                               <a 
                                 href={`/api/storage/${book.pdfUrl}`} 
                                 target="_blank" 
-                                rel="noreferrer"
+                                rel="noopener noreferrer"
                                 className="portal-badge success" 
                                 style={{ textDecoration: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}
                               >

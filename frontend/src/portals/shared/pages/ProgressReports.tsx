@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import api from '../../../lib/api';
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
+import { exportToPdf } from '../../../utils/exportService';
 import ReportDocument from '../../../components/portals/shared/ReportDocument';
 import '../../../styles/portal.css';
 import { SkeletonLoader, PaginatedTable } from '../../../components/shared';
@@ -40,17 +39,24 @@ export default function ProgressReports() {
   };
 
   const handleDownload = async (report: any) => {
-    const element = document.getElementById(`report-${report.id || report.studentId}`);
-    if (!element) return;
     try {
-      const canvas = await html2canvas(element, { scale: 2, useCORS: true });
-      const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF('p', 'mm', 'a4');
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-      pdf.save(`${report.student?.name || 'Student'}_Report_${report.term}.pdf`);
-    } catch (err) {
+      const reportData = buildReportData(report);
+      const reportGrades = Array.isArray(reportData.grades) ? reportData.grades : [];
+      await exportToPdf({
+        filename: `${report.student?.name || 'Student'}_Report_${report.term || 'Term'}`,
+        title: `Official Academic Progress Report — ${report.term || ''} ${report.year || ''}`.trim(),
+        subtitle: `Student: ${reportData.name || report.student?.name || 'Student'} (${reportData.studentId || ''})`,
+        schoolName: template?.school?.name || 'Academic Institution',
+        columns: [
+          { header: 'Subject', formatter: (_, r) => r.subject?.name || r.subject || '—' },
+          { header: 'Score (%)', key: 'score' },
+          { header: 'Grade', key: 'grade' },
+          { header: 'Teacher Comment', key: 'comment' },
+        ],
+        data: reportGrades,
+      });
+      showToast('Progress report PDF downloaded', 'success');
+    } catch {
       showToast('Failed to generate PDF', 'error');
     }
   };

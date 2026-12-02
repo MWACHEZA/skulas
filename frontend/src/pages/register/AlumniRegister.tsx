@@ -201,10 +201,11 @@ export default function AlumniRegister() {
         lastName: formData.lastName
       });
 
-      // Save token & privacy preferences
-      if (data.token) {
-        localStorage.setItem('auth_token', data.token);
-        localStorage.setItem('user', JSON.stringify(data.user));
+      // Auth JWT is stored in an HttpOnly cookie set by the backend; store only UI profile metadata
+      if (data.user) {
+        localStorage.removeItem('auth_token');
+        localStorage.removeItem('acadex_token');
+        localStorage.setItem('acadex_user', JSON.stringify(data.user));
 
         // Submit privacy consent settings
         if (formData.consentGiven) {
@@ -482,7 +483,7 @@ export default function AlumniRegister() {
 
                 <p style={{ fontSize: '0.75rem', color: '#64748b' }}>
                   You can change visibility or remove your directory entry at any time with immediate effect.
-                  Read our <Link to={formData.schoolCode ? `/school/${formData.schoolCode}/about` : '/'} target="_blank" style={{ color: '#0284c7', textDecoration: 'underline' }}>Institutional Privacy Policy</Link>.
+                  Read our <Link to={formData.schoolCode ? `/school/${formData.schoolCode}/about` : '/'} target="_blank" rel="noopener noreferrer" style={{ color: '#0284c7', textDecoration: 'underline' }}>Institutional Privacy Policy</Link>.
                 </p>
 
                 <PolicyConsentCheckbox checked={termsAccepted} onChange={setTermsAccepted} />

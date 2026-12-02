@@ -17,13 +17,12 @@ import Contact from './pages/Contact';
 import AcadexLanding from './pages/AcadexLanding';
 import RequestTrialPage from './pages/RequestTrialPage';
 import AcceptInvitePage from './pages/AcceptInvitePage';
+import VerifyDocumentPage from './pages/VerifyDocumentPage';
 import TrialRequestsPage from './portals/acadex/pages/TrialRequestsPage';
 import SuperAdminSchoolsPage from './portals/acadex/pages/SuperAdminSchoolsPage';
 import SuperAdminBillingPage from './portals/acadex/pages/SuperAdminBillingPage';
 import SchoolBillingUpgradePage from './portals/admin/pages/SchoolBillingUpgradePage';
-import SchoolInvitesPage from './portals/admin/pages/SchoolInvitesPage';
 import PublicGalleryManager from './portals/admin/pages/PublicGalleryManager';
-import PayrollModePage from './portals/admin/pages/PayrollModePage';
 import AdmissionsManagerPage from './portals/admin/pages/AdmissionsManagerPage';
 import PublicAdmissionsApplyPage from './pages/PublicAdmissionsApplyPage';
 import SuperAdminDashboardPage from './portals/acadex/pages/SuperAdminDashboardPage';
@@ -136,7 +135,6 @@ import StudentStudyMaterial from './portals/student/pages/academics/StudentStudy
 import RevenueReport from './portals/teacher/pages/online-learning/RevenueReport';
 import MyPaymentSlip from './portals/shared/pages/hr/MyPaymentSlip';
 import AdminDashboard from './portals/admin/pages/Dashboard';
-import AdminSetupWizard from './portals/admin/pages/AdminSetupWizard';
 
 import PayrollList from './portals/shared/pages/human-resources/PayrollList';
 import AdminStudents from './portals/admin/pages/Students';
@@ -162,7 +160,6 @@ import AdminDining from './portals/admin/pages/AdminDining';
 import AdminProcurement from './portals/admin/pages/Procurement';
 import AdminSuppliers from './portals/admin/pages/SupplierManagement';
 import ClockInLogsPage from './portals/shared/pages/ClockInLogsPage';
-import AdminDepartments from './portals/admin/pages/Departments';
 import StudentClub from './portals/admin/pages/StudentClub';
 import AdminAssetManagement from './portals/admin/pages/AssetManagement';
 import HostelCategory from './portals/ancillary/pages/boarding/HostelCategory';
@@ -179,7 +176,6 @@ import AdminSDCFunding from './portals/admin/pages/SDCFunding';
 import AdminHelpdesk from './portals/admin/pages/Helpdesk';
 import AdminClassMigration from './portals/admin/pages/ClassMigration';
 import ManagePaymentPlans from './portals/shared/pages/human-resources/ManagePaymentPlans';
-import ChartOfAccountsPage from './portals/shared/pages/ChartOfAccountsPage';
 import FinancialReportsPage from './portals/shared/pages/FinancialReportsPage';
 import BankReconciliationPage from './portals/shared/pages/BankReconciliationPage';
 import GeneralLedgerPage from './portals/bursar/pages/GeneralLedgerPage';
@@ -282,12 +278,12 @@ import ProfilePage from './portals/shared/pages/ProfilePage';
 import SettingsPage from './portals/shared/pages/SettingsPage';
 import PersonalPreferences from './portals/shared/pages/PersonalPreferences';
 import NotFoundPage from './portals/shared/pages/NotFoundPage';
+import ForbiddenPage from './portals/shared/pages/ForbiddenPage';
 import PrivacyPolicyPage from './portals/shared/pages/PrivacyPolicyPage';
 import TermsPage from './portals/shared/pages/TermsPage';
 import ITSupportPage from './portals/shared/pages/ITSupportPage';
 import PaymentMethodsPage from './portals/shared/pages/PaymentMethodsPage';
 import RevenueAllocationPage from './portals/shared/pages/RevenueAllocationPage';
-import FeeGroupsPage from './portals/shared/pages/FeeGroupsPage';
 import PaymentHistoryPage from './portals/shared/pages/PaymentHistoryPage';
 import PayrollSettingsPage from './portals/shared/pages/PayrollSettingsPage';
 import EmployeeManagementPage from './portals/shared/pages/EmployeeManagementPage';
@@ -325,7 +321,7 @@ const RESERVED_PATHS = new Set([
   'student', 'teacher', 'admin', 'bursar', 'library', 'librarian',
   'alumni', 'ancillary', 'parent', 'supplier', 'clinic', 'acadex',
   'register', 'login', 'school', 'api', 'apply', 'check-status',
-  'features', 'pricing', 'contact', 'pos', 'tuckshop'
+  'features', 'pricing', 'contact', 'pos', 'tuckshop', 'verify-document', 'accept-invite'
 ]);
 
 function SchoolCodeRedirect() {
@@ -478,12 +474,25 @@ export default function App() {
             <Route path="/contact" element={<AcadexContact />} />
             <Route path="/request-trial" element={<RequestTrialPage />} />
             <Route path="/accept-invite" element={<AcceptInvitePage />} />
-            <Route path="/billing/upgrade" element={<SchoolBillingUpgradePage />} />
+            <Route path="/verify-document" element={<VerifyDocumentPage />} />
+            <Route path="/billing/upgrade" element={
+              <ProtectedRoute allowedRoles={['SCHOOL_ADMIN', 'SUPER_ADMIN', 'BURSAR']} loginPath="/admin/login">
+                <SchoolBillingUpgradePage />
+              </ProtectedRoute>
+            } />
             <Route path="/trial-requests" element={<Navigate to="/acadex/trial-requests" replace />} />
 
             {/* Standalone Fast Touchscreen POS */}
-            <Route path="/pos" element={<FastPOSTerminal />} />
-            <Route path="/tuckshop/pos" element={<FastPOSTerminal />} />
+            <Route path="/pos" element={
+              <ProtectedRoute allowedRoles={['BURSAR', 'SCHOOL_ADMIN', 'SUPER_ADMIN', 'ANCILLARY', 'FINANCE']} loginPath="/bursar/login">
+                <FastPOSTerminal />
+              </ProtectedRoute>
+            } />
+            <Route path="/tuckshop/pos" element={
+              <ProtectedRoute allowedRoles={['BURSAR', 'SCHOOL_ADMIN', 'SUPER_ADMIN', 'ANCILLARY', 'FINANCE']} loginPath="/bursar/login">
+                <FastPOSTerminal />
+              </ProtectedRoute>
+            } />
 
             {/* Standalone Fast Gate Security Scanner PWA */}
             <Route path="/gate" element={<GateScannerApp />} />
@@ -655,7 +664,6 @@ export default function App() {
               <Route path="trips/create" element={<AdminTrips defaultTab="create" />} />
               <Route path="trips/:id" element={<AdminTrips defaultTab="details" />} />
               <Route path="uniforms" element={<AdminUniformsInventory />} />
-              <Route path="invites" element={<SchoolInvitesPage />} />
               <Route path="gallery" element={<PublicGalleryManager />} />
               <Route path="settings" element={<PersonalPreferences />} />
               <Route path="profile" element={<ProfilePage />} />
@@ -703,7 +711,6 @@ export default function App() {
             }>
               <Route index element={<AdminDashboard />} />
               <Route path="dashboard" element={<AdminDashboard />} />
-              <Route path="setup" element={<AdminSetupWizard />} />
               <Route path="onboarding" element={<Navigate to="/admin/setup" replace />} />
 
               {/* CORE CONSOLIDATED ADMIN PAGES (16 PAGES + TENANT CONDITIONALS) */}
@@ -727,7 +734,7 @@ export default function App() {
               <Route path="academics/setup" element={<AdminAcademicsSetup />} />
               <Route path="academics/marks" element={<AdminAcademicsMarks />} />
               <Route path="academics/timetable" element={<AdminAcademicsTimetable />} />
-              <Route path="assignments" element={<TeacherAssignments />} />
+              <Route path="assignments" element={<Navigate to="/admin/academics/marks?tab=assignments" replace />} />
               <Route path="submissions" element={<TeacherSubmissions />} />
 
               {/* 4. Attendance Module */}
@@ -747,9 +754,9 @@ export default function App() {
               {/* 6. Operations Module */}
               <Route path="transport" element={<AdminTransport />} />
               <Route path="uniforms" element={<AdminUniformsInventory />} />
-              <Route path="invites" element={<SchoolInvitesPage />} />
+              <Route path="invites" element={<Navigate to="/admin/system?tab=invites" replace />} />
               <Route path="gallery" element={<PublicGalleryManager />} />
-              <Route path="payroll-mode" element={<PayrollModePage />} />
+              <Route path="payroll-mode" element={<BursarPayrollRun />} />
               {/* Consolidated Part 2 Backward-Compatible Redirects */}
               <Route path="academic-calendar" element={<Navigate to="/admin/academics/setup?tab=academic-year" replace />} />
               <Route path="enrolments" element={<Navigate to="/admin/academics/setup?tab=enrolments" replace />} />
@@ -788,7 +795,7 @@ export default function App() {
               <Route path="document-templates" element={<AdminDocumentTemplates />} />
               <Route path="branding" element={<AdminDocumentTemplates />} />
               <Route path="website-settings" element={<SettingsPage defaultTab="banner" />} />
-              <Route path="departments" element={<AdminDepartments />} />
+              <Route path="departments" element={<Navigate to="/admin/academics/setup?tab=departments" replace />} />
               <Route path="textbooks" element={<TeacherTextbooks />} />
               <Route path="clubs" element={<StudentClub />} />
               <Route path="student-club" element={<Navigate to="/admin/clubs" replace />} />
@@ -812,7 +819,7 @@ export default function App() {
               <Route path="finance/student-ledgers" element={<Navigate to="/admin/finance?tab=billing" replace />} />
               <Route path="finance/groceries" element={<Navigate to="/admin/finance?tab=wallets" replace />} />
               <Route path="fees" element={<Navigate to="/admin/finance?tab=overview" replace />} />
-              <Route path="fee-groups" element={<FeeGroupsPage />} />
+              <Route path="fee-groups" element={<Navigate to="/admin/finance?tab=fee-groups" replace />} />
               <Route path="payment-methods" element={<Navigate to="/admin/finance?tab=overview" replace />} />
               <Route path="revenue-allocation" element={<Navigate to="/admin/finance?tab=overview" replace />} />
               <Route path="payment-plans" element={<Navigate to="/admin/finance?tab=payment-plans" replace />} />
@@ -887,10 +894,9 @@ export default function App() {
               <Route path="ancillary" element={<Navigate to="/admin/staff?role=ANCILLARY" replace />} />
               <Route path="staff-admins" element={<Navigate to="/admin/staff?role=SCHOOL_ADMIN" replace />} />
               <Route path="parents" element={<Navigate to="/admin/system?role=PARENT" replace />} />
-              <Route path="alumni" element={<Navigate to="/admin/system?role=ALUMNI" replace />} />
               <Route path="accounts/gl" element={<GeneralLedgerPage />} />
               <Route path="accounts/financial-reports" element={<FinancialReportsPage />} />
-              <Route path="accounts/coa" element={<ChartOfAccountsPage />} />
+              <Route path="accounts/coa" element={<Navigate to="/admin/accounts/gl?tab=coa" replace />} />
               <Route path="accounts/bank-reconciliation" element={<BankReconciliationPage />} />
               <Route path="budgets" element={<BudgetsPage />} />
               <Route path="fiscal" element={<FiscalManagementPage />} />
@@ -919,7 +925,7 @@ export default function App() {
               <Route path="expenses" element={<ExpensesPage />} />
               <Route path="reconcile" element={<BursarFinancialReconciliation />} />
               <Route path="accounts">
-                <Route path="coa" element={<ChartOfAccountsPage />} />
+                <Route path="coa" element={<Navigate to="/bursar/accounts/gl?tab=coa" replace />} />
                 <Route path="gl" element={<GeneralLedgerPage />} />
                 <Route path="financial-reports" element={<FinancialReportsPage />} />
                 <Route path="bank-reconciliation" element={<BankReconciliationPage />} />
@@ -975,23 +981,16 @@ export default function App() {
               <Route path="website-settings" element={<SettingsPage defaultTab="banner" />} />
               <Route path="settings" element={<PersonalPreferences />} />
               <Route path="payment-methods" element={<PaymentMethodsPage />} />
-              <Route path="fee-groups" element={<FeeGroupsPage />} />
+              <Route path="fee-groups" element={<Navigate to="/bursar/fees?tab=fee-groups" replace />} />
+              <Route path="payment-plans" element={<ManagePaymentPlans />} />
               <Route path="revenue-allocation" element={<RevenueAllocationPage />} />
-              <Route path="accounts">
-                <Route path="liabilities" element={<LiabilitiesPage />} />
-                <Route path="income" element={<IncomePage />} />
-                <Route path="expenses" element={<ExpensesPage />} />
-                <Route path="uniforms" element={<UniformsPage />} />
-              </Route>
               <Route path="profile" element={<ProfilePage />} />
-              <Route path="assets" element={<AncillaryAssets />} />
               <Route path="transportation/routes" element={<Navigate to="/admin/transport?tab=routes" replace />} />
               <Route path="transportation/vehicles" element={<Navigate to="/admin/transport?tab=buses" replace />} />
               <Route path="transportation/assignments" element={<Navigate to="/admin/transport?tab=fees" replace />} />
               <Route path="support" element={<ITSupportPage />} />
               <Route path="procurement" element={<BursarProcurement />} />
               <Route path="class-migration" element={<AdminClassMigration />} />
-              <Route path="payment-plans" element={<ManagePaymentPlans />} />
               <Route path="students" element={<AdminStudents />} />
               <Route path="leave" element={<TeacherLeave />} />
               <Route path="awards" element={<MyAwards />} />
@@ -1135,7 +1134,8 @@ export default function App() {
             {/*  PARENT PORTAL */}
             <Route path="/parent/login" element={
               <PortalLoginPage portalName="Parent Portal" portalIcon="fas fa-home"
-                roleBadge="Parent" allowedRole="PARENT" dashboardPath="/parent/dashboard" />
+                roleBadge="Parent" allowedRole="PARENT" dashboardPath="/parent/dashboard"
+                requireSchoolCode={false} />
             } />
             <Route path="/parent" element={
               <ProtectedRoute allowedRole="PARENT" loginPath="/parent/login">
@@ -1199,7 +1199,6 @@ export default function App() {
 
 
             {/*  CLINIC PORTAL */}
-            <Route path="/register/clinic" element={<Navigate to="/clinic/login" replace />} />
             <Route path="/clinic/login" element={
               <PortalLoginPage portalName="Clinic Portal" portalIcon="fas fa-user-md"
                 roleBadge="Medical Staff" allowedRole="CLINIC" dashboardPath="/clinic/dashboard" />
@@ -1247,7 +1246,11 @@ export default function App() {
                 roleBadge="Prospective" allowedRole="APPLICANT" dashboardPath="/applicant/dashboard"
                 registrationPath="/apply" />
             } />
-            <Route path="/applicant" element={<ApplicantLayout />}>
+            <Route path="/applicant" element={
+              <ProtectedRoute allowedRole="APPLICANT" loginPath="/applicant/login">
+                <ApplicantLayout />
+              </ProtectedRoute>
+            }>
               <Route index element={<ApplicantDashboard />} />
               <Route path="dashboard" element={<ApplicantDashboard />} />
               <Route path="profile" element={<ProfilePage />} />
@@ -1263,6 +1266,7 @@ export default function App() {
             {/* Legal & Compliance Pages */}
             <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
             <Route path="/terms" element={<TermsPage />} />
+            <Route path="/403" element={<ForbiddenPage />} />
             <Route path="/404" element={<NotFoundPage />} />
 
             {/*  ACADEX PLATFORM PORTAL */}

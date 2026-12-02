@@ -4,6 +4,7 @@ import api from '../../../lib/api';
 import ManagementDetailPanel from '../../../components/shared/ManagementDetailPanel';
 import UserEditModal from '../../../components/shared/UserEditModal';
 import AdminUserCreateModal from '../../../components/shared/AdminUserCreateModal';
+import SchoolInvitesPage from './SchoolInvitesPage';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { getAvatarUrl, parseCleanBadges } from '../../../utils/formatters';
@@ -39,7 +40,15 @@ export default function AdminSystem() {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(15);
 
-  const [activeSystemTab, setActiveSystemTab] = useState<'USERS' | 'LEADERSHIP' | 'ALLOWED_SUPPLIES' | 'PARENT_LINKAGE' | 'PERMISSIONS_MATRIX' | 'AUDIT_LOGS'>('USERS');
+  const [activeSystemTab, setActiveSystemTab] = useState<'USERS' | 'INVITES' | 'LEADERSHIP' | 'ALLOWED_SUPPLIES' | 'PARENT_LINKAGE' | 'PERMISSIONS_MATRIX' | 'AUDIT_LOGS'>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const t = (params.get('tab') || '').toUpperCase();
+    if (t === 'INVITES') return 'INVITES';
+    if (t === 'PARENT_LINKAGE') return 'PARENT_LINKAGE';
+    if (t === 'PERMISSIONS_MATRIX') return 'PERMISSIONS_MATRIX';
+    if (t === 'AUDIT_LOGS') return 'AUDIT_LOGS';
+    return 'USERS';
+  });
 
   // Audit Logs state
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
@@ -653,6 +662,7 @@ export default function AdminSystem() {
       <div style={{ display: 'flex', gap: '6px', borderBottom: '2px solid #e2e8f0', marginBottom: '20px', overflowX: 'auto', flexWrap: 'nowrap', WebkitOverflowScrolling: 'touch', paddingBottom: '2px' }}>
         {[
           { id: 'USERS', label: 'User Accounts & Roles', icon: 'fas fa-users' },
+          { id: 'INVITES', label: 'Email Invites', icon: 'fas fa-envelope-open-text' },
           {
             id: 'PARENT_LINKAGE',
             label: 'Parent-Student Linkages',
@@ -706,6 +716,10 @@ export default function AdminSystem() {
           </button>
         ))}
       </div>
+
+      {activeSystemTab === 'INVITES' && (
+        <SchoolInvitesPage />
+      )}
 
       {activeSystemTab === 'USERS' && (
         <>

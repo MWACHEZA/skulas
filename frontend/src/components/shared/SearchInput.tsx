@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 
 export interface SearchInputProps {
   value: string;
@@ -10,6 +10,8 @@ export interface SearchInputProps {
   className?: string;
   style?: React.CSSProperties;
   autoFocus?: boolean;
+  debounceMs?: number;
+  maxLength?: number;
 }
 
 export const SearchInput: React.FC<SearchInputProps> = ({
@@ -22,8 +24,29 @@ export const SearchInput: React.FC<SearchInputProps> = ({
   className = '',
   style = {},
   autoFocus = false,
+  debounceMs = 300,
+  maxLength = 120,
 }) => {
+  const [localValue, setLocalValue] = useState(value);
+
+  useEffect(() => {
+    setLocalValue(value);
+  }, [value]);
+
+  useEffect(() => {
+    if (localValue === value) return;
+    if (debounceMs <= 0) {
+      onChange(localValue);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      onChange(localValue);
+    }, debounceMs);
+    return () => window.clearTimeout(timer);
+  }, [localValue, value, debounceMs, onChange]);
+
   const handleClear = () => {
+    setLocalValue('');
     onChange('');
     if (onClear) onClear();
   };
@@ -35,76 +58,77 @@ export const SearchInput: React.FC<SearchInputProps> = ({
         display: 'flex',
         alignItems: 'center',
         width: width || '100%',
-        minWidth: '240px',
+        minWidth: '220px',
         ...style,
       }}
       className={className}
     >
       <input
-        type="text"
+        type="search"
         className="portal-input"
         placeholder={placeholder}
-        value={value}
-        onChange={e => onChange(e.target.value)}
+        value={localValue}
+        maxLength={maxLength}
+        aria-label={placeholder}
+        onChange={(e) => setLocalValue(e.target.value)}
         autoFocus={autoFocus}
         style={{
           width: '100%',
-          paddingLeft: '38px',
-          paddingRight: value ? '34px' : '14px',
-          height: '40px',
-          borderRadius: '8px',
-          border: '1px solid #cbd5e1',
-          fontSize: '0.875rem',
-          color: '#1e293b',
-          backgroundColor: '#ffffff',
-          transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
+          paddingLeft: '36px',
+          paddingRight: localValue ? '34px' : '12px',
+          height: 'var(--control-md, 36px)',
+          borderRadius: 'var(--radius-sm, 4px)',
+          border: '1px solid var(--border-strong, #cbd5e1)',
+          fontSize: 'var(--text-sm, 14px)',
+          color: 'var(--ink-primary, #0f172a)',
+          backgroundColor: 'var(--surface-card, #ffffff)',
+          transition: 'border-color 0.15s ease',
         }}
       />
       <div
+        aria-hidden="true"
         style={{
           position: 'absolute',
           left: 12,
           top: '50%',
           transform: 'translateY(-50%)',
-          color: '#94a3b8',
+          color: 'var(--ink-muted, #64748b)',
           display: 'flex',
           alignItems: 'center',
           pointerEvents: 'none',
         }}
       >
         {loading ? (
-          <i className="fas fa-spinner fa-spin" style={{ color: '#2563eb', fontSize: '0.9rem' }} />
+          <i className="fas fa-spinner fa-spin" style={{ color: 'var(--brand, #1d4ed8)', fontSize: '13px' }} />
         ) : (
-          <i className="fas fa-search" style={{ fontSize: '0.9rem' }} />
+          <i className="fas fa-search" style={{ fontSize: '13px' }} />
         )}
       </div>
 
-      {value && (
+      {localValue && (
         <button
           type="button"
           onClick={handleClear}
           title="Clear search"
+          aria-label="Clear search"
           style={{
             position: 'absolute',
-            right: 10,
+            right: 8,
             top: '50%',
             transform: 'translateY(-50%)',
             background: 'none',
             border: 'none',
-            color: '#94a3b8',
-            fontSize: '0.85rem',
+            color: 'var(--ink-muted, #64748b)',
+            fontSize: '13px',
             cursor: 'pointer',
             padding: '4px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            borderRadius: '50%',
-            transition: 'color 0.15s ease',
+            borderRadius: '4px',
           }}
-          onMouseEnter={e => (e.currentTarget.style.color = '#475569')}
-          onMouseLeave={e => (e.currentTarget.style.color = '#94a3b8')}
         >
-          ✕
+          <i className="fas fa-times" aria-hidden="true" />
         </button>
       )}
     </div>

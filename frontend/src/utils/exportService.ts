@@ -1,16 +1,13 @@
-import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, AlignmentType, WidthType, BorderStyle, HeadingLevel, ShadingType } from 'docx';
-import { saveAs } from 'file-saver';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import * as XLSX from 'xlsx';
-
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export interface ExportColumn<_T = any> {
   header: string;
   key?: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   formatter?: (valueOrRow?: any, rowOrIndex?: any, index?: any) => string | number | null | undefined;
   width?: number;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export interface ExportOptions<T = any> {
   filename: string;
   title: string;
@@ -23,21 +20,30 @@ export interface ExportOptions<T = any> {
 }
 
 /**
+ * Neutralize spreadsheet formula injection (CSV/Excel DDE & formula execution).
+ * Prefixes any cell starting with =, +, -, @, tab, or carriage return with a single quote.
+ */
+export function escapeFormulaCell(value: string): string {
+  if (!value) return '';
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+}
+
+/**
  * Extracts a row value based on column definition.
  */
 function getCellValue<T>(col: ExportColumn<T>, row: T, index: number): string {
   if (col.formatter) {
-    const rawVal = col.key && row && typeof row === 'object' ? (row as any)[col.key] : undefined;
-    let val: any;
+    const rawVal = col.key && row && typeof row === 'object' ? (row as Record<string, unknown>)[col.key] : undefined;
+    let val: unknown;
     if (rawVal !== undefined) {
       val = col.formatter(rawVal, row, index);
     } else {
-      val = col.formatter(row, index);
+      val = col.formatter(row as unknown, index);
     }
     return val === null || val === undefined ? '' : String(val);
   }
   if (col.key && row && typeof row === 'object') {
-    const val = (row as any)[col.key];
+    const val = (row as Record<string, unknown>)[col.key];
     return val === null || val === undefined ? '' : String(val);
   }
   return '';
@@ -47,69 +53,104 @@ function getCellValue<T>(col: ExportColumn<T>, row: T, index: number): string {
  * Clean filename helper
  */
 function sanitizeFilename(name: string): string {
-  return name.replace(/[^a-zA-Z0-9_\-\.]/g, '_').replace(/_+/g, '_');
+  return name.replace(/[^a-zA-Z0-9_\-.]/g, '_').replace(/_+/g, '_').slice(0, 120);
 }
 
 /**
- * Export data as Excel spreadsheet (.xlsx)
+ * Resolve active school brand color as [r, g, b] & 6-char hex for branded documents.
  */
+function getBrandColor(): { hex: string; rgb: [number, number, number] } {
+  if (typeof document !== 'undefined') {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim()
+      || getComputedStyle(document.documentElement).getPropertyValue('--school-primary').trim();
+    const clean = raw.replace('#', '');
+    if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+      const n = parseInt(clean, 16);
+      return { hex: clean.toUpperCase(), rgb: [(n >> 16) & 255, (n >> 8) & 255, n & 255] };
+    }
+  }
+  return { hex: '1D4ED8', rgb: [29, 78, 216] };
+}
+
+/**
+ * Export data as Excel spreadsheet (.xlsx) using ExcelJS (replaces vulnerable xlsx@0.18.5).
+ * Applies formula-injection neutralization to every cell.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function exportToExcel<T = any>(options: ExportOptions<T>): Promise<void> {
   const { filename, title, subtitle, schoolName, columns, data } = options;
+  const [ExcelModule, { saveAs }] = await Promise.all([
+    import('exceljs'),
+    import('file-saver'),
+  ]);
+  const ExcelJS = ExcelModule.default || ExcelModule;
+  const wb = new ExcelJS.Workbook();
+  wb.creator = schoolName || 'ACADEX ERP';
+  wb.created = new Date();
 
-  const rows: (string | number)[][] = [];
+  const ws = wb.addWorksheet('Export');
+  const brand = getBrandColor();
 
-  // Header branding block
+  // Header metadata block (escaped)
   if (schoolName) {
-    rows.push([schoolName.toUpperCase()]);
+    const r = ws.addRow([escapeFormulaCell(schoolName.toUpperCase())]);
+    r.font = { bold: true, size: 13 };
   }
-  rows.push([title]);
+  const titleRow = ws.addRow([escapeFormulaCell(title)]);
+  titleRow.font = { bold: true, size: 12 };
   if (subtitle) {
-    rows.push([subtitle]);
+    ws.addRow([escapeFormulaCell(subtitle)]);
   }
-  rows.push([`Generated: ${new Date().toLocaleString()}`, `Total Records: ${data.length}`]);
-  rows.push([]); // blank line separator
+  ws.addRow([`Generated: ${new Date().toLocaleString()}`, `Total Records: ${data.length}`]);
+  ws.addRow([]);
 
-  // Column Headers
-  const headerRow = columns.map(c => c.header);
-  rows.push(headerRow);
-
-  // Data rows
-  data.forEach((row, idx) => {
-    const rowVals = columns.map(c => getCellValue(c, row, idx));
-    rows.push(rowVals);
+  // Column headers
+  const headerRow = ws.addRow(columns.map((c) => escapeFormulaCell(c.header)));
+  headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  headerRow.eachCell((cell) => {
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: `FF${brand.hex}` } };
   });
 
-  const ws = XLSX.utils.aoa_to_sheet(rows);
+  // Data rows (formula-injection safe)
+  data.forEach((row, idx) => {
+    const vals = columns.map((c) => escapeFormulaCell(getCellValue(c, row, idx)));
+    ws.addRow(vals);
+  });
 
-  // Calculate auto column widths
-  const colWidths = columns.map((col) => {
+  // Auto column widths
+  ws.columns = columns.map((col) => {
     let maxLen = col.header.length;
     data.forEach((row, rIdx) => {
       const val = getCellValue(col, row, rIdx);
       if (val && val.length > maxLen) {
-        maxLen = Math.min(val.length, 50); // cap max column width
+        maxLen = Math.min(val.length, 50);
       }
     });
-    return { wch: Math.max(maxLen + 3, col.width || 12) };
+    return { width: Math.max(maxLen + 3, col.width || 12) };
   });
-  ws['!cols'] = colWidths;
 
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Export');
-
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
   const baseName = sanitizeFilename(filename || title || 'export');
-  XLSX.writeFile(wb, `${baseName}.xlsx`);
+  saveAs(blob, `${baseName}.xlsx`);
 }
 
 /**
- * Export data as Word document (.docx)
+ * Export data as Word document (.docx) — lazy-loaded on demand.
  */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function exportToWord<T = any>(options: ExportOptions<T>): Promise<void> {
   const { filename, title, subtitle, schoolName, columns, data, metadata } = options;
+  const [
+    { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, AlignmentType, WidthType, HeadingLevel, ShadingType },
+    { saveAs },
+  ] = await Promise.all([import('docx'), import('file-saver')]);
 
-  const children: (Paragraph | Table)[] = [];
+  const brand = getBrandColor();
+  const children: Array<InstanceType<typeof Paragraph> | InstanceType<typeof Table>> = [];
 
-  // Document Title Header
   if (schoolName) {
     children.push(
       new Paragraph({
@@ -118,7 +159,7 @@ export async function exportToWord<T = any>(options: ExportOptions<T>): Promise<
             text: schoolName.toUpperCase(),
             bold: true,
             size: 28,
-            color: '1E3A8A', // Dark blue
+            color: brand.hex,
           }),
         ],
         alignment: AlignmentType.CENTER,
@@ -160,9 +201,12 @@ export async function exportToWord<T = any>(options: ExportOptions<T>): Promise<
     );
   }
 
-  // Metadata details (Date, Records, Custom metadata)
-  const metaRuns: TextRun[] = [
-    new TextRun({ text: `Date Generated: ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}   |   Total Records: ${data.length}`, size: 18, color: '64748B' }),
+  const metaRuns = [
+    new TextRun({
+      text: `Date Generated: ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}   |   Total Records: ${data.length}`,
+      size: 18,
+      color: '64748B',
+    }),
   ];
 
   if (metadata) {
@@ -179,12 +223,10 @@ export async function exportToWord<T = any>(options: ExportOptions<T>): Promise<
     })
   );
 
-  // Table Building
-  // Table Header Row
   const tableHeaderRow = new TableRow({
     tableHeader: true,
-    children: columns.map(col => new TableCell({
-      shading: { type: ShadingType.CLEAR, fill: '1E40AF' }, // Tailwind blue-800
+    children: columns.map((col) => new TableCell({
+      shading: { type: ShadingType.CLEAR, fill: brand.hex },
       margins: { top: 120, bottom: 120, left: 140, right: 140 },
       children: [
         new Paragraph({
@@ -201,11 +243,10 @@ export async function exportToWord<T = any>(options: ExportOptions<T>): Promise<
     })),
   });
 
-  // Table Data Rows
   const tableDataRows = data.map((row, rIdx) => {
     const isAlt = rIdx % 2 === 1;
     return new TableRow({
-      children: columns.map(col => new TableCell({
+      children: columns.map((col) => new TableCell({
         shading: isAlt ? { type: ShadingType.CLEAR, fill: 'F8FAFC' } : undefined,
         margins: { top: 100, bottom: 100, left: 140, right: 140 },
         children: [
@@ -230,12 +271,11 @@ export async function exportToWord<T = any>(options: ExportOptions<T>): Promise<
 
   children.push(table);
 
-  // Footer note
   children.push(
     new Paragraph({
       children: [
         new TextRun({
-          text: `Confidential Document - Generated via Acadex ERP for ${schoolName || 'Internal Use Only'}.`,
+          text: `Confidential Document - Generated via ACADEX ERP for ${schoolName || 'Internal Use Only'}.`,
           italics: true,
           size: 16,
           color: '94A3B8',
@@ -247,13 +287,8 @@ export async function exportToWord<T = any>(options: ExportOptions<T>): Promise<
   );
 
   const doc = new Document({
-    sections: [
-      {
-        properties: {},
-        children,
-      },
-    ],
-    creator: schoolName || 'Acadex SIS',
+    sections: [{ properties: {}, children }],
+    creator: schoolName || 'ACADEX ERP',
     title,
     description: subtitle || title,
   });
@@ -264,12 +299,17 @@ export async function exportToWord<T = any>(options: ExportOptions<T>): Promise<
 }
 
 /**
- * Export data as styled PDF document (.pdf)
+ * Export data as styled PDF document (.pdf) — lazy-loaded on demand.
  */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function exportToPdf<T = any>(options: ExportOptions<T>): Promise<void> {
   const { filename, title, subtitle, schoolName, columns, data, orientation } = options;
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
 
-  // Auto-detect orientation: landscape if more than 6 columns, or if explicitly requested
+  const brand = getBrandColor();
   const pageOrientation = orientation || (columns.length > 6 ? 'landscape' : 'portrait');
   const doc = new jsPDF({
     orientation: pageOrientation,
@@ -278,20 +318,19 @@ export async function exportToPdf<T = any>(options: ExportOptions<T>): Promise<v
   });
 
   const pageWidth = doc.internal.pageSize.getWidth();
-
-  // Header
   let currentY = 16;
+
   if (schoolName) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
-    doc.setTextColor(30, 58, 138); // blue-900
+    doc.setTextColor(brand.rgb[0], brand.rgb[1], brand.rgb[2]);
     doc.text(schoolName.toUpperCase(), pageWidth / 2, currentY, { align: 'center' });
     currentY += 7;
   }
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
-  doc.setTextColor(15, 23, 42); // slate-900
+  doc.setTextColor(15, 23, 42);
   doc.text(title, pageWidth / 2, currentY, { align: 'center' });
   currentY += 6;
 
@@ -309,9 +348,8 @@ export async function exportToPdf<T = any>(options: ExportOptions<T>): Promise<v
   doc.text(`Generated: ${new Date().toLocaleString()}   |   Total Records: ${data.length}`, pageWidth / 2, currentY, { align: 'center' });
   currentY += 8;
 
-  // Build Table
-  const head = [columns.map(c => c.header)];
-  const body = data.map((row, rIdx) => columns.map(c => getCellValue(c, row, rIdx)));
+  const head = [columns.map((c) => c.header)];
+  const body = data.map((row, rIdx) => columns.map((c) => getCellValue(c, row, rIdx)));
 
   autoTable(doc, {
     head,
@@ -327,33 +365,24 @@ export async function exportToPdf<T = any>(options: ExportOptions<T>): Promise<v
       overflow: 'linebreak',
     },
     headStyles: {
-      fillColor: [37, 99, 235], // Primary blue #2563eb
+      fillColor: brand.rgb,
       textColor: [255, 255, 255],
       fontStyle: 'bold',
       fontSize: 8.5,
       halign: 'left',
     },
     alternateRowStyles: {
-      fillColor: [248, 250, 252], // slate-50
+      fillColor: [248, 250, 252],
     },
     margin: { top: 15, left: 12, right: 12, bottom: 15 },
     didDrawPage: (hookData) => {
-      // Page numbering footer
-      const pageCount = (doc.internal as any).getNumberOfPages ? (doc.internal as any).getNumberOfPages() : 1;
+      const internalDoc = doc.internal as unknown as { getNumberOfPages?: () => number };
+      const pageCount = internalDoc.getNumberOfPages ? internalDoc.getNumberOfPages() : 1;
       const str = `Page ${hookData.pageNumber} of ${pageCount}`;
       doc.setFontSize(7.5);
       doc.setTextColor(148, 163, 184);
-      doc.text(
-        str,
-        pageWidth / 2,
-        doc.internal.pageSize.getHeight() - 8,
-        { align: 'center' }
-      );
-      doc.text(
-        'Acadex Enterprise Management System - Confidential',
-        12,
-        doc.internal.pageSize.getHeight() - 8
-      );
+      doc.text(str, pageWidth / 2, doc.internal.pageSize.getHeight() - 8, { align: 'center' });
+      doc.text('ACADEX Enterprise Management System - Confidential', 12, doc.internal.pageSize.getHeight() - 8);
     },
   });
 
@@ -362,22 +391,25 @@ export async function exportToPdf<T = any>(options: ExportOptions<T>): Promise<v
 }
 
 /**
- * Export data as CSV document (.csv)
+ * Export data as CSV document (.csv) with formula-injection neutralization.
  */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function exportToCsv<T = any>(options: ExportOptions<T>): Promise<void> {
   const { filename, title, columns, data } = options;
+  const { saveAs } = await import('file-saver');
 
-  const headerRow = columns.map(c => `"${c.header.replace(/"/g, '""')}"`).join(',');
-  const dataRows = data.map((row, rIdx) => {
-    return columns.map(c => {
-      const val = getCellValue(c, row, rIdx);
-      return `"${String(val).replace(/"/g, '""')}"`;
-    }).join(',');
-  });
+  const headerRow = columns.map((c) => `"${escapeFormulaCell(c.header).replace(/"/g, '""')}"`).join(',');
+  const dataRows = data.map((row, rIdx) =>
+    columns
+      .map((c) => {
+        const val = escapeFormulaCell(getCellValue(c, row, rIdx));
+        return `"${val.replace(/"/g, '""')}"`;
+      })
+      .join(',')
+  );
 
   const csvContent = [headerRow, ...dataRows].join('\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  
   const baseName = sanitizeFilename(filename || title || 'export');
   saveAs(blob, `${baseName}.csv`);
 }
@@ -385,17 +417,13 @@ export async function exportToCsv<T = any>(options: ExportOptions<T>): Promise<v
 /**
  * Unified export dispatcher for all formats
  */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function exportData<T = any>(
   format: 'excel' | 'word' | 'pdf' | 'csv',
   options: ExportOptions<T>
 ): Promise<void> {
-  if (format === 'excel') {
-    return exportToExcel(options);
-  } else if (format === 'word') {
-    return exportToWord(options);
-  } else if (format === 'pdf') {
-    return exportToPdf(options);
-  } else if (format === 'csv') {
-    return exportToCsv(options);
-  }
+  if (format === 'excel') return exportToExcel(options);
+  if (format === 'word') return exportToWord(options);
+  if (format === 'pdf') return exportToPdf(options);
+  return exportToCsv(options);
 }

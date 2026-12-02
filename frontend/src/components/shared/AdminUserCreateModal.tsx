@@ -78,13 +78,15 @@ interface AdminUserCreateModalProps {
   onClose: () => void;
   onSuccess: () => void;
   defaultRole?: string; // If provided, locks the role selector
+  initialMode?: 'create' | 'invite';
 }
 
 export default function AdminUserCreateModal({
   isOpen,
   onClose,
   onSuccess,
-  defaultRole
+  defaultRole,
+  initialMode = 'create'
 }: AdminUserCreateModalProps) {
   const { user } = useAuth();
   const schoolType = user?.schoolType || 'Secondary';
@@ -131,6 +133,103 @@ export default function AdminUserCreateModal({
 
   const STAFF_ROLES = ['TEACHER', 'BURSAR', 'LIBRARIAN', 'ANCILLARY', 'SCHOOL_ADMIN'];
   const [staffStep, setStaffStep] = useState(1);
+
+  // Embedded Email Invite Mode (part and parcel of account creation across all pages)
+  const [creationMode, setCreationMode] = useState<'create' | 'invite'>(initialMode);
+  const [inviteRole, setInviteRole] = useState<string>(defaultRole || 'PARENT');
+  const [inviteForm, setInviteForm] = useState({
+    fullName: '',
+    email: '',
+    phone: '',
+    relationship: 'Guardian',
+    classId: '',
+    studentIds: [] as string[]
+  });
+  const [inviteStudents, setInviteStudents] = useState<Array<{ id: string; name: string; studentId?: string }>>([]);
+  const [inviteStudentSearch, setInviteStudentSearch] = useState('');
+  const [sendingInvite, setSendingInvite] = useState(false);
+  const [lastInviteLink, setLastInviteLink] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setCreationMode(initialMode);
+      setInviteRole(defaultRole || 'PARENT');
+      setLastInviteLink(null);
+    }
+  }, [isOpen, initialMode, defaultRole]);
+
+  useEffect(() => {
+    if (isOpen && creationMode === 'invite' && inviteRole === 'PARENT' && inviteStudents.length === 0) {
+      api.get('/api/students?limit=500')
+        .then(res => {
+          const list = Array.isArray(res.data) ? res.data : (res.data?.students || []);
+          setInviteStudents(
+            list.map((s: { id: string; user?: { name?: string }; firstName?: string; lastName?: string; studentId?: string; admissionNumber?: string }) => ({
+              id: s.id,
+              name: s.user?.name || `${s.firstName || ''} ${s.lastName || ''}`.trim() || 'Student',
+              studentId: s.studentId || s.admissionNumber || ''
+            }))
+          );
+        })
+        .catch(() => null);
+    }
+  }, [isOpen, creationMode, inviteRole, inviteStudents.length]);
+
+  const handleSendEmbeddedInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const email = inviteForm.email.trim();
+    const fullName = inviteForm.fullName.trim();
+    if (!fullName || !email || !validateEmail(email)) {
+      showToast('Enter a valid full name and email address.', 'error');
+      return;
+    }
+    setSendingInvite(true);
+    setLastInviteLink(null);
+    try {
+      let endpoint = '/api/school-invites/staff';
+      let payload: Record<string, unknown> = {
+        fullName,
+        email,
+        phone: inviteForm.phone.trim() || undefined,
+        role: inviteRole
+      };
+      if (inviteRole === 'PARENT') {
+        endpoint = '/api/school-invites/parent';
+        payload = {
+          fullName,
+          email,
+          phone: inviteForm.phone.trim() || undefined,
+          relationship: inviteForm.relationship || 'Guardian',
+          studentIds: inviteForm.studentIds
+        };
+      } else if (inviteRole === 'STUDENT') {
+        endpoint = '/api/school-invites/student';
+        payload = {
+          fullName,
+          email,
+          classId: inviteForm.classId || undefined
+        };
+      } else if (inviteRole === 'SUPPLIER') {
+        endpoint = '/api/school-invites/supplier';
+        payload = {
+          companyName: fullName,
+          email,
+          phone: inviteForm.phone.trim() || undefined
+        };
+      }
+      const res = await api.post(endpoint, payload);
+      const link = res.data?.inviteUrl || res.data?.inviteLink || null;
+      setLastInviteLink(link);
+      showToast(res.data?.message || `Invite sent to ${email}!`, 'success');
+      setInviteForm({ fullName: '', email: '', phone: '', relationship: 'Guardian', classId: '', studentIds: [] });
+      onSuccess();
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } } };
+      showToast(apiErr?.response?.data?.error || 'Failed to send invite', 'error');
+    } finally {
+      setSendingInvite(false);
+    }
+  };
 
   useEffect(() => {
     setStaffStep(1);
@@ -959,7 +1058,232 @@ export default function AdminUserCreateModal({
           </button>
         </div>
         
+        {/* Mode Switcher: Create Account Directly vs Send Email Invite */}
+        <div style={{
+          display: 'flex',
+          gap: 8,
+          padding: '10px 26px',
+          background: '#f1f5f9',
+          borderBottom: '1px solid #e2e8f0',
+          flexShrink: 0,
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between'
+        }}>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              type="button"
+              onClick={() => setCreationMode('create')}
+              style={{
+                padding: '7px 14px',
+                borderRadius: 9,
+                border: creationMode === 'create' ? '1px solid #2563eb' : '1px solid #cbd5e1',
+                background: creationMode === 'create' ? '#2563eb' : '#ffffff',
+                color: creationMode === 'create' ? '#ffffff' : '#334155',
+                fontWeight: 700,
+                fontSize: '0.82rem',
+                cursor: 'pointer'
+              }}
+            >
+              <i className="fas fa-user-plus" style={{ marginRight: 6 }}></i>
+              Create Account Directly
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreationMode('invite')}
+              style={{
+                padding: '7px 14px',
+                borderRadius: 9,
+                border: creationMode === 'invite' ? '1px solid #059669' : '1px solid #cbd5e1',
+                background: creationMode === 'invite' ? '#059669' : '#ffffff',
+                color: creationMode === 'invite' ? '#ffffff' : '#334155',
+                fontWeight: 700,
+                fontSize: '0.82rem',
+                cursor: 'pointer'
+              }}
+            >
+              <i className="fas fa-envelope-open-text" style={{ marginRight: 6 }}></i>
+              Send Email Invite (Self-Onboarding)
+            </button>
+          </div>
+          <span style={{ fontSize: '0.76rem', color: '#64748b' }}>
+            {creationMode === 'invite'
+              ? 'Emails a secure onboarding link so the user sets their own password.'
+              : 'Creates the profile immediately with default password.'}
+          </span>
+        </div>
+
         <div className="v2-body" style={{ flex: 1, overflowY: 'auto' }}>
+          {creationMode === 'invite' ? (
+            <form onSubmit={handleSendEmbeddedInvite} id="embeddedInviteForm" style={{ padding: '20px 26px', maxWidth: 720, margin: '0 auto' }}>
+              <div className="form-section-header" style={{ marginTop: 0 }}>Invite User by Email</div>
+              <div className="modal-form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16 }}>
+                <div className="form-group">
+                  <label>Account Role *</label>
+                  <select
+                    className="form-control"
+                    value={inviteRole}
+                    onChange={e => setInviteRole(e.target.value)}
+                    disabled={!!defaultRole && defaultRole !== 'STUDENT'}
+                  >
+                    {defaultRole === 'STUDENT' ? (
+                      <>
+                        <option value="PARENT">Parent / Guardian (Link to Student)</option>
+                        <option value="STUDENT">Student</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="PARENT">Parent / Guardian</option>
+                        <option value="TEACHER">Teacher / Educator</option>
+                        <option value="BURSAR">Bursar / Finance</option>
+                        <option value="SCHOOL_ADMIN">School Administrator</option>
+                        <option value="LIBRARIAN">Librarian</option>
+                        <option value="CLINIC">Clinic / Nurse</option>
+                        <option value="ANCILLARY">Ancillary / Support Staff</option>
+                        <option value="DRIVER">Transport Driver</option>
+                        <option value="STUDENT">Student</option>
+                        <option value="SUPPLIER">Supplier / Vendor</option>
+                      </>
+                    )}
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label>{inviteRole === 'SUPPLIER' ? 'Company / Supplier Name *' : 'Full Name *'}</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    placeholder={inviteRole === 'SUPPLIER' ? 'e.g. Harare Stationery Ltd' : 'e.g. Tendai Moyo'}
+                    value={inviteForm.fullName}
+                    onChange={e => setInviteForm(prev => ({ ...prev, fullName: e.target.value }))}
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Email Address *</label>
+                  <input
+                    type="email"
+                    className="form-control"
+                    placeholder="user@example.com"
+                    value={inviteForm.email}
+                    onChange={e => setInviteForm(prev => ({ ...prev, email: e.target.value }))}
+                    required
+                  />
+                </div>
+
+                {inviteRole !== 'STUDENT' && (
+                  <div className="form-group">
+                    <label>Phone / WhatsApp (Optional)</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      placeholder="e.g. 0771234567 or +263771234567"
+                      value={inviteForm.phone}
+                      onChange={e => setInviteForm(prev => ({ ...prev, phone: e.target.value }))}
+                    />
+                  </div>
+                )}
+
+                {inviteRole === 'STUDENT' && (
+                  <div className="form-group">
+                    <label>Assign Class (Optional)</label>
+                    <select
+                      className="form-control"
+                      value={inviteForm.classId}
+                      onChange={e => setInviteForm(prev => ({ ...prev, classId: e.target.value }))}
+                    >
+                      <option value="">-- Select Class --</option>
+                      {classes.map(c => (
+                        <option key={c.id} value={c.id}>{c.name} ({c.level})</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {inviteRole === 'PARENT' && (
+                  <>
+                    <div className="form-group">
+                      <label>Relationship</label>
+                      <select
+                        className="form-control"
+                        value={inviteForm.relationship}
+                        onChange={e => setInviteForm(prev => ({ ...prev, relationship: e.target.value }))}
+                      >
+                        <option value="Father">Father</option>
+                        <option value="Mother">Mother</option>
+                        <option value="Guardian">Guardian</option>
+                        <option value="Sponsor">Sponsor</option>
+                      </select>
+                    </div>
+
+                    <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                      <label>Link to Student(s) ({inviteForm.studentIds.length} selected)</label>
+                      <input
+                        type="text"
+                        className="form-control"
+                        placeholder="Search student name or ID..."
+                        value={inviteStudentSearch}
+                        onChange={e => setInviteStudentSearch(e.target.value)}
+                        style={{ marginBottom: 8 }}
+                      />
+                      <div style={{ maxHeight: 160, overflowY: 'auto', border: '1px solid #cbd5e1', borderRadius: 10, padding: 8, background: '#f8fafc' }}>
+                        {inviteStudents
+                          .filter(s =>
+                            !inviteStudentSearch.trim() ||
+                            s.name.toLowerCase().includes(inviteStudentSearch.toLowerCase()) ||
+                            (s.studentId || '').toLowerCase().includes(inviteStudentSearch.toLowerCase())
+                          )
+                          .slice(0, 60)
+                          .map(s => {
+                            const checked = inviteForm.studentIds.includes(s.id);
+                            return (
+                              <label key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 6px', fontSize: '0.84rem', textTransform: 'none', fontWeight: 500, cursor: 'pointer', marginBottom: 0 }}>
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    setInviteForm(prev => ({
+                                      ...prev,
+                                      studentIds: checked
+                                        ? prev.studentIds.filter(id => id !== s.id)
+                                        : [...prev.studentIds, s.id]
+                                    }))
+                                  }
+                                />
+                                <span>{s.name} {s.studentId ? `(${s.studentId})` : ''}</span>
+                              </label>
+                            );
+                          })}
+                        {inviteStudents.length === 0 && (
+                          <div style={{ fontSize: '0.8rem', color: '#64748b', padding: 6 }}>No students found yet.</div>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {lastInviteLink && (
+                <div style={{ marginTop: 16, padding: '12px 14px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 10 }}>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#166534', marginBottom: 6 }}>
+                    Invite created &amp; emailed! You can also copy the direct onboarding link:
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input type="text" readOnly value={lastInviteLink} className="form-control" style={{ fontSize: '0.78rem' }} />
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => { navigator.clipboard.writeText(lastInviteLink); showToast('Invite link copied!', 'success'); }}
+                      style={{ whiteSpace: 'nowrap', background: '#fff', border: '1px solid #cbd5e1', borderRadius: 8, padding: '0 12px' }}
+                    >
+                      Copy Link
+                    </button>
+                  </div>
+                </div>
+              )}
+            </form>
+          ) : (
           <form
             onSubmit={(e) => handleSubmit(e, false)}
             id="createUserForm"
@@ -2261,9 +2585,31 @@ export default function AdminUserCreateModal({
             )}
 
           </form>
+          )}
         </div>
 
         <div className="modal-footer" style={{ borderTop: '1px solid #e2e8f0', padding: '15px 20px', background: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          {creationMode === 'invite' ? (
+            <>
+              <div className="text-xs text-gray-500 flex items-center gap-2">
+                <i className="fas fa-envelope text-emerald-600"></i>
+                <span>User receives an email link to set their own password and activate their account.</span>
+              </div>
+              <div className="flex gap-2" style={{ display: 'flex', gap: 8 }}>
+                <button type="button" className="btn btn-secondary py-2 px-4 rounded border font-medium" onClick={onClose} style={{ background: 'white' }}>Close</button>
+                <button
+                  type="submit"
+                  form="embeddedInviteForm"
+                  className="btn btn-primary py-2 px-4 rounded text-white font-medium shadow-sm"
+                  disabled={sendingInvite}
+                  style={{ background: '#059669' }}
+                >
+                  {sendingInvite ? <i className="fas fa-spinner fa-spin"></i> : `Send ${inviteRole.replace('_', ' ')} Invite`}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
           <div className="text-xs text-gray-500 flex items-center gap-2">
             <i className="fas fa-lock text-gray-400"></i>
             <span>Default password: <strong>Password</strong> (must change on first sign-in)</span>
@@ -2329,6 +2675,8 @@ export default function AdminUserCreateModal({
               </>
             )}
           </div>
+            </>
+          )}
         </div>
       </div>
 

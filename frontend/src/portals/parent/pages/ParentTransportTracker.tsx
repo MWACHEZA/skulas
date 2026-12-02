@@ -241,6 +241,7 @@ export default function ParentTransportTracker() {
         ) : (
           <iframe
             title="Live Bus Map"
+            sandbox="allow-scripts allow-same-origin"
             width="100%"
             height="240"
             style={{ border: '1px solid #e2e8f0', borderRadius: 12 }}

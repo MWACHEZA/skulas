@@ -1,33 +1,37 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { PaginatedTable } from '../../../components/shared/Pagination';
 import api, { BASE_URL } from '../../../lib/api';
 import { useToast } from '../../../context/ToastContext';
 import { useTerminology } from '../../../hooks/useTerminology';
 
+interface ApplicantDocument {
+  id?: string;
+  name: string;
+  url?: string;
+  status?: string;
+  createdAt: string;
+}
+
 export default function ApplicantDocuments() {
-  const [docs, setDocs] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [docs, setDocs] = useState<ApplicantDocument[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [customName, setCustomName] = useState('');
   const { showToast } = useToast();
   const { isMedical } = useTerminology();
 
-  useEffect(() => {
-    fetchDocs();
-  }, []);
-
-  const fetchDocs = async () => {
+  const fetchDocs = useCallback(async () => {
     try {
       const { data } = await api.get('/api/dashboard/applicant');
       setDocs(data.documents_list || data.documents || []);
-    } catch (err) {
+    } catch {
       showToast('Connection error. Failed to sync documents.', 'error');
-    
-    } finally {
-      setLoading(false);
     }
-  };
+  }, [showToast]);
+
+  useEffect(() => {
+    fetchDocs();
+  }, [fetchDocs]);
 
   const handleUpload = async (file: File, docName: string) => {
     if (!file) return;
@@ -40,14 +44,13 @@ export default function ApplicantDocuments() {
           name: docName,
           url: reader.result
         });
-        showToast(`${docName} synchronized successfully!`, 'success');
+        showToast(`${docName} uploaded.`, 'success');
         fetchDocs();
         setShowModal(false);
         setCustomName('');
-      } catch (err) {
-        showToast('File synchronization failed. Please try again.', 'error');
-      
-    } finally {
+      } catch {
+        showToast('File upload failed. Please try again.', 'error');
+      } finally {
         setIsUploading(false);
       }
     };
@@ -114,7 +117,7 @@ export default function ApplicantDocuments() {
               <a 
                 href={`${BASE_URL}/api/storage/media/${existingDoc.url}`} 
                 target="_blank" 
-                rel="noreferrer" 
+                rel="noopener noreferrer" 
                 className="portal-btn-secondary" 
                 style={{ padding: '6px 12px', fontSize: '0.8rem', textDecoration: 'none' }}
               >
@@ -177,7 +180,7 @@ export default function ApplicantDocuments() {
                     </td>
                     <td>{new Date(doc.createdAt).toLocaleDateString()}</td>
                     <td>
-                       <a href={`${BASE_URL}/api/storage/media/${doc.url}`} target="_blank" rel="noreferrer" className="portal-btn-secondary" style={{ padding: '6px 12px', fontSize: '0.8rem', textDecoration: 'none' }}>View</a>
+                       <a href={`${BASE_URL}/api/storage/media/${doc.url}`} target="_blank" rel="noopener noreferrer" className="portal-btn-secondary" style={{ padding: '6px 12px', fontSize: '0.8rem', textDecoration: 'none' }}>View</a>
                     </td>
                   </tr>
                 ))}

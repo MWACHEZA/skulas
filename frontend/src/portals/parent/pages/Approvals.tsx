@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../../../lib/api';
+import api, { getFriendlyApiError } from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../context/ToastContext';
+import { ConfirmDialog } from '../../../components/ui';
+import { printSafeDocument, escapeHtml } from '../../../utils/printDocument';
 
 interface TripApproval {
   id: string;
@@ -66,8 +68,9 @@ export default function ParentApprovals() {
   const childName = activeEntity?.name || 'Child';
 
   // Module toggles
-  const isBoardingEnabled = (user?.school as any)?.modules?.boarding ?? true;
-  const isClinicEnabled = (user?.school as any)?.modules?.clinic ?? true;
+  const schoolModules = (user?.school as { modules?: { boarding?: boolean; clinic?: boolean } } | undefined)?.modules;
+  const isBoardingEnabled = schoolModules?.boarding ?? true;
+  const isClinicEnabled = schoolModules?.clinic ?? true;
 
   // Active Category Tab
   const [activeTab, setActiveTab] = useState<'excursions' | 'exeats' | 'medical'>('excursions');
@@ -76,7 +79,7 @@ export default function ParentApprovals() {
   const [tripsList, setTripsList] = useState<TripApproval[]>([]);
   const [exeatsList, setExeatsList] = useState<ExeatApproval[]>([]);
   const [medicalList, setMedicalList] = useState<MedicalApproval[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [payPromptTrip, setPayPromptTrip] = useState<{ title: string; cost: number } | null>(null);
 
   // Selected item for legal sign-off modal
   const [selectedTrip, setSelectedTrip] = useState<TripApproval | null>(null);
@@ -90,9 +93,8 @@ export default function ParentApprovals() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Load approvals from backend
-  const fetchApprovals = async () => {
+  const fetchApprovals = useCallback(async () => {
     try {
-      setLoading(true);
       const query = childId ? `?studentId=${encodeURIComponent(childId)}` : '';
       const res = await api.get(`/api/parent/approvals${query}`);
       if (res.data?.success && res.data.approvals) {
@@ -100,16 +102,14 @@ export default function ParentApprovals() {
         setExeatsList(res.data.approvals.exeats || []);
         setMedicalList(res.data.approvals.medical || []);
       }
-    } catch (err: any) {
-      console.warn('Parent approvals endpoint error:', err.message);
-    } finally {
-      setLoading(false);
+    } catch (err: unknown) {
+      console.warn('Parent approvals endpoint error:', err instanceof Error ? err.message : err);
     }
-  };
+  }, [childId]);
 
   useEffect(() => {
     fetchApprovals();
-  }, [childId]);
+  }, [fetchApprovals]);
 
   const handleDownloadBlankForm = (item: TripApproval) => {
     const rawUrl = item.blankFormUrl || item.trip.riskAssessmentFile;
@@ -117,54 +117,37 @@ export default function ParentApprovals() {
       window.open(rawUrl, '_blank', 'noopener,noreferrer');
       return;
     }
-    const win = window.open('', '_blank', 'width=800,height=900');
-    if (!win) return;
-    const schoolName = (user?.school as any)?.name || 'Official School';
+    const schoolName = (user?.school as { name?: string } | undefined)?.name || 'Official School';
     const tripDate = new Date(item.trip.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-    win.document.write(`
-      <html>
-        <head>
-          <title>Parental Consent Form - ${item.trip.title}</title>
-          <style>
-            body { font-family: Arial, sans-serif; padding: 36px; color: #0f172a; line-height: 1.6; }
-            .header { text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 16px; margin-bottom: 24px; }
-            .box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px; margin-bottom: 20px; background: #f8fafc; }
-            .line { border-bottom: 1px solid #334155; display: inline-block; min-width: 240px; height: 22px; }
-            .sig-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 40px; }
-          </style>
-        </head>
-        <body>
-          <div class="header">
-            <h2 style="margin:0;">${schoolName.toUpperCase()}</h2>
-            <h3 style="margin:6px 0 0; color:#334155;">OFFICIAL PARENTAL CONSENT & INDEMNITY FORM</h3>
-          </div>
-          <div class="box">
-            <p style="margin:4px 0;"><strong>Excursion / Event:</strong> ${item.trip.title}</p>
-            <p style="margin:4px 0;"><strong>Destination:</strong> ${item.trip.destination}</p>
-            <p style="margin:4px 0;"><strong>Date & Time:</strong> ${tripDate} (${item.trip.departureTime || '07:30'} - ${item.trip.returnTime || '16:30'})</p>
-            <p style="margin:4px 0;"><strong>Cost per Learner:</strong> ${item.trip.cost > 0 ? `$${item.trip.cost} ${item.trip.currency}` : 'No Charge'}</p>
-            ${item.trip.purpose ? `<p style="margin:4px 0;"><strong>Purpose:</strong> ${item.trip.purpose}</p>` : ''}
-          </div>
-          <p>I, <span class="line"></span>, being the lawful parent/guardian of <strong>${childName}</strong>, hereby grant permission for my child to participate in the above-named school excursion.</p>
-          <p>I acknowledge the school's safety and supervision protocols and authorize accompanying staff to secure emergency medical treatment if required.</p>
-          <p><strong>Medical / Allergy Notes (if any):</strong></p>
-          <p style="border-bottom:1px solid #94a3b8; height:28px;"></p>
-          <p style="border-bottom:1px solid #94a3b8; height:28px;"></p>
-          <div class="sig-grid">
-            <div>
-              <p><strong>Parent / Guardian Signature:</strong></p>
-              <p style="border-bottom:1px solid #0f172a; height:36px;"></p>
-            </div>
-            <div>
-              <p><strong>Date Signed & Contact Phone:</strong></p>
-              <p style="border-bottom:1px solid #0f172a; height:36px;"></p>
-            </div>
-          </div>
-          <script>window.onload = function() { window.print(); };</script>
-        </body>
-      </html>
-    `);
-    win.document.close();
+    const bodyHtml = `
+      <div class="doc-header" style="text-align:center;">
+        <h2 style="margin:0;">${escapeHtml(schoolName.toUpperCase())}</h2>
+        <h3 style="margin:6px 0 0;color:#334155;">OFFICIAL PARENTAL CONSENT &amp; INDEMNITY FORM</h3>
+      </div>
+      <div style="border:1px solid #cbd5e1;border-radius:6px;padding:14px;margin-bottom:18px;background:#f8fafc;">
+        <p style="margin:4px 0;"><strong>Excursion / Event:</strong> ${escapeHtml(item.trip.title)}</p>
+        <p style="margin:4px 0;"><strong>Destination:</strong> ${escapeHtml(item.trip.destination)}</p>
+        <p style="margin:4px 0;"><strong>Date &amp; Time:</strong> ${escapeHtml(tripDate)} (${escapeHtml(item.trip.departureTime || '07:30')} - ${escapeHtml(item.trip.returnTime || '16:30')})</p>
+        <p style="margin:4px 0;"><strong>Cost per Learner:</strong> ${item.trip.cost > 0 ? escapeHtml(`$${item.trip.cost} ${item.trip.currency}`) : 'No Charge'}</p>
+        ${item.trip.purpose ? `<p style="margin:4px 0;"><strong>Purpose:</strong> ${escapeHtml(item.trip.purpose)}</p>` : ''}
+      </div>
+      <p>I, <span style="border-bottom:1px solid #334155;display:inline-block;min-width:240px;">&nbsp;</span>, being the lawful parent/guardian of <strong>${escapeHtml(childName)}</strong>, hereby grant permission for my child to participate in the above-named school excursion.</p>
+      <p>I acknowledge the school's safety and supervision protocols and authorize accompanying staff to secure emergency medical treatment if required.</p>
+      <p><strong>Medical / Allergy Notes (if any):</strong></p>
+      <p style="border-bottom:1px solid #94a3b8;height:26px;"></p>
+      <p style="border-bottom:1px solid #94a3b8;height:26px;"></p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:36px;">
+        <div>
+          <p><strong>Parent / Guardian Signature:</strong></p>
+          <p style="border-bottom:1px solid #0f172a;height:34px;"></p>
+        </div>
+        <div>
+          <p><strong>Date Signed &amp; Contact Phone:</strong></p>
+          <p style="border-bottom:1px solid #0f172a;height:34px;"></p>
+        </div>
+      </div>
+    `;
+    printSafeDocument({ title: `Parental Consent Form - ${item.trip.title}`, bodyHtml });
   };
 
   const handleUploadSignedForm = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -182,10 +165,10 @@ export default function ParentApprovals() {
         setSignedFormName(res.data.fileName || file.name);
         setLegalConsentChecked(true);
         setRiskAssessmentChecked(true);
-        showToast('Signed consent form uploaded! Click Approve to submit.', 'success');
+        showToast('Signed consent form uploaded. Click Approve to submit.', 'success');
       }
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to upload signed form', 'error');
+    } catch (err: unknown) {
+      showToast(getFriendlyApiError(err, 'Failed to upload signed form.'), 'error');
     } finally {
       setUploadingSignedForm(false);
     }
@@ -239,13 +222,11 @@ export default function ParentApprovals() {
 
         // If newly invoiced and cost > 0, offer prompt to pay
         if (action === 'approve' && selectedTrip.trip.cost > 0) {
-          if (window.confirm(`Consent granted! An excursion fee of $${selectedTrip.trip.cost} has been invoiced to ${childName}'s account. Would you like to proceed to the payment portal now?`)) {
-            navigate('/parent/fees');
-          }
+          setPayPromptTrip({ title: selectedTrip.trip.title, cost: selectedTrip.trip.cost });
         }
       }
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to submit legal consent', 'error');
+    } catch (err: unknown) {
+      showToast(getFriendlyApiError(err, 'Failed to submit legal consent.'), 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -262,8 +243,8 @@ export default function ParentApprovals() {
         showToast(res.data.message || 'Exeat request updated.', 'success');
         fetchApprovals();
       }
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to update exeat', 'error');
+    } catch (err: unknown) {
+      showToast(getFriendlyApiError(err, 'Failed to update exeat.'), 'error');
     }
   };
 
@@ -550,7 +531,7 @@ export default function ParentApprovals() {
                             <a
                               href={t.riskAssessmentFile}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               style={{
                                 color: '#4f46e5',
                                 fontSize: '0.85rem',
@@ -907,7 +888,7 @@ export default function ParentApprovals() {
                     <i className="fas fa-check-circle" style={{ marginRight: 6 }}></i>
                     Uploaded Signed Form: {signedFormName || 'Document Attached'}
                   </span>
-                  <a href={signedFormUrl} target="_blank" rel="noreferrer" style={{ color: '#15803d', textDecoration: 'underline' }}>
+                  <a href={signedFormUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#15803d', textDecoration: 'underline' }}>
                     Preview
                   </a>
                 </div>
@@ -1040,6 +1021,21 @@ export default function ParentApprovals() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(payPromptTrip)}
+        onClose={() => setPayPromptTrip(null)}
+        onConfirm={() => {
+          setPayPromptTrip(null);
+          navigate('/parent/fees');
+        }}
+        title="Proceed to fee payment"
+        recordName={payPromptTrip ? `${payPromptTrip.title} ($${payPromptTrip.cost})` : ''}
+        consequence={`Consent has been recorded and an excursion fee of $${payPromptTrip?.cost ?? 0} was invoiced to ${childName}'s account. Open the fee payment portal now?`}
+        confirmLabel="Go to fees"
+        cancelLabel="Later"
+        variant="primary"
+      />
     </div>
   );
 }

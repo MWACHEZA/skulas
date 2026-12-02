@@ -32,6 +32,8 @@ export default function PublicAdmissionsApplyPage() {
     parentIdNumber: '',
     applicationFeeMethod: 'EcoCash',
     applicationFeeTxCode: '',
+    whatsappOptIn: true,
+    smsFallbackOptIn: true,
     confirmed: false
   });
 
@@ -204,6 +206,17 @@ export default function PublicAdmissionsApplyPage() {
                 <input className="portal-input" placeholder="Transaction Code" value={form.applicationFeeTxCode} onChange={e => setForm(f => ({ ...f, applicationFeeTxCode: e.target.value }))} />
               </div>
             )}
+            <div style={{ gridColumn: '1 / -1', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>Communication Preferences &amp; Consent (Data Protection)</div>
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: '0.8rem', color: '#334155', cursor: 'pointer' }}>
+                <input type="checkbox" checked={form.whatsappOptIn} onChange={e => setForm(f => ({ ...f, whatsappOptIn: e.target.checked }))} />
+                <span>I consent to receive official school notices, fee reminders, receipts, attendance alerts, and results via <strong>WhatsApp &amp; Email</strong> (reply STOP anytime to opt out).</span>
+              </label>
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: '0.8rem', color: '#334155', cursor: 'pointer' }}>
+                <input type="checkbox" checked={form.smsFallbackOptIn} onChange={e => setForm(f => ({ ...f, smsFallbackOptIn: e.target.checked }))} />
+                <span>Allow <strong>SMS fallback</strong> for emergencies, exam notices, or when WhatsApp is unavailable.</span>
+              </label>
+            </div>
             <label style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.84rem' }}>
               <input type="checkbox" required checked={form.confirmed} onChange={e => setForm(f => ({ ...f, confirmed: e.target.checked }))} />
               I confirm all details are correct

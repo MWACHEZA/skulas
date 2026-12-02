@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BASE_URL } from '../../lib/api';
+import api from '../../lib/api';
 
 export default function AIChatBot() {
   const [isOpen, setIsOpen] = useState(false);
@@ -28,27 +28,21 @@ export default function AIChatBot() {
             ? firstSegment.toUpperCase()
             : 'AX-EMBAKWE');
 
-      const response = await fetch(`${BASE_URL}/api/chat/santa`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: userMessage,
-          schoolCode: schoolCodeFromUrl,
-          history: messages.map(m => ({ 
-            role: m.role, 
-            content: m.text 
-          }))
-        })
+      const { data } = await api.post('/api/chat/santa', {
+        message: userMessage.slice(0, 1000),
+        schoolCode: schoolCodeFromUrl,
+        history: messages.slice(-10).map(m => ({
+          role: m.role,
+          content: m.text.slice(0, 1000)
+        }))
       });
-
-      const data = await response.json();
       
-      if (data.response) {
+      if (data?.response) {
         setMessages(prev => [...prev, { role: 'assistant', text: data.response }]);
-      } else if (data.error) {
-        setMessages(prev => [...prev, { role: 'assistant', text: `Santa Note: ${data.error}` }]);
+      } else if (data?.error) {
+        setMessages(prev => [...prev, { role: 'assistant', text: `Assistant notice: ${data.error}` }]);
       } else {
-        setMessages(prev => [...prev, { role: 'assistant', text: "I'm having a bit of trouble connecting to our systems. Please try again in a moment!" }]);
+        setMessages(prev => [...prev, { role: 'assistant', text: 'Unable to reach the assistant right now. Please try again.' }]);
       }
     } catch (error) {
       console.error('Santa Fetch Error:', error);

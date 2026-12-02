@@ -1,12 +1,11 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { BASE_URL } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { getAvatarUrl, parseCleanBadges } from '../../utils/formatters';
 
 interface DetailField {
   label: string;
-  value: any;
+  value: React.ReactNode;
   type?: 'text' | 'image';
 }
 
@@ -67,8 +66,11 @@ const ManagementDetailPanel: React.FC<ManagementDetailPanelProps> = ({
             <div className={`dp-avatar ${role?.toLowerCase().replace('_', '-')}`}>
               {finalAvatarUrl ? (
                 <img src={finalAvatarUrl} alt={title} onError={(e) => {
-                  (e.target as HTMLImageElement).style.display = 'none';
-                  (e.target as any).parentElement.innerText = avatarText || title.charAt(0);
+                  const img = e.currentTarget;
+                  img.style.display = 'none';
+                  if (img.parentElement) {
+                    img.parentElement.innerText = avatarText || title.charAt(0);
+                  }
                 }} style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
               ) : (
                 avatarText || title.charAt(0)
@@ -97,10 +99,12 @@ const ManagementDetailPanel: React.FC<ManagementDetailPanelProps> = ({
                     <span className="detail-value">
                       {field.type === 'image' && field.value ? (
                         <div className="detail-image-preview" onClick={() => {
-                          const win = window.open();
-                          win?.document.write(`<img src="${field.value}" style="max-width:100%; height:auto;" />`);
+                          const url = String(field.value || '').trim();
+                          if (url && (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('/'))) {
+                            window.open(url, '_blank', 'noopener,noreferrer');
+                          }
                         }}>
-                           <img src={field.value} alt={field.label} style={{ maxWidth: 120, borderRadius: 8, cursor: 'pointer', border: '1px solid #e2e8f0' }} />
+                           <img src={String(field.value)} alt={field.label} style={{ maxWidth: 120, borderRadius: 8, cursor: 'pointer', border: '1px solid #e2e8f0' }} />
                            <div style={{ fontSize: '0.7rem', color: '#3182ce', textAlign: 'center', marginTop: 4 }}>
                               <i className="fas fa-search-plus"></i> View Full
                            </div>

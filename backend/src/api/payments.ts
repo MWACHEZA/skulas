@@ -1,5 +1,5 @@
 import { Router, Response } from 'express';
-import { requireAuth, AuthRequest } from '../middleware/auth';
+import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
 import { PaynowService } from '../services/paynow.service';
 
 const router = Router();
@@ -62,40 +62,35 @@ router.get('/paynow/status/:reference', requireAuth, async (req: AuthRequest, re
 
 /**
  * @route   POST /api/payments/paynow/simulate-approve/:reference
- * @desc    Dev / Test simulation to approve a pending Paynow transaction instantly
+ * @desc    Dev / Test simulation ONLY (disabled in production, requires SUPER_ADMIN)
  */
-router.post('/paynow/simulate-approve/:reference', requireAuth, async (req: AuthRequest, res: Response) => {
-  try {
-    const reference = Array.isArray(req.params.reference) ? req.params.reference[0] : req.params.reference;
-    const session = await PaynowService.simulateApproval(reference);
-    res.json({
-      success: true,
-      message: 'Transaction approved and completed successfully!',
-      session
-    });
-  } catch (error: any) {
-    console.error('Paynow simulated approval error:', error);
-    res.status(500).json({ error: error.message || 'Failed to simulate approval' });
-  }
-});
+if (process.env.NODE_ENV !== 'production' && process.env.ALLOW_PAYNOW_SIMULATION === 'true') {
+  router.post('/paynow/simulate-approve/:reference', requireAuth, requireRole('SUPER_ADMIN'), async (req: AuthRequest, res: Response) => {
+    try {
+      const reference = Array.isArray(req.params.reference) ? req.params.reference[0] : req.params.reference;
+      const session = await PaynowService.simulateApproval(reference);
+      res.json({
+        success: true,
+        message: 'Transaction approved and completed successfully!',
+        session
+      });
+    } catch (error: any) {
+      console.error('Paynow simulated approval error:', error);
+      res.status(500).json({ error: error.message || 'Failed to simulate approval' });
+    }
+  });
+}
 
 /**
  * @route   POST /api/payments/paynow/webhook
- * @desc    Public IPN Webhook callback from Paynow servers
+ * @desc    Public IPN Webhook callback from Paynow servers (SHA-512 hash + pollUrl verified)
  */
 router.post('/paynow/webhook', async (req, res) => {
   try {
-    const body = req.body;
-    const reference = body?.reference;
-
-    if (!reference) {
-      return res.status(400).send('Missing reference');
+    const result = await PaynowService.verifyWebhookAndComplete((req.body || {}) as Record<string, unknown>);
+    if (!result.verified) {
+      return res.status(403).send(result.reason || 'Forbidden');
     }
-
-    if (body.status?.toLowerCase() === 'paid') {
-      await PaynowService.completePayment(reference);
-    }
-
     res.status(200).send('OK');
   } catch (error) {
     console.error('Paynow webhook error:', error);

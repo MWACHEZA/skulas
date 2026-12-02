@@ -3,8 +3,9 @@ import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import api, { BASE_URL } from '../../../lib/api';
-import html2canvas from 'html2canvas';
-import { jsPDF } from 'jspdf';
+import { exportToPdf } from '../../../utils/exportService';
+import { formatCurrency } from '../../../utils/currency';
+import { formatDate } from '../../../utils/dateFormat';
 import axios from 'axios';
 import TabbedPage, { type TabItem } from '../../../components/portals/shared/TabbedPage';
 import EmptyState from '../../../components/shared/EmptyState';
@@ -170,39 +171,37 @@ export default function ParentFees() {
   const invoiceDocRef = useRef<HTMLDivElement | null>(null);
 
   const handleDownloadInvoicePdf = async () => {
-    if (!invoiceDocRef.current || !selectedInvoice) return;
+    if (!selectedInvoice) return;
     setIsDownloadingPdf(true);
     try {
-      const element = invoiceDocRef.current;
-      const canvas = await html2canvas(element, {
-        scale: 2,
-        useCORS: true,
-        allowTaint: true,
-        backgroundColor: '#ffffff'
-      });
-      const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF('p', 'mm', 'a4');
-      const pageWidth = pdf.internal.pageSize.getWidth();
-      const pageHeight = pdf.internal.pageSize.getHeight();
-      const margin = 10;
-      const usableWidth = pageWidth - margin * 2;
-      const imgHeight = (canvas.height * usableWidth) / canvas.width;
-
-      let heightLeft = imgHeight;
-      let position = margin;
-
-      pdf.addImage(imgData, 'PNG', margin, position, usableWidth, imgHeight);
-      heightLeft -= (pageHeight - margin * 2);
-
-      while (heightLeft > 5) {
-        position = heightLeft - imgHeight + margin;
-        pdf.addPage();
-        pdf.addImage(imgData, 'PNG', margin, position, usableWidth, imgHeight);
-        heightLeft -= (pageHeight - margin * 2);
-      }
-
       const safeStudentName = (data?.student.name || 'Student').replace(/[^a-zA-Z0-9_-]/g, '_');
-      pdf.save(`Invoice_${selectedInvoice.invoiceNumber}_${safeStudentName}.pdf`);
+      const lineItems = (selectedInvoice.items && selectedInvoice.items.length > 0)
+        ? selectedInvoice.items
+        : [{ name: selectedInvoice.description || 'School Fees', amount: selectedInvoice.amount, paid: selectedInvoice.paid, balance: selectedInvoice.balance }];
+
+      await exportToPdf({
+        filename: `Invoice_${selectedInvoice.invoiceNumber}_${safeStudentName}`,
+        title: `Official Fee Invoice — ${selectedInvoice.invoiceNumber}`,
+        subtitle: `Student: ${data?.student.name || 'Student'} (${data?.student.studentId || ''}) | Due: ${formatDate(selectedInvoice.dueDate)} | Status: ${selectedInvoice.status.toUpperCase()}`,
+        schoolName: data?.student.schoolName || user?.schoolName || 'School Institution',
+        columns: [
+          { header: 'Fee Item', key: 'name' },
+          { header: 'Description', key: 'description' },
+          { header: 'Billed', key: 'amount', formatter: (v) => formatCurrency(Number(v || 0)) },
+          { header: 'Paid', key: 'paid', formatter: (v) => formatCurrency(Number(v || 0)) },
+          { header: 'Balance', key: 'balance', formatter: (v) => formatCurrency(Number(v || 0)) },
+        ],
+        data: [
+          ...lineItems,
+          {
+            name: 'TOTAL',
+            description: `Invoice ${selectedInvoice.invoiceNumber}`,
+            amount: selectedInvoice.amount,
+            paid: selectedInvoice.paid,
+            balance: selectedInvoice.balance,
+          },
+        ],
+      });
       showToast(`Downloaded official invoice ${selectedInvoice.invoiceNumber}`, 'success');
     } catch (err) {
       console.error('Error generating invoice PDF:', err);

@@ -1,50 +1,100 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { PaginatedTable } from '../../../components/shared/Pagination';
 import { useSearchParams } from 'react-router-dom';
 import api from '../../../lib/api';
 import { useToast } from '../../../context/ToastContext';
 import { useAuth } from '../../../contexts/AuthContext';
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
+import { exportToPdf } from '../../../utils/exportService';
 import ReportDocument from '../../../components/portals/shared/ReportDocument';
 import SkeletonLoader from '../../../components/shared/SkeletonLoader';
+
+interface AttendanceEntry {
+  status?: string;
+  present?: boolean;
+}
+
+interface StudentGrade {
+  subject?: { name?: string; code?: string };
+  subjectName?: string;
+  term?: string;
+  year?: string | number;
+  score: number;
+  grade?: string;
+  comment?: string;
+  teacher?: string;
+  createdAt: string;
+}
+
+interface StudentNested {
+  dob?: string;
+  gender?: string;
+  class?: { name?: string };
+  attendance?: AttendanceEntry[];
+  principalComment?: string;
+  classTeacherComment?: string;
+}
+
+interface StudentHistoryData {
+  id: string;
+  studentId?: string;
+  name?: string;
+  dob?: string;
+  gender?: string;
+  class?: { name?: string };
+  avgScore?: number | string;
+  attendanceRate?: number | string;
+  attendance?: AttendanceEntry[];
+  principalComment?: string;
+  classTeacherComment?: string;
+  student?: StudentNested;
+  grades?: StudentGrade[];
+}
+
+interface ReportTemplateData {
+  config?: { primaryColor?: string };
+  signatureUrl?: string;
+  school?: { name?: string; logoUrl?: string };
+}
 
 export default function AdminAcademicHistory() {
   const [searchParams] = useSearchParams();
   const studentId = searchParams.get('id');
   const [loading, setLoading] = useState(true);
-  const [student, setStudent] = useState<any>(null);
+  const [student, setStudent] = useState<StudentHistoryData | null>(null);
   const [showTranscript, setShowTranscript] = useState(false);
-  const [reportTemplate, setReportTemplate] = useState<any>(null);
+  const [reportTemplate, setReportTemplate] = useState<ReportTemplateData | null>(null);
   const { showToast } = useToast();
   const { user } = useAuth();
+
+  const fetchTemplate = useCallback(async () => {
+    try {
+      const res = await api.get('/api/reports/template');
+      setReportTemplate(res.data);
+    } catch {
+      console.error('Failed to load report template');
+    }
+  }, []);
+
+  const fetchStudentHistory = useCallback(async () => {
+    if (!studentId) return;
+    try {
+      const { data } = await api.get(`/api/students/${studentId}`);
+      setStudent(data);
+    } catch {
+      showToast('Failed to load student history', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [studentId, showToast]);
 
   useEffect(() => {
     fetchTemplate();
     if (studentId) {
       fetchStudentHistory();
-    }
-  }, [studentId]);
-
-  const fetchTemplate = async () => {
-    try {
-      const res = await api.get('/api/reports/template');
-      setReportTemplate(res.data);
-    } catch (err) {
-      console.error('Failed to load report template');
-    }
-  };
-
-  const fetchStudentHistory = async () => {
-    try {
-      const { data } = await api.get(`/api/students/${studentId}`);
-      setStudent(data);
-    } catch (err) {
-      showToast('Failed to load student history', 'error');
-    } finally {
+    } else {
       setLoading(false);
     }
-  };
+  }, [studentId, fetchTemplate, fetchStudentHistory]);
 
   if (loading) {
     return (
@@ -68,17 +118,25 @@ export default function AdminAcademicHistory() {
   const grades = student.grades || [];
 
   const handleDownloadPDF = async () => {
-    const element = document.getElementById('academic-history-viewer');
-    if (!element) return;
+    if (!student) return;
     try {
-      const canvas = await html2canvas(element, { scale: 2, useCORS: true });
-      const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF('p', 'mm', 'a4');
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-      pdf.save(`${student.name}_Academic_History.pdf`);
-    } catch (err) {
+      await exportToPdf({
+        filename: `${student.name || 'Student'}_Academic_History`,
+        title: 'Official Academic History & Transcript',
+        subtitle: `Student: ${student.name} (${student.studentId || ''}) | Class: ${student.class?.name || 'N/A'}`,
+        schoolName: user?.schoolName || 'Academic Institution',
+        columns: [
+          { header: 'Subject', formatter: (_, r) => r.subject?.name || r.subject || '—' },
+          { header: 'Term', key: 'term' },
+          { header: 'Year', key: 'year' },
+          { header: 'Score (%)', key: 'score' },
+          { header: 'Grade', key: 'grade' },
+          { header: 'Comment', key: 'comment' },
+        ],
+        data: grades,
+      });
+      showToast('Academic transcript PDF downloaded', 'success');
+    } catch {
       showToast('Failed to generate PDF', 'error');
     }
   };
@@ -87,7 +145,7 @@ export default function AdminAcademicHistory() {
   const computeAttendance = () => {
     const att = student.attendance || student.student?.attendance;
     if (!Array.isArray(att) || att.length === 0) return null;
-    const present = att.filter((a: any) => a.status === 'present' || a.present === true).length;
+    const present = att.filter((a: AttendanceEntry) => a.status === 'present' || a.present === true).length;
     const total   = att.length;
     return { present, absent: total - present, total, rate: Math.round((present / total) * 100) };
   };
@@ -106,7 +164,7 @@ export default function AdminAcademicHistory() {
     attendanceSummary: computeAttendance() || undefined,
     principalComment: student.student?.principalComment || student.principalComment,
     classTeacherComment: student.student?.classTeacherComment || student.classTeacherComment,
-    grades: grades.map((g: any) => ({
+    grades: grades.map((g: StudentGrade) => ({
       subject: g.subject?.name || g.subjectName,
       grade: g.score >= 75 ? 'A' : g.score >= 60 ? 'B' : g.score >= 50 ? 'C' : g.score >= 40 ? 'D' : 'U',
       score: g.score,
@@ -190,7 +248,7 @@ export default function AdminAcademicHistory() {
               </tr>
             </thead>
             <tbody>
-              {grades.length > 0 ? grades.map((g: any, i: number) => (
+              {grades.length > 0 ? grades.map((g: StudentGrade, i: number) => (
                 <tr key={i}>
                   <td style={{ fontWeight: 600, fontFamily: 'monospace' }}>{g.subject?.code}</td>
                   <td>{g.subject?.name}</td>

@@ -1,11 +1,15 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { PaginatedTable } from '../../../components/shared/Pagination';
 import { useToast } from '../../../context/ToastContext';
 import api from '../../../lib/api';
+import PayrollModePage from '../../admin/pages/PayrollModePage';
 
 export default function BursarPayrollRun() {
   const { showToast } = useToast();
-  const [activeTab, setActiveTab] = useState<'run' | 'leave-impact' | 'payslips' | 'export'>('run');
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab') === 'mode' ? 'mode' : 'run';
+  const [activeTab, setActiveTab] = useState<'run' | 'leave-impact' | 'payslips' | 'export' | 'mode'>(initialTab);
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
   const [runs, setRuns] = useState<any[]>([]);
   const [leaveImpacts, setLeaveImpacts] = useState<any[]>([]);
@@ -144,7 +148,16 @@ export default function BursarPayrollRun() {
           <i className="fas fa-university" style={{ marginRight: 6 }}></i>
           Bank Export
         </button>
+        <button
+          className={`portal-btn-${activeTab === 'mode' ? 'primary' : 'secondary'}`}
+          onClick={() => setActiveTab('mode')}
+        >
+          <i className="fas fa-sliders-h" style={{ marginRight: 6 }}></i>
+          Payroll Mode &amp; Payslips
+        </button>
       </div>
+
+      {activeTab === 'mode' && <PayrollModePage />}
 
       {activeTab === 'run' && (
         <>

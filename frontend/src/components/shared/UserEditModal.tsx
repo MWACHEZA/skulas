@@ -578,7 +578,7 @@ const UserEditModal: React.FC<UserEditModalProps> = ({
                   <input type="file" onChange={(e) => handleDocFileChange(e, 'transferCertificate')} style={{ fontSize: '0.7rem' }} />
                   {formData.transferCertificateUrl && (
                     <div className="mt-2 text-xs">
-                      <a href={`${BASE_URL}/api/storage/file/${formData.transferCertificateUrl}?token=${localStorage.getItem('acadex_token')}`} target="_blank" rel="noreferrer" style={{ color: '#2563eb', fontWeight: 'bold', textDecoration: 'none' }}>
+                      <a href={`${BASE_URL}/api/storage/file/${formData.transferCertificateUrl}`} target="_blank" rel="noopener noreferrer" style={{ color: '#2563eb', fontWeight: 'bold', textDecoration: 'none' }}>
                         <i className="fas fa-eye mr-1"></i> View Existing TC
                       </a>
                     </div>
@@ -593,7 +593,7 @@ const UserEditModal: React.FC<UserEditModalProps> = ({
                 <input type="file" onChange={(e) => handleDocFileChange(e, 'birthCertificate')} style={{ fontSize: '0.7rem' }} />
                 {formData.birthCertificateUrl && (
                   <div className="mt-2 text-xs">
-                    <a href={`${BASE_URL}/api/storage/file/${formData.birthCertificateUrl}?token=${localStorage.getItem('acadex_token')}`} target="_blank" rel="noreferrer" style={{ color: '#2563eb', fontWeight: 'bold', textDecoration: 'none' }}>
+                    <a href={`${BASE_URL}/api/storage/file/${formData.birthCertificateUrl}`} target="_blank" rel="noopener noreferrer" style={{ color: '#2563eb', fontWeight: 'bold', textDecoration: 'none' }}>
                       <i className="fas fa-eye mr-1"></i> View Existing BC
                     </a>
                   </div>

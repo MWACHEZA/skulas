@@ -1,4 +1,5 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
+import { useReactToPrint } from 'react-to-print';
 
 export interface FiscalReceiptLine {
   name: string;
@@ -24,6 +25,8 @@ export interface FiscalReceiptData {
   vatTotal: number;
   isCreditNote?: boolean;
   originalFiscalCode?: string;
+  isDuplicate?: boolean;
+  printCount?: number;
 }
 
 interface Props {
@@ -34,41 +37,38 @@ interface Props {
 
 export default function FiscalReceiptModal({ isOpen, onClose, data }: Props) {
   const receiptRef = useRef<HTMLDivElement>(null);
+  const [localPrintCount, setLocalPrintCount] = useState(0);
+
+  const triggerPrint = useReactToPrint({
+    contentRef: receiptRef,
+    documentTitle: data
+      ? `${data.isCreditNote ? 'Fiscal_Credit_Note' : 'Fiscal_Receipt'}_${data.receiptNo}`
+      : 'Fiscal_Receipt',
+    pageStyle: `
+      @page { margin: 4mm; size: 80mm auto; }
+      body { font-family: 'Courier New', monospace; font-size: 11px; margin: 0; padding: 6px; color: #000; background: #fff; }
+      .center { text-align: center; }
+      .right { text-align: right; }
+      .bold { font-weight: bold; }
+      .divider { border-top: 1px dashed #000; margin: 6px 0; }
+      .flex-between { display: flex; justify-content: space-between; }
+      table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+      th, td { text-align: left; padding: 2px 0; font-size: 11px; font-variant-numeric: tabular-nums; }
+      .qr-box { text-align: center; margin: 10px 0; }
+      .print-copy-watermark { display: block; text-align: center; font-weight: 700; border: 1px dashed #000; padding: 3px 6px; margin: 6px 0; letter-spacing: 0.12em; }
+    `,
+    onAfterPrint: () => {
+      setLocalPrintCount((c) => c + 1);
+    },
+  });
 
   if (!isOpen || !data) return null;
 
+  const isReprint = Boolean(data.isDuplicate || (data.printCount && data.printCount > 0) || localPrintCount > 0);
+
   const handlePrint = () => {
     if (!receiptRef.current) return;
-    const printContents = receiptRef.current.innerHTML;
-    const printWindow = window.open('', '_blank', 'width=400,height=600');
-    if (printWindow) {
-      printWindow.document.write(`
-        <html>
-          <head>
-            <title>${data.isCreditNote ? 'Fiscal Credit Note' : 'Fiscal Tax Invoice'} - ${data.receiptNo}</title>
-            <style>
-              @page { margin: 5mm; size: 80mm auto; }
-              body { font-family: 'Courier New', monospace; font-size: 12px; margin: 0; padding: 10px; color: #000; }
-              .center { text-align: center; }
-              .right { text-align: right; }
-              .bold { font-weight: bold; }
-              .divider { border-top: 1px dashed #000; margin: 6px 0; }
-              .flex-between { display: flex; justify-content: space-between; }
-              table { width: 100%; border-collapse: collapse; margin: 6px 0; }
-              th, td { text-align: left; padding: 2px 0; font-size: 11px; }
-              .qr-box { text-align: center; margin: 10px 0; }
-            </style>
-          </head>
-          <body>
-            ${printContents}
-            <script>
-              window.onload = function() { window.print(); window.close(); }
-            </script>
-          </body>
-        </html>
-      `);
-      printWindow.document.close();
-    }
+    triggerPrint();
   };
 
   const currency = data.currency || 'USD';
@@ -159,6 +159,11 @@ export default function FiscalReceiptModal({ isOpen, onClose, data }: Props) {
             }}
           >
             {/* Business Header */}
+            {isReprint && (
+              <div className="print-copy-watermark" style={{ textAlign: 'center', fontWeight: 700, border: '1px dashed #0f172a', padding: '3px 6px', marginBottom: 8, letterSpacing: '0.12em', fontSize: 11 }}>
+                COPY / DUPLICATE RECEIPT
+              </div>
+            )}
             <div style={{ textAlign: 'center', marginBottom: 6 }}>
               <div style={{ fontWeight: 800, fontSize: 14 }}>{data.schoolName.toUpperCase()}</div>
               <div>ZIMRA REGISTERED OPERATOR</div>

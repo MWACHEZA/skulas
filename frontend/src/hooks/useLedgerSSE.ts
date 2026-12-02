@@ -15,11 +15,11 @@ export function useLedgerSSE() {
   const eventSourceRef = useRef<EventSource | null>(null);
 
   useEffect(() => {
-    const token = localStorage.getItem('acadex_token');
-    if (!token) return;
+    const storedUser = localStorage.getItem('acadex_user');
+    if (!storedUser) return;
 
-    // Pass JWT token in query param for EventSource stream request
-    const url = `${BASE_URL}/api/accounts/events/stream?token=${encodeURIComponent(token)}`;
+    // HttpOnly auth cookie is sent automatically via withCredentials: true
+    const url = `${BASE_URL}/api/accounts/events/stream`;
 
     let es: EventSource | null = null;
 

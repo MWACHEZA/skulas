@@ -12,8 +12,8 @@ export const SetupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const refreshSetupStatus = useCallback(async () => {
     try {
-      const token = localStorage.getItem('acadex_token');
-      if (!token) {
+      const storedUser = localStorage.getItem('acadex_user');
+      if (!storedUser) {
         setLoading(false);
         return;
       }

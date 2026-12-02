@@ -57,7 +57,20 @@ export const en = {
   "subject_breakdown": "Subject Breakdown",
   "download_full_report": "Download Full Report",
   "teacher_remarks": "Teacher's Status / Remarks",
-  "loading_reports": "Loading reports..."
+  "loading_reports": "Loading reports...",
+  "cancel": "Cancel",
+  "confirm": "Confirm",
+  "save": "Save",
+  "delete": "Delete",
+  "close": "Close",
+  "search": "Search",
+  "loading": "Loading...",
+  "retry": "Try again",
+  "sign_in": "Sign in",
+  "sign_out": "Sign out",
+  "access_denied": "Access denied",
+  "rate_limited": "Too many requests. Please wait a moment.",
+  "session_expired": "Your session has expired. Sign in again."
 };
 
 export const fr = {
@@ -119,7 +132,20 @@ export const fr = {
   "subject_breakdown": "Répartition par matière",
   "download_full_report": "Télécharger le rapport complet",
   "teacher_remarks": "Statut / Remarques du professeur",
-  "loading_reports": "Chargement des rapports..."
+  "loading_reports": "Chargement des rapports...",
+  "cancel": "Annuler",
+  "confirm": "Confirmer",
+  "save": "Enregistrer",
+  "delete": "Supprimer",
+  "close": "Fermer",
+  "search": "Rechercher",
+  "loading": "Chargement...",
+  "retry": "Réessayer",
+  "sign_in": "Se connecter",
+  "sign_out": "Se déconnecter",
+  "access_denied": "Accès refusé",
+  "rate_limited": "Trop de requêtes. Veuillez patienter.",
+  "session_expired": "Votre session a expiré. Veuillez vous reconnecter."
 };
 
 export const es = {
@@ -181,7 +207,20 @@ export const es = {
   "subject_breakdown": "Desglose de Materias",
   "download_full_report": "Descargar Informe Completo",
   "teacher_remarks": "Estado / Observaciones del Profesor",
-  "loading_reports": "Cargando informes..."
+  "loading_reports": "Cargando informes...",
+  "cancel": "Cancelar",
+  "confirm": "Confirmar",
+  "save": "Guardar",
+  "delete": "Eliminar",
+  "close": "Cerrar",
+  "search": "Buscar",
+  "loading": "Cargando...",
+  "retry": "Intentar de nuevo",
+  "sign_in": "Iniciar sesión",
+  "sign_out": "Cerrar sesión",
+  "access_denied": "Acceso denegado",
+  "rate_limited": "Demasiadas solicitudes. Espere un momento.",
+  "session_expired": "Su sesión ha expirado. Inicie sesión nuevamente."
 };
 
 export const nd = {
@@ -243,7 +282,20 @@ export const nd = {
   "subject_breakdown": "Ukuphuka kweSifundo",
   "download_full_report": "Dhawuniloda Iribhothi Elipheleleyo",
   "teacher_remarks": "Isimo somtitsha / Imibono",
-  "loading_reports": "Ilayisha amaribhothi..."
+  "loading_reports": "Ilayisha amaribhothi...",
+  "cancel": "Khansela",
+  "confirm": "Qinisekisa",
+  "save": "Gcina",
+  "delete": "Susa",
+  "close": "Vala",
+  "search": "Dinga",
+  "loading": "Iyalayisha...",
+  "retry": "Zama futhi",
+  "sign_in": "Ngena",
+  "sign_out": "Phuma",
+  "access_denied": "Awuvunyelwa ukungena",
+  "rate_limited": "Izicelo ezinengi kakhulu. Linda kancane.",
+  "session_expired": "Isikhathi sokungena siphelile. Ngena futhi."
 };
 
 export const sn = {
@@ -305,5 +357,18 @@ export const sn = {
   "subject_breakdown": "Zvidzidzo Zvacho",
   "download_full_report": "Tora Rupoti Rwakakwana",
   "teacher_remarks": "Mashoko / Mamiriro eMudzidzisi",
-  "loading_reports": "Tiri kutora marupoti..."
+  "loading_reports": "Tiri kutora marupoti...",
+  "cancel": "Kanzura",
+  "confirm": "Simbisa",
+  "save": "Chengetedza",
+  "delete": "Dzima",
+  "close": "Vhara",
+  "search": "Tsvaga",
+  "loading": "Tiri kutora...",
+  "retry": "Edza zvakare",
+  "sign_in": "Pinda",
+  "sign_out": "Buda",
+  "access_denied": "Haubvumidzwe kupinda",
+  "rate_limited": "Zvikumbiro zvawandisa. Mira zvishoma.",
+  "session_expired": "Nguva yako yapera. Pinda zvakare."
 };

@@ -261,7 +261,7 @@ export default function StudentDetail() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: 8, alignItems: 'center' }}>
                   <span style={{ color: '#64748b' }}>Birth Certificate:</span>
                   <a 
-                    href={`${BASE_URL}/api/storage/file/${student.birthCertificateUrl}?token=${localStorage.getItem('acadex_token')}`} 
+                    href={`${BASE_URL}/api/storage/file/${student.birthCertificateUrl}`} 
                     target="_blank" 
                     rel="noopener noreferrer"
                     style={{ color: '#2563eb', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem' }}
@@ -274,7 +274,7 @@ export default function StudentDetail() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: 8, alignItems: 'center' }}>
                   <span style={{ color: '#64748b' }}>Transfer Certificate:</span>
                   <a 
-                    href={`${BASE_URL}/api/storage/file/${student.transferCertificateUrl}?token=${localStorage.getItem('acadex_token')}`} 
+                    href={`${BASE_URL}/api/storage/file/${student.transferCertificateUrl}`} 
                     target="_blank" 
                     rel="noopener noreferrer"
                     style={{ color: '#2563eb', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem' }}

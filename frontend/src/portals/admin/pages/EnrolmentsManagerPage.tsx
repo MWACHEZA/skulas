@@ -55,7 +55,8 @@ export default function EnrolmentsManagerPage() {
 
   // Enrol Student Form
   const [showStudentModal, setShowStudentModal] = useState(false);
-  const [studentForm, setStudentForm] = useState({ firstName: '', lastName: '', dob: '', gender: 'Female', classId: '', admissionNumber: '' });
+  const [studentForm, setStudentForm] = useState({ firstName: '', lastName: '', dob: '', gender: 'Female', classId: '', admissionNumber: '', studentEmail: '' });
+  const [lastStudentInviteUrl, setLastStudentInviteUrl] = useState('');
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -108,9 +109,15 @@ export default function EnrolmentsManagerPage() {
     setSaving(true);
     try {
       const { data } = await api.post('/api/enrolments/students', studentForm);
-      showToast(`Enrolled ${data.student.name} (${data.student.studentId})`, 'success');
+      showToast(
+        data.studentInviteUrl
+          ? `Enrolled ${data.student.name} (${data.student.studentId}) + Student Portal invite generated!`
+          : `Enrolled ${data.student.name} (${data.student.studentId})`,
+        'success'
+      );
+      setLastStudentInviteUrl(data.studentInviteUrl || '');
       setShowStudentModal(false);
-      setStudentForm({ firstName: '', lastName: '', dob: '', gender: 'Female', classId: '', admissionNumber: '' });
+      setStudentForm({ firstName: '', lastName: '', dob: '', gender: 'Female', classId: '', admissionNumber: '', studentEmail: '' });
       loadAll();
     } catch (err: unknown) {
       const apiErr = err as { response?: { data?: { error?: string } } };
@@ -212,6 +219,15 @@ export default function EnrolmentsManagerPage() {
         )}
       </div>
 
+      {lastStudentInviteUrl && (
+        <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 12, padding: 12, fontSize: '0.82rem', color: '#065f46', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+          <div>
+            <strong>Student Portal Invite Ready:</strong> <code style={{ wordBreak: 'break-all' }}>{lastStudentInviteUrl}</code>
+          </div>
+          <button type="button" onClick={() => setLastStudentInviteUrl('')} style={{ background: 'none', border: 'none', color: '#065f46', fontWeight: 800, cursor: 'pointer' }}>&times;</button>
+        </div>
+      )}
+
       {/* Create Class Modal */}
       {showClassModal && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: 16 }}>
@@ -290,6 +306,10 @@ export default function EnrolmentsManagerPage() {
               <div style={{ gridColumn: '1 / -1' }}>
                 <label style={{ fontSize: '0.78rem', fontWeight: 700 }}>Admission Number (Optional — auto-generated if blank)</label>
                 <input className="portal-input" placeholder="e.g. STK-0001" value={studentForm.admissionNumber} onChange={e => setStudentForm(f => ({ ...f, admissionNumber: e.target.value }))} />
+              </div>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ fontSize: '0.78rem', fontWeight: 700 }}>Student Portal Email (Optional — auto-creates 72h invite)</label>
+                <input type="email" className="portal-input" placeholder="student@example.com" value={studentForm.studentEmail} onChange={e => setStudentForm(f => ({ ...f, studentEmail: e.target.value }))} />
               </div>
               <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
                 <button type="button" onClick={() => setShowStudentModal(false)} className="portal-btn-secondary" style={{ padding: '8px 14px', borderRadius: 8 }}>Cancel</button>

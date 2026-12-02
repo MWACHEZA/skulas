@@ -13,6 +13,7 @@ import { PAGE_REGISTRY } from '../../config/pageRegistry';
 import { getTutorialForRole, type TutorialStep } from '../../tutorials';
 import TutorialChecklist from './shared/TutorialChecklist';
 import TutorialRunner from './shared/TutorialRunner';
+import PageGuideDrawer from './shared/PageGuideDrawer';
 import './portal.css';
 
 const getTourAttr = (to?: string): string | undefined => {
@@ -99,6 +100,7 @@ export default function DashboardLayout({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isMaintModalOpen, setIsMaintModalOpen] = useState(false);
+  const [isPageGuideOpen, setIsPageGuideOpen] = useState(false);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -484,7 +486,9 @@ export default function DashboardLayout({
                   target.onerror = null;
                   target.style.display = 'none';
                   if (target.parentElement) {
-                    target.parentElement.innerHTML = `<i class="${portalIcon}"></i>`;
+                    const iconEl = document.createElement('i');
+                    iconEl.className = portalIcon;
+                    target.parentElement.replaceChildren(iconEl);
                   }
                 }}
               />
@@ -759,7 +763,52 @@ export default function DashboardLayout({
               )}
             </div>
           </div>
-          <div className="portal-topbar-right" />
+          <div className="portal-topbar-right" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {isStaffUser && todayAttendance && !todayAttendance.timeOut && (
+              <button
+                type="button"
+                onClick={() => { setClockActionType('OUT'); setShowClockModal(true); }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 12px',
+                  borderRadius: 9,
+                  border: '1px solid #fecaca',
+                  background: '#fef2f2',
+                  color: '#dc2626',
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+                title={`Clocked in at ${new Date(todayAttendance.timeIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} — Click to clock out`}
+              >
+                <i className="fas fa-sign-out-alt"></i>
+                <span>Clock Out</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsPageGuideOpen(true)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '6px 12px',
+                borderRadius: 9,
+                border: '1px solid #cbd5e1',
+                background: '#ffffff',
+                color: '#0f172a',
+                fontSize: '0.8rem',
+                fontWeight: 700,
+                cursor: 'pointer'
+              }}
+              title="See what to do on this page, its tabs, and components"
+            >
+              <i className="fas fa-question-circle" style={{ color: '#2563eb' }}></i>
+              <span>Page Guide &amp; Tabs</span>
+            </button>
+          </div>
         </div>
 
         {/* Page content */}
@@ -775,72 +824,38 @@ export default function DashboardLayout({
             </div>
           )}
 
-          {isStaffUser && (
+          {isStaffUser && !todayAttendance && (
             <div className="no-print" style={{ marginBottom: '16px', maxWidth: '100%', boxSizing: 'border-box' }}>
-              {!todayAttendance ? (
-                <div style={{
-                  background: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
-                  border: '1px solid #fde68a',
-                  borderRadius: '12px',
-                  padding: '16px 20px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '12px',
-                  boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.03)',
-                  animation: 'pulse 2s infinite'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div style={{ background: '#d97706', color: 'white', width: '36px', height: '36px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', flexShrink: 0 }}>
-                      <i className="fas fa-exclamation-triangle"></i>
-                    </div>
-                    <div>
-                      <h4 style={{ margin: 0, color: '#92400e', fontWeight: 800, fontSize: '0.95rem' }}>Daily Attendance Warning</h4>
-                      <p style={{ margin: '2px 0 0', color: '#b45309', fontSize: '0.85rem', fontWeight: 600 }}>You have not clocked in for today yet! Please clock in to register your presence.</p>
-                    </div>
+              <div style={{
+                background: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
+                border: '1px solid #fde68a',
+                borderRadius: '12px',
+                padding: '16px 20px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '12px',
+                boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.03)',
+                animation: 'pulse 2s infinite'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div style={{ background: '#d97706', color: 'white', width: '36px', height: '36px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', flexShrink: 0 }}>
+                    <i className="fas fa-exclamation-triangle"></i>
                   </div>
-                  <button 
-                    onClick={() => { setClockActionType('IN'); setShowClockModal(true); }}
-                    className="portal-btn-primary"
-                    style={{ background: '#d97706', borderColor: '#d97706', fontWeight: 800, padding: '10px 20px', borderRadius: '8px', whiteSpace: 'nowrap' }}
-                  >
-                    <i className="fas fa-sign-in-alt mr-2"></i>Clock In Now
-                  </button>
-                </div>
-              ) : !todayAttendance.timeOut ? (
-                <div style={{
-                  background: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)',
-                  border: '1px solid #a7f3d0',
-                  borderRadius: '12px',
-                  padding: '16px 20px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '12px',
-                  boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.03)'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div style={{ background: '#059669', color: 'white', width: '36px', height: '36px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', flexShrink: 0 }}>
-                      <i className="fas fa-clock"></i>
-                    </div>
-                    <div>
-                      <h4 style={{ margin: 0, color: '#065f46', fontWeight: 800, fontSize: '0.95rem' }}>You are Clocked In</h4>
-                      <p style={{ margin: '2px 0 0', color: '#047857', fontSize: '0.85rem', fontWeight: 600 }}>
-                        Clocked In at {new Date(todayAttendance.timeIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Remember to clock out when your shift ends!
-                      </p>
-                    </div>
+                  <div>
+                    <h4 style={{ margin: 0, color: '#92400e', fontWeight: 800, fontSize: '0.95rem' }}>Daily Attendance Warning</h4>
+                    <p style={{ margin: '2px 0 0', color: '#b45309', fontSize: '0.85rem', fontWeight: 600 }}>You have not clocked in for today yet! Please clock in to register your presence.</p>
                   </div>
-                  <button 
-                    onClick={() => { setClockActionType('OUT'); setShowClockModal(true); }}
-                    className="portal-btn-primary"
-                    style={{ background: '#dc2626', borderColor: '#dc2626', fontWeight: 800, padding: '10px 20px', borderRadius: '8px', whiteSpace: 'nowrap' }}
-                  >
-                    <i className="fas fa-sign-out-alt mr-2"></i>Clock Out Now
-                  </button>
                 </div>
-              ) : null}
+                <button
+                  onClick={() => { setClockActionType('IN'); setShowClockModal(true); }}
+                  className="portal-btn-primary"
+                  style={{ background: '#d97706', borderColor: '#d97706', fontWeight: 800, padding: '10px 20px', borderRadius: '8px', whiteSpace: 'nowrap' }}
+                >
+                  <i className="fas fa-sign-in-alt mr-2"></i>Clock In Now
+                </button>
+              </div>
             </div>
           )}
 
@@ -936,6 +951,14 @@ export default function DashboardLayout({
           onSuccess={fetchTodayAttendance}
         />
       )}
+
+      {/* Interactive Page & Tab Guide Drawer */}
+      <PageGuideDrawer
+        isOpen={isPageGuideOpen}
+        onClose={() => setIsPageGuideOpen(false)}
+        onReplayTour={tutorialConfig ? handleReplayTutorial : undefined}
+        isAdminPortal={portalName === 'Admin Portal'}
+      />
 
       {/* Role Onboarding Tooltip Runner */}
       <TutorialRunner

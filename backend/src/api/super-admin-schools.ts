@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import express, { Response } from 'express';
 import jwt from 'jsonwebtoken';
 import prisma from '../lib/prisma';
-import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
+import { requireAuth, requireRole, AuthRequest, setAuthCookie } from '../middleware/auth';
 import { logAction } from '../utils/audit';
 import { resolveSchoolMode, getModulesForSchoolMode } from '../utils/school-mode';
 
@@ -417,8 +417,10 @@ router.post('/:id/impersonate', async (req: AuthRequest, res: Response) => {
         impersonatorId: req.user!.id
       },
       JWT_SECRET,
-      { expiresIn: '1h' }
+      { algorithm: 'HS256', expiresIn: '1h' }
     );
+
+    setAuthCookie(res, token, 60 * 60 * 1000);
 
     await logAction(req, 'LOGIN_AS_SCHOOL', 'School', id, {
       impersonatedUserId: adminUser.id,

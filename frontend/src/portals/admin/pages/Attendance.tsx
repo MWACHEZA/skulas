@@ -1,13 +1,63 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import api from '../../../lib/api';
+import api, { getFriendlyApiError } from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../context/ToastContext';
-import { useTerminology } from '../../../hooks/useTerminology';
-import { ExportButton, SkeletonLoader, PaginatedTable } from '../../../components/shared';
+import { SkeletonLoader, PaginatedTable } from '../../../components/shared';
 import '../../../styles/portal.css';
 
 type AttendanceTab = 'daily-roll-call' | 'period' | 'boarding' | 'absentee-report' | 'sms-log' | 'qr-scanner';
+
+interface ClassOption {
+  id: string;
+  name: string;
+}
+
+interface HostelOption {
+  id: string;
+  name: string;
+}
+
+interface SaveSummary {
+  smsDispatchedCount?: number;
+  disciplineCasesCreated?: number;
+}
+
+interface AbsenteeStudent {
+  id: string;
+  name: string;
+  studentId: string;
+  className: string;
+  totalSessions: number;
+  absentCount: number;
+  rate: number;
+  isChronic: boolean;
+  welfareCases: number;
+}
+
+interface AbsenteeReport {
+  summary?: {
+    totalEvaluated?: number;
+    chronicAbsentees?: number;
+    averageRate?: number;
+  };
+  students?: AbsenteeStudent[];
+}
+
+interface AttendanceSmsLog {
+  id: string;
+  createdAt: string;
+  description: string;
+  status?: string;
+}
+
+interface AttendanceOverviewStats {
+  totalStudents?: number;
+  attendanceRate?: number;
+  presentCount?: number;
+  absentCount?: number;
+  lateCount?: number;
+}
 
 interface StudentRosterItem {
   studentId: string;
@@ -25,30 +75,28 @@ interface StudentRosterItem {
 export default function AdminAttendance() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
-  const { t } = useTerminology();
   const { showToast } = useToast();
 
   // Modular Tenancy: Boarding toggle check
-  const schoolModules = (user as any)?.school?.subscription?.modules || {};
+  const schoolModules = (user?.school?.subscription?.modules || {}) as Record<string, boolean>;
   const isBoardingEnabled = schoolModules.boarding !== false;
 
   const currentTab = (searchParams.get('tab') as AttendanceTab) || 'daily-roll-call';
 
   // State
-  const [classes, setClasses] = useState<any[]>([]);
-  const [hostels, setHostels] = useState<any[]>([]);
+  const [classes, setClasses] = useState<ClassOption[]>([]);
+  const [hostels, setHostels] = useState<HostelOption[]>([]);
   const [selectedClass, setSelectedClass] = useState<string>('');
   const [selectedHostel, setSelectedHostel] = useState<string>('');
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().slice(0, 10));
   const [selectedPeriod, setSelectedPeriod] = useState<string>('Homeroom');
   const [boardingTimeSlot, setBoardingTimeSlot] = useState<string>('18:00');
-  
+
   // Daily & Period roster
   const [roster, setRoster] = useState<StudentRosterItem[]>([]);
   const [loadingRoster, setLoadingRoster] = useState(false);
   const [savingSession, setSavingSession] = useState(false);
-  const [sessionSubmitted, setSessionSubmitted] = useState(false);
-  const [lastSaveSummary, setLastSaveSummary] = useState<any | null>(null);
+  const [lastSaveSummary, setLastSaveSummary] = useState<SaveSummary | null>(null);
 
   // Absentee Report State
   const [startDate, setStartDate] = useState<string>(
@@ -56,21 +104,114 @@ export default function AdminAttendance() {
   );
   const [endDate, setEndDate] = useState<string>(new Date().toISOString().slice(0, 10));
   const [threshold, setThreshold] = useState<number>(80);
-  const [absenteeReport, setAbsenteeReport] = useState<any | null>(null);
+  const [absenteeReport, setAbsenteeReport] = useState<AbsenteeReport | null>(null);
   const [loadingReport, setLoadingReport] = useState(false);
 
   // SMS Log State
-  const [smsLogs, setSmsLogs] = useState<any[]>([]);
+  const [smsLogs, setSmsLogs] = useState<AttendanceSmsLog[]>([]);
   const [loadingSms, setLoadingSms] = useState(false);
 
   // Stats State
-  const [overviewStats, setOverviewStats] = useState<any | null>(null);
+  const [overviewStats, setOverviewStats] = useState<AttendanceOverviewStats | null>(null);
 
   // Handle Tab Switch
   const handleTabChange = (tab: AttendanceTab) => {
     if (tab === 'boarding' && !isBoardingEnabled) return;
     setSearchParams({ tab });
   };
+
+  const fetchClasses = useCallback(async () => {
+    try {
+      const res = await api.get('/api/classes');
+      const list: ClassOption[] = res.data?.data || res.data || [];
+      setClasses(list);
+      if (list.length > 0) {
+        setSelectedClass((prev) => prev || list[0].id);
+      }
+    } catch (err) {
+      console.error('Failed to load classes:', err);
+    }
+  }, []);
+
+  const fetchHostels = useCallback(async () => {
+    try {
+      const res = await api.get('/api/ancillary/hostels');
+      const list: HostelOption[] = res.data || [];
+      setHostels(list);
+      if (list.length > 0) {
+        setSelectedHostel((prev) => prev || list[0].id);
+      }
+    } catch (err) {
+      console.error('Failed to load hostels:', err);
+    }
+  }, []);
+
+  const fetchOverviewStats = useCallback(async () => {
+    try {
+      const res = await api.get(`/api/attendance/stats?date=${selectedDate}`);
+      setOverviewStats(res.data);
+    } catch (err) {
+      console.error('Failed to load stats:', err);
+    }
+  }, [selectedDate]);
+
+  const fetchSession = useCallback(async (type: string, classId: string, date: string, period: string) => {
+    if (!classId) return;
+    setLoadingRoster(true);
+    try {
+      const res = await api.get(`/api/attendance/sessions?type=${type}&classId=${classId}&date=${date}&period=${period}`);
+      const sessionData = res.data?.session;
+      if (sessionData) {
+        setRoster(sessionData.records || []);
+      }
+    } catch (err) {
+      console.error('Failed to load session:', err);
+      showToast('Failed to load attendance session', 'error');
+    } finally {
+      setLoadingRoster(false);
+    }
+  }, [showToast]);
+
+  const fetchBoardingSession = useCallback(async () => {
+    setLoadingRoster(true);
+    try {
+      const hostelParam = selectedHostel ? `&hostelId=${selectedHostel}` : '';
+      const periodParam = `Boarding_${boardingTimeSlot.replace(':', '_')}${selectedHostel ? `_${selectedHostel}` : ''}`;
+      const res = await api.get(`/api/attendance/sessions?type=boarding&date=${selectedDate}&period=${periodParam}${hostelParam}`);
+      const sessionData = res.data?.session;
+      if (sessionData) {
+        setRoster(sessionData.records || []);
+      }
+    } catch (err) {
+      console.error('Failed to load boarding session:', err);
+    } finally {
+      setLoadingRoster(false);
+    }
+  }, [selectedHostel, boardingTimeSlot, selectedDate]);
+
+  const fetchAbsenteeReport = useCallback(async () => {
+    setLoadingReport(true);
+    try {
+      const res = await api.get(`/api/attendance/absentee-report?startDate=${startDate}&endDate=${endDate}&threshold=${threshold}${selectedClass ? `&classId=${selectedClass}` : ''}`);
+      setAbsenteeReport(res.data);
+    } catch (err) {
+      console.error('Failed to load absentee report:', err);
+    } finally {
+      setLoadingReport(false);
+    }
+  }, [startDate, endDate, threshold, selectedClass]);
+
+  const fetchSmsLogs = useCallback(async () => {
+    setLoadingSms(true);
+    try {
+      const res = await api.get('/api/attendance/sms-log');
+      setSmsLogs(res.data || []);
+    } catch (err) {
+      console.error('Failed to load SMS logs:', err);
+    } finally {
+      setLoadingSms(false);
+    }
+  }, []);
 
   // Initial Fetch of Classes & Hostels
   useEffect(() => {
@@ -79,7 +220,7 @@ export default function AdminAttendance() {
       fetchHostels();
     }
     fetchOverviewStats();
-  }, [isBoardingEnabled]);
+  }, [isBoardingEnabled, fetchClasses, fetchHostels, fetchOverviewStats]);
 
   // Load Tab-specific data
   useEffect(() => {
@@ -94,102 +235,19 @@ export default function AdminAttendance() {
     } else if (currentTab === 'sms-log') {
       fetchSmsLogs();
     }
-  }, [currentTab, selectedClass, selectedDate, selectedPeriod, boardingTimeSlot, selectedHostel]);
-
-  const fetchClasses = async () => {
-    try {
-      const res = await api.get('/api/classes');
-      const list = res.data?.data || res.data || [];
-      setClasses(list);
-      if (list.length > 0 && !selectedClass) {
-        setSelectedClass(list[0].id);
-      }
-    } catch (err) {
-      console.error('Failed to load classes:', err);
-    }
-  };
-
-  const fetchHostels = async () => {
-    try {
-      const res = await api.get('/api/ancillary/hostels');
-      const list = res.data || [];
-      setHostels(list);
-      if (list.length > 0 && !selectedHostel) {
-        setSelectedHostel(list[0].id);
-      }
-    } catch (err) {
-      console.error('Failed to load hostels:', err);
-    }
-  };
-
-  const fetchOverviewStats = async () => {
-    try {
-      const res = await api.get(`/api/attendance/stats?date=${selectedDate}`);
-      setOverviewStats(res.data);
-    } catch (err) {
-      console.error('Failed to load stats:', err);
-    }
-  };
-
-  const fetchSession = async (type: string, classId: string, date: string, period: string) => {
-    if (!classId) return;
-    setLoadingRoster(true);
-    try {
-      const res = await api.get(`/api/attendance/sessions?type=${type}&classId=${classId}&date=${date}&period=${period}`);
-      const sessionData = res.data?.session;
-      if (sessionData) {
-        setSessionSubmitted(sessionData.submitted || false);
-        setRoster(sessionData.records || []);
-      }
-    } catch (err) {
-      console.error('Failed to load session:', err);
-      showToast('Failed to load attendance session', 'error');
-    } finally {
-      setLoadingRoster(false);
-    }
-  };
-
-  const fetchBoardingSession = async () => {
-    setLoadingRoster(true);
-    try {
-      const hostelParam = selectedHostel ? `&hostelId=${selectedHostel}` : '';
-      const periodParam = `Boarding_${boardingTimeSlot.replace(':', '_')}${selectedHostel ? `_${selectedHostel}` : ''}`;
-      const res = await api.get(`/api/attendance/sessions?type=boarding&date=${selectedDate}&period=${periodParam}${hostelParam}`);
-      const sessionData = res.data?.session;
-      if (sessionData) {
-        setSessionSubmitted(sessionData.submitted || false);
-        setRoster(sessionData.records || []);
-      }
-    } catch (err) {
-      console.error('Failed to load boarding session:', err);
-    } finally {
-      setLoadingRoster(false);
-    }
-  };
-
-  const fetchAbsenteeReport = async () => {
-    setLoadingReport(true);
-    try {
-      const res = await api.get(`/api/attendance/absentee-report?startDate=${startDate}&endDate=${endDate}&threshold=${threshold}${selectedClass ? `&classId=${selectedClass}` : ''}`);
-      setAbsenteeReport(res.data);
-    } catch (err) {
-      console.error('Failed to load absentee report:', err);
-    } finally {
-      setLoadingReport(false);
-    }
-  };
-
-  const fetchSmsLogs = async () => {
-    setLoadingSms(true);
-    try {
-      const res = await api.get('/api/attendance/sms-log');
-      setSmsLogs(res.data || []);
-    } catch (err) {
-      console.error('Failed to load SMS logs:', err);
-    } finally {
-      setLoadingSms(false);
-    }
-  };
+  }, [
+    currentTab,
+    selectedClass,
+    selectedDate,
+    selectedPeriod,
+    boardingTimeSlot,
+    selectedHostel,
+    isBoardingEnabled,
+    fetchSession,
+    fetchBoardingSession,
+    fetchAbsenteeReport,
+    fetchSmsLogs,
+  ]);
 
   // Status Change for a Student
   const handleStatusChange = (studentId: string, status: string) => {
@@ -221,8 +279,8 @@ export default function AdminAttendance() {
         type === 'boarding'
           ? `Boarding_${boardingTimeSlot.replace(':', '_')}${selectedHostel ? `_${selectedHostel}` : ''}`
           : type === 'period'
-          ? selectedPeriod
-          : 'Homeroom';
+            ? selectedPeriod
+            : 'Homeroom';
 
       const payload = {
         date: selectedDate,
@@ -238,12 +296,11 @@ export default function AdminAttendance() {
 
       const res = await api.post('/api/attendance/sessions/save', payload);
       setLastSaveSummary(res.data);
-      setSessionSubmitted(true);
-      showToast('Attendance session successfully recorded and posted!', 'success');
+      showToast('Attendance session recorded.', 'success');
       fetchOverviewStats();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to save attendance session:', err);
-      showToast(err.response?.data?.error || 'Failed to save attendance session', 'error');
+      showToast(getFriendlyApiError(err, 'Failed to save attendance session.'), 'error');
     } finally {
       setSavingSession(false);
     }
@@ -308,7 +365,7 @@ export default function AdminAttendance() {
       )}
 
       {/* Canonical Navigation Tabs */}
-      <div style={{ display: 'flex', gap: 8, borderBottom: '2px solid #e2e8f0', marginBottom: 24, overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: 8, flexWrap: 'nowrap' }}>
+      <div style={{ display: 'flex', gap: 8, borderBottom: '2px solid #e2e8f0', marginBottom: 24, overflowX: 'auto', paddingBottom: 8, flexWrap: 'nowrap' }}>
         <button
           onClick={() => handleTabChange('daily-roll-call')}
           className={currentTab === 'daily-roll-call' ? 'portal-btn-primary' : 'portal-btn-ghost'} style={{ padding: '9px 14px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', fontSize: '0.88rem', flexShrink: 0 }}
@@ -803,7 +860,7 @@ export default function AdminAttendance() {
                     </tr>
                   </thead>
                   <tbody>
-                    {(absenteeReport.students || []).map((s: any) => (
+                    {(absenteeReport.students || []).map((s: AbsenteeStudent) => (
                       <tr key={s.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
                         <td style={{ padding: '12px 16px' }}>
                           <div style={{ fontWeight: 700 }}>{s.name}</div>
@@ -935,6 +992,7 @@ export default function AdminAttendance() {
                 <Link
                   to="/gate"
                   target="_blank"
+                  rel="noopener noreferrer"
                   className="portal-btn-primary"
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 8, textDecoration: 'none', padding: '10px 18px', borderRadius: 8, fontWeight: 700, fontSize: '0.9rem' }}
                 >

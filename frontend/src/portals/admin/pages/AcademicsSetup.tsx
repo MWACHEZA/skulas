@@ -4,15 +4,18 @@ import AdminSubjects from './Subjects';
 import AdminClasses from './Classes';
 import GradingSettingsPage from '../../shared/pages/GradingSettingsPage';
 import AcademicCalendarPage from './AcademicCalendarPage';
-import EnrolmentsManagerPage from './EnrolmentsManagerPage';
 import StudentLifecyclePage from './StudentLifecyclePage';
+import AdminDepartments from './Departments';
 import '../../../styles/portal.css';
 
-type SetupTab = 'subjects' | 'classes' | 'enrolments' | 'lifecycle' | 'grading' | 'academic-year';
+type SetupTab = 'subjects' | 'classes' | 'departments' | 'lifecycle' | 'grading' | 'academic-year';
+
+const VALID_TABS: SetupTab[] = ['subjects', 'classes', 'departments', 'lifecycle', 'grading', 'academic-year'];
 
 export default function AcademicsSetup() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = (searchParams.get('tab') as SetupTab) || 'subjects';
+  const requestedTab = searchParams.get('tab') as SetupTab | null;
+  const activeTab: SetupTab = requestedTab && VALID_TABS.includes(requestedTab) ? requestedTab : 'subjects';
 
   const handleTabChange = (tab: SetupTab) => {
     setSearchParams({ tab });
@@ -50,7 +53,7 @@ export default function AcademicsSetup() {
           Academic Structure &amp; Setup
         </h1>
         <p style={{ margin: 0, fontSize: '0.92rem', color: '#94a3b8' }}>
-          Configure institutional curricula: subjects, classes, student enrolments, transfers &amp; promotions, grading scales, and flexible academic calendars.
+          Configure institutional curricula: subjects, classes, academic departments, transfers &amp; promotions, grading scales, and flexible academic calendars.
         </p>
       </div>
 
@@ -68,7 +71,7 @@ export default function AcademicsSetup() {
         {[
           { id: 'subjects', label: 'Subjects Catalogue', icon: 'fas fa-book-open' },
           { id: 'classes', label: 'Classes & Sections', icon: 'fas fa-chalkboard' },
-          { id: 'enrolments', label: 'Enrolments & Modules', icon: 'fas fa-user-graduate' },
+          { id: 'departments', label: 'Academic Departments', icon: 'fas fa-sitemap' },
           { id: 'lifecycle', label: 'Transfers & Promotions', icon: 'fas fa-exchange-alt' },
           { id: 'grading', label: 'Grading Scales', icon: 'fas fa-sliders-h' },
           { id: 'academic-year', label: 'Academic Calendar & Years', icon: 'fas fa-calendar-alt' }
@@ -106,7 +109,7 @@ export default function AcademicsSetup() {
       <div>
         {activeTab === 'subjects' && <AdminSubjects />}
         {activeTab === 'classes' && <AdminClasses />}
-        {activeTab === 'enrolments' && <EnrolmentsManagerPage />}
+        {activeTab === 'departments' && <AdminDepartments />}
         {activeTab === 'lifecycle' && <StudentLifecyclePage />}
         {activeTab === 'grading' && <GradingSettingsPage />}
         {activeTab === 'academic-year' && <AcademicCalendarPage />}

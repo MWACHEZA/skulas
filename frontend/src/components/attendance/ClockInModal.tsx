@@ -1,4 +1,4 @@
-import React, { useRef, useState, useCallback } from 'react';
+import React, { useRef, useState, useCallback, useEffect } from 'react';
 import Webcam from 'react-webcam';
 import api from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
@@ -18,6 +18,17 @@ export default function ClockInModal({ onClose, onSuccess, action, isMandatory =
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [cameraError, setCameraError] = useState(false);
+
+  // Security & privacy: stop all active camera MediaStream tracks when modal unmounts
+  useEffect(() => {
+    const camNode = webcamRef;
+    return () => {
+      const stream = (camNode.current?.video?.srcObject as MediaStream | null) || camNode.current?.stream || null;
+      if (stream && typeof stream.getTracks === 'function') {
+        stream.getTracks().forEach((track) => track.stop());
+      }
+    };
+  }, []);
 
   const handleCapture = useCallback(() => {
     if (webcamRef.current) {

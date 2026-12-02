@@ -14,7 +14,7 @@ const ensureDir = (dir: string) => {
 // Base config for allowed types
 const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
     const allowedTypes = [
-        'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml',
+        'image/jpeg', 'image/png', 'image/webp', 'image/gif',
         'image/x-icon', 'image/vnd.microsoft.icon', 'image/ico',
         'application/pdf', 
         'application/msword', 
@@ -26,7 +26,7 @@ const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCa
     if (allowedTypes.includes(file.mimetype)) {
         cb(null, true);
     } else {
-        cb(new Error('Invalid file type. Only Images and Documents (PDF, DOC, DOCX, XLS, PPT, TXT) are allowed.') as any);
+        cb(new Error('Invalid file type. Only safe Images (JPG, PNG, WEBP, GIF, ICO) and Documents (PDF, DOC, DOCX, XLSX, PPTX, TXT) are allowed.') as any);
     }
 };
 
@@ -80,7 +80,6 @@ const createStorage = (entityType: 'staff' | 'students' | 'general' | 'library' 
                 'image/png': '.png',
                 'image/webp': '.webp',
                 'image/gif': '.gif',
-                'image/svg+xml': '.svg',
                 'image/x-icon': '.ico',
                 'image/vnd.microsoft.icon': '.ico',
                 'image/ico': '.ico',

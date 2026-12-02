@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { PaginatedTable } from '../../../components/shared/Pagination';
-import api from '../../../lib/api';
+import api, { getFriendlyApiError } from '../../../lib/api';
 import { useTerminology } from '../../../hooks/useTerminology';
+import { useToast } from '../../../context/ToastContext';
 
 interface SDCMeeting {
   id: string;
@@ -13,6 +14,7 @@ interface SDCMeeting {
 
 export default function SDCMinutes() {
   const { t } = useTerminology();
+  const { showToast } = useToast();
   const [meetings, setMeetings] = useState<SDCMeeting[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -47,8 +49,9 @@ export default function SDCMinutes() {
       document.body.appendChild(link);
       link.click();
       link.remove();
-    } catch {
-      alert('Could not download document.');
+      window.URL.revokeObjectURL(url);
+    } catch (err: unknown) {
+      showToast(getFriendlyApiError(err, 'Could not download document.'), 'error');
     }
   };
 
@@ -64,61 +67,61 @@ export default function SDCMinutes() {
           <h2><i className="fas fa-file-invoice" style={{ marginRight: 8, color: 'var(--school-primary, #0056b3)' }}></i>Governance Archive</h2>
         </div>
         <div className="portal-card-body" style={{ padding: 0 }}>
-          <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-            <PaginatedTable className="portal-table" style={{ minWidth: 520 }}>
-              <thead>
-                <tr>
-                  <th>Meeting Date</th>
-                  <th>Title / Agenda</th>
-                  <th>Status</th>
-                  <th>Attachments</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr><td colSpan={5} style={{ textAlign: 'center', padding: 30 }}>Loading minutes...</td></tr>
-                ) : meetings.length === 0 ? (
-                  <tr><td colSpan={5} style={{ textAlign: 'center', padding: 30 }}>No meeting minutes found.</td></tr>
-                ) : meetings.map((m) => (
-                  <tr key={m.id}>
-                    <td style={{ fontWeight: 600 }}>{new Date(m.date).toLocaleDateString()}</td>
-                    <td>{m.title}</td>
-                    <td>
-                      <span className={`portal-badge ${m.status === 'Approved' ? 'success' : m.status === 'Archived' ? 'neutral' : 'info'}`}>
-                        {m.status}
-                      </span>
-                    </td>
-                    <td>
-                      {m.documentUrl ? (
-                        <span>
-                          <i className="fas fa-file-pdf" style={{ marginRight: 6, color: 'var(--portal-danger)' }}></i>
-                          {m.title.replace(/\s+/g, '_')}_Minutes.pdf
-                        </span>
-                      ) : (
-                        <span style={{ color: '#a0aec0', fontSize: '0.85rem' }}>No Attachment</span>
-                      )}
-                    </td>
-                    <td>
-                      {m.documentUrl ? (
-                        <button 
-                          className="portal-btn-secondary" 
-                          style={{ padding: '6px 12px' }}
-                          onClick={() => handleDownloadFile(m.documentUrl!, `${m.title.replace(/\s+/g, '_')}_Minutes.pdf`)}
-                        >
-                          Download
-                        </button>
-                      ) : (
-                        <span style={{ color: '#a0aec0', fontSize: '0.85rem' }}>N/A</span>
-                      )}
-                    </td>
+            <div style={{ overflowX: 'auto' }}>
+              <PaginatedTable className="portal-table" style={{ minWidth: 520 }}>
+                <thead>
+                  <tr>
+                    <th>Meeting Date</th>
+                    <th>Title / Agenda</th>
+                    <th>Status</th>
+                    <th>Attachments</th>
+                    <th>Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </PaginatedTable>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr><td colSpan={5} style={{ textAlign: 'center', padding: 30 }}>Loading minutes...</td></tr>
+                  ) : meetings.length === 0 ? (
+                    <tr><td colSpan={5} style={{ textAlign: 'center', padding: 30 }}>No meeting minutes found.</td></tr>
+                  ) : meetings.map((m) => (
+                    <tr key={m.id}>
+                      <td style={{ fontWeight: 600 }}>{new Date(m.date).toLocaleDateString()}</td>
+                      <td>{m.title}</td>
+                      <td>
+                        <span className={`portal-badge ${m.status === 'Approved' ? 'success' : m.status === 'Archived' ? 'neutral' : 'info'}`}>
+                          {m.status}
+                        </span>
+                      </td>
+                      <td>
+                        {m.documentUrl ? (
+                          <span>
+                            <i className="fas fa-file-pdf" style={{ marginRight: 6, color: 'var(--portal-danger)' }}></i>
+                            {m.title.replace(/\s+/g, '_')}_Minutes.pdf
+                          </span>
+                        ) : (
+                          <span style={{ color: '#a0aec0', fontSize: '0.85rem' }}>No Attachment</span>
+                        )}
+                      </td>
+                      <td>
+                        {m.documentUrl ? (
+                          <button
+                            className="portal-btn-secondary"
+                            style={{ padding: '6px 12px' }}
+                            onClick={() => handleDownloadFile(m.documentUrl!, `${m.title.replace(/\s+/g, '_')}_Minutes.pdf`)}
+                          >
+                            Download
+                          </button>
+                        ) : (
+                          <span style={{ color: '#a0aec0', fontSize: '0.85rem' }}>N/A</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </PaginatedTable>
+            </div>
           </div>
         </div>
-      </div>
-    </>
-  );
+      </>
+      );
 }

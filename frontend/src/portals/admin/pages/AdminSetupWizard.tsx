@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../context/ToastContext';
-import * as XLSX from 'xlsx';
 import '../../../styles/portal.css';
 
 interface SetupStep {
@@ -253,61 +252,102 @@ export default function AdminSetupWizard() {
     }
   };
 
-  const downloadTeacherTemplate = () => {
-    const templateData = [
-      { 'Full Name': 'Mr. John Moyo', 'Email': 'j.moyo@school.ac.zw', 'Phone': '+263771234567', 'National ID': '63-123456-A-75', 'Specialization': 'Mathematics', 'Gender': 'Male' },
-      { 'Full Name': 'Mrs. Sarah Ncube', 'Email': 's.ncube@school.ac.zw', 'Phone': '+263772345678', 'National ID': '08-654321-B-80', 'Specialization': 'English Language', 'Gender': 'Female' },
-      { 'Full Name': 'Mr. Tendai Sibanda', 'Email': 't.sibanda@school.ac.zw', 'Phone': '+263773456789', 'National ID': '29-987654-C-82', 'Specialization': 'Agriculture & Science', 'Gender': 'Male' }
+  const downloadTeacherTemplate = async () => {
+    const [ExcelModule, { saveAs }] = await Promise.all([
+      import('exceljs'),
+      import('file-saver'),
+    ]);
+    const ExcelJS = ExcelModule.default || ExcelModule;
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Teachers');
+    ws.columns = [
+      { header: 'Full Name', key: 'fullName', width: 24 },
+      { header: 'Email', key: 'email', width: 28 },
+      { header: 'Phone', key: 'phone', width: 18 },
+      { header: 'National ID', key: 'nationalId', width: 20 },
+      { header: 'Specialization', key: 'specialization', width: 24 },
+      { header: 'Gender', key: 'gender', width: 12 },
     ];
-    const ws = XLSX.utils.json_to_sheet(templateData);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Teachers');
-    XLSX.writeFile(wb, 'Faculty_Import_Template.xlsx');
+    ws.addRows([
+      { fullName: 'Mr. John Moyo', email: 'j.moyo@school.ac.zw', phone: '+263771234567', nationalId: '63-123456-A-75', specialization: 'Mathematics', gender: 'Male' },
+      { fullName: 'Mrs. Sarah Ncube', email: 's.ncube@school.ac.zw', phone: '+263772345678', nationalId: '08-654321-B-80', specialization: 'English Language', gender: 'Female' },
+      { fullName: 'Mr. Tendai Sibanda', email: 't.sibanda@school.ac.zw', phone: '+263773456789', nationalId: '29-987654-C-82', specialization: 'Agriculture & Science', gender: 'Male' },
+    ]);
+    const buf = await wb.xlsx.writeBuffer();
+    saveAs(
+      new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+      'Faculty_Import_Template.xlsx'
+    );
   };
 
-  const handleTeacherFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleTeacherFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      try {
-        const bstr = evt.target?.result;
-        const wb = XLSX.read(bstr, { type: 'binary' });
-        const wsname = wb.SheetNames[0];
-        const ws = wb.Sheets[wsname];
-        const data = XLSX.utils.sheet_to_json<any>(ws);
+    if (!file.name.toLowerCase().endsWith('.xlsx')) {
+      showToast('Please upload a valid .xlsx Excel workbook matching the template.', 'error');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('Spreadsheet exceeds the 5 MB upload limit.', 'error');
+      return;
+    }
 
-        const errors: string[] = [];
-        const validTeachers: any[] = [];
+    try {
+      const ExcelModule = await import('exceljs');
+      const ExcelJS = ExcelModule.default || ExcelModule;
+      const wb = new ExcelJS.Workbook();
+      const buffer = await file.arrayBuffer();
+      await wb.xlsx.load(buffer);
 
-        data.forEach((row, idx) => {
-          const name = row['Full Name'] || row['Name'];
-          const email = row['Email'];
-          if (!name) {
-            errors.push(`Row ${idx + 2}: Full Name is missing.`);
-          } else if (!email || !email.includes('@')) {
-            errors.push(`Row ${idx + 2} (${name}): Valid email is required.`);
-          } else {
-            validTeachers.push({
-              name,
-              email,
-              phone: row['Phone'] || '',
-              specialization: row['Specialization'] || 'General Teacher'
-            });
-          }
-        });
-
-        setUploadErrors(errors);
-        setUploadedTeachers(validTeachers);
-        if (validTeachers.length > 0) {
-          showToast(`${validTeachers.length} teacher(s) verified from file`, 'success');
-        }
-      } catch (err) {
-        showToast('Error reading Excel spreadsheet. Ensure format matches the template.', 'error');
+      const ws = wb.worksheets[0];
+      if (!ws) {
+        showToast('Workbook contains no worksheets.', 'error');
+        return;
       }
-    };
-    reader.readAsBinaryString(file);
+
+      const headers: string[] = [];
+      ws.getRow(1).eachCell((cell, colNumber) => {
+        headers[colNumber] = String(cell.text || cell.value || '').trim();
+      });
+
+      const errors: string[] = [];
+      const validTeachers: Array<{ name: string; email: string; phone: string; specialization: string }> = [];
+      const maxRows = Math.min(ws.rowCount, 2001);
+
+      for (let r = 2; r <= maxRows; r++) {
+        const row = ws.getRow(r);
+        const record: Record<string, string> = {};
+        row.eachCell((cell, colNumber) => {
+          const key = headers[colNumber];
+          if (key) record[key] = String(cell.text || cell.value || '').trim();
+        });
+        if (Object.values(record).every((v) => !v)) continue;
+
+        const name = record['Full Name'] || record['Name'] || '';
+        const email = record['Email'] || '';
+        if (!name) {
+          errors.push(`Row ${r}: Full Name is missing.`);
+        } else if (!email || !email.includes('@')) {
+          errors.push(`Row ${r} (${name}): Valid email is required.`);
+        } else {
+          validTeachers.push({
+            name,
+            email,
+            phone: record['Phone'] || '',
+            specialization: record['Specialization'] || 'General Teacher',
+          });
+        }
+      }
+
+      setUploadErrors(errors);
+      setUploadedTeachers(validTeachers);
+      if (validTeachers.length > 0) {
+        showToast(`${validTeachers.length} teacher(s) verified from file`, 'success');
+      }
+    } catch {
+      showToast('Error reading Excel spreadsheet. Ensure format matches the .xlsx template.', 'error');
+    }
   };
 
   if (fetchingStatus) {

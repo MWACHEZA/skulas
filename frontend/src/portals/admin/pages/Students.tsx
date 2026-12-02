@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import api from '../../../lib/api';
+import api, { getFriendlyApiError } from '../../../lib/api';
 import ManagementDetailPanel from '../../../components/shared/ManagementDetailPanel';
 import UserEditModal from '../../../components/shared/UserEditModal';
 import AdminUserCreateModal from '../../../components/shared/AdminUserCreateModal';
@@ -8,6 +8,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { getAvatarUrl, formatCurrency, parseCleanBadges } from '../../../utils/formatters';
 import { SearchInput, FilterBar, ExportButton, DataImportModal, Pagination, SkeletonLoader, PaginatedTable } from '../../../components/shared';
+import { ConfirmDialog } from '../../../components/ui';
 import type { ExportColumn } from '../../../utils/exportService';
 import '../../../styles/portal.css';
 
@@ -54,7 +55,7 @@ export default function AdminStudents() {
   const [loadingParentLinks, setLoadingParentLinks] = useState(false);
   
   const { user: currentUser } = useAuth();
-  const { showToast, toastConfirm } = useToast();
+  const { showToast } = useToast();
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -168,27 +169,57 @@ export default function AdminStudents() {
     }
   };
 
-  const handleDelete = async (user: any) => {
-    const confirmed = toastConfirm ? await toastConfirm(`Are you sure you want to permanently delete ${user.name}? This action cannot be undone.`) : window.confirm(`Are you sure you want to permanently delete ${user.name}?`);
-    if (!confirmed) return;
-    try {
-      await api.delete(`/api/students/${user.id}`);
-      showToast('Student record deleted successfully', 'success');
-      fetchStudents();
-    } catch {
-      showToast('Failed to delete student', 'error');
-    }
+  const [studentConfirm, setStudentConfirm] = useState<{
+    type: 'delete' | 'reset-password';
+    id: string;
+    userId: string;
+    name: string;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+
+  const handleDelete = (studentRow: { id: string; userId?: string; user?: { id?: string }; name?: string }) => {
+    setStudentConfirm({
+      type: 'delete',
+      id: studentRow.id,
+      userId: studentRow.userId || studentRow.user?.id || studentRow.id,
+      name: studentRow.name || 'Student',
+    });
   };
 
-  const handleResetPassword = async (user: any) => {
-    const userId = user.userId || user.user?.id || user.id;
-    const confirmed = toastConfirm ? await toastConfirm(`Reset password for ${user.name} to default "Password"?`) : window.confirm(`Reset password for ${user.name} to default "Password"?`);
-    if (!confirmed) return;
+  const handleResetPassword = (studentRow: { id: string; userId?: string; user?: { id?: string }; name?: string }) => {
+    setStudentConfirm({
+      type: 'reset-password',
+      id: studentRow.id,
+      userId: studentRow.userId || studentRow.user?.id || studentRow.id,
+      name: studentRow.name || 'Student',
+    });
+  };
+
+  const executeStudentConfirm = async (reason?: string) => {
+    if (!studentConfirm || confirmBusy) return;
+    setConfirmBusy(true);
     try {
-      await api.post(`/api/users/${userId}/reset-password`);
-      showToast('Password reset successfully', 'success');
-    } catch {
-      showToast('Failed to reset password', 'error');
+      if (studentConfirm.type === 'delete') {
+        await api.delete(`/api/students/${studentConfirm.id}`, {
+          data: reason ? { reason } : undefined,
+        });
+        showToast('Student record deleted.', 'success');
+        fetchStudents();
+      } else {
+        await api.post(`/api/users/${studentConfirm.userId}/reset-password`);
+        showToast('Password reset. Student must set a new password on next sign-in.', 'success');
+      }
+      setStudentConfirm(null);
+    } catch (err: unknown) {
+      showToast(
+        getFriendlyApiError(
+          err,
+          studentConfirm.type === 'delete' ? 'Failed to delete student.' : 'Failed to reset password.'
+        ),
+        'error'
+      );
+    } finally {
+      setConfirmBusy(false);
     }
   };
 
@@ -1125,6 +1156,25 @@ export default function AdminStudents() {
         importUrl="/api/students/import"
         templateFilename="student_import_template.xlsx"
         entityName="students"
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(studentConfirm)}
+        onClose={() => setStudentConfirm(null)}
+        onConfirm={executeStudentConfirm}
+        title={studentConfirm?.type === 'delete' ? 'Delete student record' : 'Reset student password'}
+        recordName={studentConfirm?.name || ''}
+        consequence={
+          studentConfirm?.type === 'delete'
+            ? 'Permanently removes this student record and revokes portal access. This action cannot be undone.'
+            : 'Resets this student account to a temporary default password and requires a password change on next sign-in.'
+        }
+        confirmLabel={studentConfirm?.type === 'delete' ? 'Delete student' : 'Reset password'}
+        variant={studentConfirm?.type === 'delete' ? 'danger' : 'primary'}
+        requireReason={studentConfirm?.type === 'delete'}
+        reasonLabel="Audit reason for deletion"
+        reasonPlaceholder="Explain why this student record is being deleted..."
+        loading={confirmBusy}
       />
     </>
   );

@@ -2258,49 +2258,89 @@ router.post('/defaulters/broadcast-sms', requireAuth, requireRole('BURSAR', 'SCH
       return res.status(400).json({ error: 'Please provide at least one defaulter account' });
     }
 
-    // Match students in database by id or studentId
-    const matchedStudents = await prisma.student.findMany({
-      where: {
-        schoolId,
-        OR: [
-          { id: { in: requestedIds } },
-          { studentId: { in: requestedIds } }
-        ]
-      },
-      include: {
-        parents: {
-          include: { parent: true }
+    const [school, matchedStudents] = await Promise.all([
+      prisma.school.findUnique({ where: { id: schoolId }, select: { name: true, type: true, schoolType: true } }),
+      prisma.student.findMany({
+        where: {
+          schoolId,
+          OR: [
+            { id: { in: requestedIds } },
+            { studentId: { in: requestedIds } }
+          ]
+        },
+        include: {
+          class: { select: { name: true } },
+          user: { select: { email: true, phone: true } },
+          parents: {
+            include: { parent: { include: { user: { select: { name: true, email: true, phone: true } } } } }
+          }
         }
-      }
-    });
+      })
+    ]);
+
+    const schoolName = school?.name || 'School';
+    const rawSchoolType = `${school?.schoolType || ''} ${school?.type || ''}`.toLowerCase();
+    const isTertiary =
+      rawSchoolType.includes('tertiary') ||
+      rawSchoolType.includes('university') ||
+      rawSchoolType.includes('college') ||
+      rawSchoolType.includes('short course');
 
     let dispatchedCount = 0;
+    let skippedNoContact = 0;
+    const channelTotals = { email: 0, whatsapp: 0, sms: 0 };
 
     for (const student of matchedStudents) {
-      const parentPhone = student.parents?.[0]?.parent?.phone || student.phone;
-      const amountNote = defaultersList?.find((d: any) => d.studentId === student.studentId || d.studentId === student.id)?.balance;
-      const amountText = amountNote ? ` of $${amountNote}` : '';
+      const primaryParent = student.parents?.[0]?.parent;
+      // Tertiary: students are adults -> send directly to student only.
+      // ECD / Primary / Secondary: send strictly to linked Parent/Guardian only (never to minors).
+      const recipientName = isTertiary ? student.name : (primaryParent?.user?.name || 'Parent/Guardian');
+      const recipientPhone = isTertiary
+        ? (student.phone || student.user?.phone || null)
+        : (primaryParent?.phone || primaryParent?.user?.phone || null);
+      const recipientEmail = isTertiary
+        ? (student.email || student.user?.email || null)
+        : (primaryParent?.user?.email || null);
+
+      if (!recipientEmail && !recipientPhone) {
+        skippedNoContact++;
+        continue;
+      }
+
+      const className = student.class?.name || 'Enrolled';
+      const amountVal = defaultersList?.find((d: any) => d.studentId === student.studentId || d.studentId === student.id)?.balance;
+      const amountFormatted = amountVal !== undefined && amountVal !== null ? Number(amountVal).toFixed(2) : 'overdue';
+      const dueDateLabel = new Date().toLocaleDateString();
 
       try {
-        await NotificationService.enqueue({
-          type: 'SMS',
+        const resChannels = await NotificationService.dispatchWithCostLadder({
           schoolId,
           senderId: req.user!.id,
           studentId: student.id,
-          recipientPhone: parentPhone || undefined,
-          template: 'fee_reminder',
-          payload: {
-            studentName: student.name,
-            studentId: student.id,
-            message: customMessage || `Dear Parent, please be reminded that outstanding school fees${amountText} for ${student.name} are overdue. Kindly settle promptly with the Bursar's Office.`
-          }
+          recipientEmail,
+          recipientPhone,
+          whatsappOptIn: true,
+          emailSubject: `${schoolName} - Fee Reminder & Letter of Demand for ${student.name}`,
+          emailBody: customMessage || `Dear ${recipientName},\n\nThis is a reminder that tuition/fees for ${student.name} (${className}) have an outstanding balance of $${amountFormatted}.\n\nPlease find attached the formal Letter of Demand PDF with the fee breakdown. Kindly settle via EcoCash, Bank Transfer, or at the Bursar's Office and view your full statement on the ${isTertiary ? 'Student' : 'Parent'} Portal.\n\n${schoolName}`,
+          emailMeta: {
+            attachLetterOfDemand: true,
+            recipientName,
+            fallbackBalance: amountFormatted
+          },
+          whatsappTemplate: 'fee_reminder',
+          whatsappVariables: [recipientName, student.name, amountFormatted, dueDateLabel, className],
+          smsFallbackText: `${schoolName}: Dear ${recipientName}, ${student.name} balance $${amountFormatted} overdue. View portal or call office.`
         });
+
+        if (resChannels.email) channelTotals.email++;
+        if (resChannels.whatsapp) channelTotals.whatsapp++;
+        if (resChannels.sms) channelTotals.sms++;
 
         await prisma.feeReminderLog.create({
           data: {
             studentId: student.id,
             schoolId,
-            source: 'DEBTORS_AGING_SMS',
+            source: resChannels.whatsapp ? 'DEBTORS_COST_LADDER_WA' : resChannels.email ? 'DEBTORS_COST_LADDER_EMAIL' : 'DEBTORS_AGING_SMS',
             status: 'QUEUED',
             lastAttempt: new Date()
           }
@@ -2308,25 +2348,29 @@ router.post('/defaulters/broadcast-sms', requireAuth, requireRole('BURSAR', 'SCH
 
         dispatchedCount++;
       } catch (enqueueErr) {
-        console.error(`Failed to enqueue SMS for student ${student.id}:`, enqueueErr);
+        console.error(`Failed to dispatch reminder for student ${student.id}:`, enqueueErr);
       }
     }
 
-    await logAction(req, 'BROADCAST_DEBTOR_SMS', 'NotificationQueue', schoolId, {
+    await logAction(req, 'BROADCAST_DEBTOR_REMINDERS', 'NotificationQueue', schoolId, {
       requestedCount: requestedIds.length,
       matchedCount: matchedStudents.length,
-      dispatchedCount
+      dispatchedCount,
+      channelTotals
     });
 
     res.json({
       success: true,
-      dispatchedCount: dispatchedCount || requestedIds.length,
+      dispatchedCount,
+      skippedNoContact,
+      targetAudience: isTertiary ? 'Students (Tertiary)' : 'Parents/Guardians Only',
       totalRequested: requestedIds.length,
-      message: `Enqueued SMS reminders for ${dispatchedCount || requestedIds.length} debtor accounts.`
+      channels: channelTotals,
+      message: `Dispatched to ${isTertiary ? 'Students' : 'Parents'} via Cost Ladder (${channelTotals.email} Email, ${channelTotals.whatsapp} WhatsApp, ${channelTotals.sms} SMS fallback${skippedNoContact > 0 ? `; ${skippedNoContact} skipped with no ${isTertiary ? 'student' : 'parent'} contact` : ''}).`
     });
   } catch (error: any) {
-    console.error('Defaulter SMS broadcast error:', error);
-    res.status(500).json({ error: 'Failed to broadcast SMS reminders' });
+    console.error('Defaulter reminder broadcast error:', error);
+    res.status(500).json({ error: 'Failed to broadcast debtor reminders' });
   }
 });
 

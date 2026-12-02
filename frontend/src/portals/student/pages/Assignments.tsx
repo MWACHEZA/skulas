@@ -150,7 +150,7 @@ export default function StudentAssignments() {
     if (isPDF) {
       return (
         <div className="file-preview-card pdf-preview">
-          <iframe src={fullUrl} title={name} />
+          <iframe src={fullUrl} title={name} sandbox="allow-same-origin" />
           <a href={fullUrl} target="_blank" rel="noopener noreferrer" className="preview-label" title={name}>
             <i className="fas fa-external-link-alt mr-1"></i> {name}
           </a>

@@ -4,6 +4,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { getAvatarUrl } from '../../../utils/formatters';
 import { SkeletonLoader } from '../../../components/shared';
+import { SensitiveField } from '../../../components/ui';
 
 export default function StudentProfile() {
   const { user, refreshUser } = useAuth();
@@ -274,8 +275,27 @@ export default function StudentProfile() {
               <DetailRow label="Registration / Student ID" value={student.studentId || user?.staffId} />
               <DetailRow label="Gender" value={student.gender} />
               <DetailRow label="Date of Birth" value={student.dob ? new Date(student.dob).toLocaleDateString() : 'Not recorded'} />
-              <DetailRow label="Phone Contact" value={student.phone || studentUser.phone || 'None recorded'} />
-              <DetailRow label="Residential Address" value={student.address || 'Day scholar / Institutional hostel'} />
+              <DetailRow
+                label="Phone Contact"
+                value={
+                  <SensitiveField
+                    label="Phone contact"
+                    value={student.phone || studentUser.phone}
+                    emptyFallback="None recorded"
+                  />
+                }
+              />
+              <DetailRow
+                label="Residential Address"
+                value={
+                  <SensitiveField
+                    label="Residential address"
+                    value={student.address}
+                    maskPreviewLength={6}
+                    emptyFallback="Day scholar / Institutional hostel"
+                  />
+                }
+              />
             </div>
           </div>
 
@@ -311,8 +331,14 @@ export default function StudentProfile() {
                     {p.parent?.user?.name || 'Parent Name'}
                   </h4>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.85rem' }}>
-                    <div><i className="fas fa-phone mr-2" style={{ color: '#64748b' }}></i>{p.parent?.user?.phone || 'No phone'}</div>
-                    <div><i className="fas fa-envelope mr-2" style={{ color: '#64748b' }}></i>{p.parent?.user?.email || 'No email'}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <i className="fas fa-phone" style={{ color: '#64748b' }} aria-hidden="true"></i>
+                      <SensitiveField label="Guardian phone" value={p.parent?.user?.phone} emptyFallback="No phone" />
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <i className="fas fa-envelope" style={{ color: '#64748b' }} aria-hidden="true"></i>
+                      <SensitiveField label="Guardian email" value={p.parent?.user?.email} maskPreviewLength={6} emptyFallback="No email" />
+                    </div>
                   </div>
                 </div>
               ))}
@@ -549,7 +575,6 @@ export default function StudentProfile() {
           .student-profile-tabs {
             gap: 6px !important;
             padding-bottom: 8px !important;
-            -webkit-overflow-scrolling: touch;
             scrollbar-width: none;
           }
           .student-profile-tabs::-webkit-scrollbar {
@@ -575,7 +600,6 @@ export default function StudentProfile() {
           .student-profile-tabs {
             gap: 6px !important;
             padding-bottom: 8px !important;
-            -webkit-overflow-scrolling: touch;
             scrollbar-width: none;
           }
           .student-profile-tabs::-webkit-scrollbar {

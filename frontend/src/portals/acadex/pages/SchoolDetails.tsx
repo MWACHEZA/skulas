@@ -3,6 +3,7 @@ import { PaginatedTable } from '../../../components/shared/Pagination';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../../../lib/api';
 import { useToast } from '../../../context/ToastContext';
+import { ConfirmDialog } from '../../../components/ui';
 import '../../../styles/portal.css';
 
 interface SchoolData {
@@ -206,6 +207,7 @@ export default function AcadexSchoolDetails() {
     modules: { fees: true, exams: true, transport: false, boarding: false, dining: false, clinic: false, tuckshop: false, uniforms: false, farm: false } as Record<string, boolean>
   });
   const [isSuspendWarningOpen, setIsSuspendWarningOpen] = useState(false);
+  const [isTerminateOpen, setIsTerminateOpen] = useState(false);
 
   const fetchDetails = useCallback(async () => {
     setLoading(true);
@@ -310,7 +312,8 @@ export default function AcadexSchoolDetails() {
     if (!userId) return;
     try {
       const { data } = await api.post(`/api/auth/impersonate/${userId}`);
-      localStorage.setItem('acadex_token', data.token);
+      // Impersonation JWT is carried via HttpOnly cookie set by the backend
+      localStorage.removeItem('acadex_token');
       localStorage.setItem('acadex_user', JSON.stringify(data.user));
       showToast(`Viewing as ${data.user.name}...`, 'info');
       window.location.href = '/admin/dashboard';
@@ -319,16 +322,23 @@ export default function AcadexSchoolDetails() {
     }
   };
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!school) return;
-    if (!window.confirm(`PERMANENTLY TERMINATE TENANT ${school.name} (${school.code})? All data will be marked deleted.`)) return;
+    setIsTerminateOpen(true);
+  };
+
+  const confirmDelete = async (reason?: string) => {
+    if (!school) return;
     setUpdating(true);
     try {
-      await api.delete(`/api/super-admin/schools/${school.id}`);
-      showToast('School instance terminated successfully', 'success');
+      await api.delete(`/api/super-admin/schools/${school.id}`, {
+        data: reason ? { reason } : undefined,
+      });
+      setIsTerminateOpen(false);
+      showToast('School instance terminated.', 'success');
       navigate('/acadex/schools');
     } catch (err: unknown) {
-      showToast(getApiError(err, 'Failed to delete school'), 'error');
+      showToast(getApiError(err, 'Failed to terminate school'), 'error');
     } finally {
       setUpdating(false);
     }
@@ -718,65 +728,75 @@ export default function AcadexSchoolDetails() {
           )}
 
           {showNextYearForm && (
-            <form onSubmit={handleCreateNextYear} style={{ background: '#fff', border: '1px solid #bfdbfe', borderRadius: 14, padding: 18 }}>
-              <h3 style={{ margin: '0 0 12px', fontSize: '1rem', fontWeight: 800 }}>Create Next Academic Year for {school.name}</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 14 }}>
-                <div>
-                  <label style={{ fontSize: '0.78rem', fontWeight: 700 }}>Year Name</label>
-                  <input className="portal-input" value={nextYearForm.name} onChange={e => setNextYearForm({ ...nextYearForm, name: e.target.value })} required />
+            <div className="portal-modal-overlay" style={{ backdropFilter: 'blur(4px)' }} onClick={() => setShowNextYearForm(false)}>
+              <div className="portal-modal" style={{ maxWidth: 640, width: '95%', borderRadius: 18, overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
+                <div style={{ background: 'linear-gradient(135deg, #0f172a, #1e293b)', color: '#fff', padding: '18px 22px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800 }}>Create Next Academic Year — {school.name}</h3>
+                  <button type="button" onClick={() => setShowNextYearForm(false)} style={{ background: 'rgba(255,255,255,0.12)', border: 'none', color: '#fff', width: 32, height: 32, borderRadius: 8, fontSize: '1.2rem', cursor: 'pointer' }}>&times;</button>
                 </div>
-                <div>
-                  <label style={{ fontSize: '0.78rem', fontWeight: 700 }}>Year Start</label>
-                  <input type="date" className="portal-input" value={nextYearForm.startDate} onChange={e => setNextYearForm({ ...nextYearForm, startDate: e.target.value })} required />
-                </div>
-                <div>
-                  <label style={{ fontSize: '0.78rem', fontWeight: 700 }}>Year End</label>
-                  <input type="date" className="portal-input" value={nextYearForm.endDate} onChange={e => setNextYearForm({ ...nextYearForm, endDate: e.target.value })} required />
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
-                {nextYearForm.periods.map((p, idx) => (
-                  <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: 10 }}>
-                    <input
-                      className="portal-input"
-                      value={p.name}
-                      onChange={e => {
-                        const copy = [...nextYearForm.periods];
-                        copy[idx] = { ...copy[idx], name: e.target.value };
-                        setNextYearForm({ ...nextYearForm, periods: copy });
-                      }}
-                      required
-                    />
-                    <input
-                      type="date"
-                      className="portal-input"
-                      value={p.startDate}
-                      onChange={e => {
-                        const copy = [...nextYearForm.periods];
-                        copy[idx] = { ...copy[idx], startDate: e.target.value };
-                        setNextYearForm({ ...nextYearForm, periods: copy });
-                      }}
-                      required
-                    />
-                    <input
-                      type="date"
-                      className="portal-input"
-                      value={p.endDate}
-                      onChange={e => {
-                        const copy = [...nextYearForm.periods];
-                        copy[idx] = { ...copy[idx], endDate: e.target.value };
-                        setNextYearForm({ ...nextYearForm, periods: copy });
-                      }}
-                      required
-                    />
+                <form onSubmit={handleCreateNextYear}>
+                  <div style={{ padding: 20, maxHeight: '65vh', overflowY: 'auto' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginBottom: 14 }}>
+                      <div>
+                        <label style={{ fontSize: '0.78rem', fontWeight: 700 }}>Year Name</label>
+                        <input className="portal-input" value={nextYearForm.name} onChange={e => setNextYearForm({ ...nextYearForm, name: e.target.value })} required />
+                      </div>
+                      <div>
+                        <label style={{ fontSize: '0.78rem', fontWeight: 700 }}>Year Start</label>
+                        <input type="date" className="portal-input" value={nextYearForm.startDate} onChange={e => setNextYearForm({ ...nextYearForm, startDate: e.target.value })} required />
+                      </div>
+                      <div>
+                        <label style={{ fontSize: '0.78rem', fontWeight: 700 }}>Year End</label>
+                        <input type="date" className="portal-input" value={nextYearForm.endDate} onChange={e => setNextYearForm({ ...nextYearForm, endDate: e.target.value })} required />
+                      </div>
+                    </div>
+                    <div style={{ fontSize: '0.76rem', fontWeight: 800, color: '#475569', marginBottom: 8 }}>Academic Periods</div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {nextYearForm.periods.map((p, idx) => (
+                        <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: 10 }}>
+                          <input
+                            className="portal-input"
+                            value={p.name}
+                            onChange={e => {
+                              const copy = [...nextYearForm.periods];
+                              copy[idx] = { ...copy[idx], name: e.target.value };
+                              setNextYearForm({ ...nextYearForm, periods: copy });
+                            }}
+                            required
+                          />
+                          <input
+                            type="date"
+                            className="portal-input"
+                            value={p.startDate}
+                            onChange={e => {
+                              const copy = [...nextYearForm.periods];
+                              copy[idx] = { ...copy[idx], startDate: e.target.value };
+                              setNextYearForm({ ...nextYearForm, periods: copy });
+                            }}
+                            required
+                          />
+                          <input
+                            type="date"
+                            className="portal-input"
+                            value={p.endDate}
+                            onChange={e => {
+                              const copy = [...nextYearForm.periods];
+                              copy[idx] = { ...copy[idx], endDate: e.target.value };
+                              setNextYearForm({ ...nextYearForm, periods: copy });
+                            }}
+                            required
+                          />
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                ))}
+                  <div style={{ padding: '14px 20px', background: '#f8fafc', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                    <button type="button" className="portal-btn-secondary" onClick={() => setShowNextYearForm(false)}>Cancel</button>
+                    <button type="submit" className="portal-btn-primary" disabled={updating}>{updating ? 'Creating...' : 'Save Next Academic Year'}</button>
+                  </div>
+                </form>
               </div>
-              <div style={{ display: 'flex', gap: 10 }}>
-                <button type="submit" className="portal-btn-primary" disabled={updating}>{updating ? 'Creating...' : 'Save Next Academic Year'}</button>
-                <button type="button" className="portal-btn-secondary" onClick={() => setShowNextYearForm(false)}>Cancel</button>
-              </div>
-            </form>
+            </div>
           )}
 
           {(calendar?.academicYears || []).map(year => (
@@ -1296,29 +1316,32 @@ export default function AcadexSchoolDetails() {
         </div>
       )}
 
-      {/* Suspend Confirmation Modal */}
-      {isSuspendWarningOpen && (
-        <div className="portal-modal-overlay">
-          <div className="portal-modal" style={{ maxWidth: 450 }}>
-            <div className="portal-modal-header" style={{ borderBottom: 'none', paddingBottom: 0 }}>
-              <h3 style={{ margin: 0, color: '#f59e0b' }}>Suspend School Access</h3>
-            </div>
-            <div className="portal-modal-body" style={{ textAlign: 'center', paddingTop: 10 }}>
-              <i className="fas fa-exclamation-triangle" style={{ fontSize: '3rem', color: '#f59e0b', marginBottom: 16 }}></i>
-              <p style={{ lineHeight: 1.5 }}>
-                Are you sure you want to suspend access for <strong>{school.name}</strong>?
-                Users and students from this school instance will be barred from logging in until reactivated.
-              </p>
-            </div>
-            <div className="portal-modal-footer" style={{ justifyContent: 'center', gap: 10 }}>
-              <button className="portal-btn-secondary" onClick={() => setIsSuspendWarningOpen(false)}>Cancel</button>
-              <button className="portal-btn-primary" style={{ background: '#f59e0b' }} onClick={() => handleStatusChange('Suspended')}>
-                Confirm Suspension
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        isOpen={isSuspendWarningOpen}
+        onClose={() => setIsSuspendWarningOpen(false)}
+        onConfirm={() => handleStatusChange('Suspended')}
+        title="Suspend school access"
+        recordName={`${school.name} (${school.code})`}
+        consequence="All users, staff, and students under this tenant will be blocked from signing in until reactivated."
+        confirmLabel="Suspend school"
+        variant="danger"
+        loading={updating}
+      />
+
+      <ConfirmDialog
+        isOpen={isTerminateOpen}
+        onClose={() => setIsTerminateOpen(false)}
+        onConfirm={confirmDelete}
+        title="Terminate school tenant"
+        recordName={`${school.name} (${school.code})`}
+        consequence="This tenant will be permanently marked terminated and all users will lose access immediately."
+        confirmLabel="Terminate tenant"
+        requireReason
+        reasonLabel="Audit reason for termination"
+        reasonPlaceholder="Explain why this school tenant is being terminated..."
+        variant="danger"
+        loading={updating}
+      />
     </div>
   );
 }

@@ -8,6 +8,45 @@ if (!JWT_SECRET) {
   console.error('CRITICAL ERROR: JWT_SECRET not set in environment. Authentication will fail.');
 }
 
+export const AUTH_COOKIE_NAME = 'acadex_token';
+
+export const setAuthCookie = (res: Response, token: string, maxAgeMs: number): void => {
+  res.cookie(AUTH_COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: maxAgeMs,
+  });
+};
+
+export const clearAuthCookie = (res: Response): void => {
+  res.clearCookie(AUTH_COOKIE_NAME, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+  });
+};
+
+const parseCookieValue = (cookieHeader: string | undefined, name: string): string => {
+  if (!cookieHeader) return '';
+  const parts = cookieHeader.split(';');
+  for (const part of parts) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const k = part.slice(0, idx).trim();
+    if (k === name) {
+      try {
+        return decodeURIComponent(part.slice(idx + 1).trim());
+      } catch {
+        return part.slice(idx + 1).trim();
+      }
+    }
+  }
+  return '';
+};
+
 // Short-lived in-memory auth verification cache (30s TTL) to prevent N*2 DB queries on parallel requests
 interface CachedAuthStatus {
   isLocked: boolean;
@@ -65,8 +104,8 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
 
   if (authHeader && authHeader.startsWith('Bearer ')) {
     token = authHeader.split(' ')[1];
-  } else if (req.query.token) {
-    token = req.query.token as string;
+  } else {
+    token = parseCookieValue(req.headers.cookie, AUTH_COOKIE_NAME);
   }
 
   if (!token) {
@@ -76,7 +115,7 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
 
   let decoded: AuthRequest['user'] & { iat?: number; isImpersonated?: boolean; impersonatorId?: string };
   try {
-    decoded = jwt.verify(token, JWT_SECRET) as AuthRequest['user'] & { iat?: number; isImpersonated?: boolean; impersonatorId?: string };
+    decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) as AuthRequest['user'] & { iat?: number; isImpersonated?: boolean; impersonatorId?: string };
   } catch {
     res.status(401).json({ error: 'Invalid or expired token' });
     return;

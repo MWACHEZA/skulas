@@ -2,11 +2,11 @@ import { Router, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import prisma from '../lib/prisma';
 import { GateService } from '../services/gate.service';
-import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
+import { requireAuth, requireRole, AuthRequest, setAuthCookie } from '../middleware/auth';
 import { NotificationService } from '../services/notifications';
 
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'skulas-jwt-secret-key-2026';
+const JWT_SECRET = process.env.JWT_SECRET as string;
 
 /**
  * POST /api/gate/auth/pin
@@ -67,8 +67,10 @@ router.post('/auth/pin', async (req, res: Response) => {
         isGuard: true
       },
       JWT_SECRET,
-      { expiresIn: '24h' }
+      { algorithm: 'HS256', expiresIn: '24h' }
     );
+
+    setAuthCookie(res, token, 24 * 60 * 60 * 1000);
 
     res.json({
       success: true,

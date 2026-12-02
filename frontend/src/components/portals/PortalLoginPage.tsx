@@ -1,8 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import api from '../../lib/api';
+import { useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { AlertCircle, ArrowLeft, Eye, EyeOff, Lock, LogIn } from 'lucide-react';
+import api, { getFriendlyApiError } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { Button, FormField, Input } from '../ui';
+import { createLoginSchema, type LoginFormValues } from '../../schemas/forms';
 import PasswordChangeModal from '../shared/PasswordChangeModal';
 import TurnstileWidget from '../shared/TurnstileWidget';
 import './portal.css';
@@ -15,73 +20,122 @@ interface PortalLoginProps {
   dashboardPath: string;
   emailPlaceholder?: string;
   registrationPath?: string;
+  requireSchoolCode?: boolean;
 }
 
-export default function PortalLoginPage({ portalName, portalIcon, roleBadge, allowedRole, dashboardPath, emailPlaceholder, registrationPath }: PortalLoginProps) {
+export default function PortalLoginPage({
+  portalName,
+  portalIcon,
+  roleBadge,
+  allowedRole,
+  dashboardPath,
+  emailPlaceholder,
+  registrationPath,
+  requireSchoolCode,
+}: PortalLoginProps) {
+  const needsSchoolCode =
+    requireSchoolCode ??
+    (allowedRole !== 'SUPER_ADMIN' && allowedRole !== 'PARENT' && allowedRole !== 'SUPPLIER');
+
   const { login } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ schoolCode: '', email: '', password: '' });
+
   const [isSchoolLocked, setIsSchoolLocked] = useState(false);
-  const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [serverError, setServerError] = useState('');
   const [loading, setLoading] = useState(false);
-  
+
   const [showPasswordModal, setShowPasswordModal] = useState(false);
-  const [pendingAuth, setPendingAuth] = useState<{ token: string; user: Record<string, unknown> } | null>(null);
+  const [pendingAuth, setPendingAuth] = useState<{
+    token: string;
+    user: Record<string, unknown>;
+  } | null>(null);
   const [requiresTurnstile, setRequiresTurnstile] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
+  const schema = useMemo(() => createLoginSchema(needsSchoolCode), [needsSchoolCode]);
+
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    control,
+    formState: { errors },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      schoolCode: '',
+      email: '',
+      password: '',
+    },
+  });
+
+  const watchedSchoolCode = useWatch({ control, name: 'schoolCode' }) || '';
+  const watchedEmail = useWatch({ control, name: 'email' }) || '';
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const urlSchoolCode = params.get('school') || params.get('code');
+    const urlSchoolCode = params.get('schoolCode') || params.get('school') || params.get('code');
     if (urlSchoolCode) {
       const codeUpper = urlSchoolCode.trim().toUpperCase();
-      setForm(f => ({ ...f, schoolCode: codeUpper }));
+      setValue('schoolCode', codeUpper, { shouldValidate: false });
       setIsSchoolLocked(true);
       localStorage.setItem('last_school_code', codeUpper);
     } else {
       const stored = localStorage.getItem('last_school_code');
       if (stored) {
-        setForm(f => ({ ...f, schoolCode: stored.trim().toUpperCase() }));
+        setValue('schoolCode', stored.trim().toUpperCase(), { shouldValidate: false });
         setIsSchoolLocked(true);
       }
     }
-  }, []);
+  }, [setValue]);
 
-  const handleSchoolCodeChange = (val: string) => {
-    if (isSchoolLocked) return;
-    setForm(f => ({ ...f, schoolCode: val }));
-    if (val.trim()) {
-      localStorage.setItem('last_school_code', val.trim().toUpperCase());
-    }
-  };
-
-  const backCode = (form.schoolCode || localStorage.getItem('last_school_code') || '').trim().toUpperCase();
+  const backCode = (
+    watchedSchoolCode ||
+    localStorage.getItem('last_school_code') ||
+    ''
+  )
+    .trim()
+    .toUpperCase();
   const backPath = backCode ? `/school/${backCode}` : '/';
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
+  const finalizeLogin = (data: { token: string; user: Record<string, unknown> }) => {
+    login(data.token, { ...data.user } as never);
+    showToast('Signed in.', 'success');
+    navigate(dashboardPath);
+  };
+
+  const onSubmit = async (values: LoginFormValues) => {
+    setServerError('');
     if (requiresTurnstile && !turnstileToken) {
-      const msg = 'Please complete the security verification challenge.';
-      setError(msg);
+      const msg = 'Complete the security verification challenge before signing in.';
+      setServerError(msg);
       showToast(msg, 'warning');
       return;
     }
+
+    const normalizedCode = (values.schoolCode ?? '').trim().toUpperCase();
+    if (needsSchoolCode && normalizedCode && !isSchoolLocked) {
+      localStorage.setItem('last_school_code', normalizedCode);
+    }
+
     setLoading(true);
     try {
       const { data } = await api.post('/api/auth/login', {
-        email: form.email.trim().toLowerCase(),
-        password: form.password,
-        schoolCode: form.schoolCode.trim().toUpperCase(),
+        email: values.email.trim().toLowerCase(),
+        password: values.password,
+        ...(needsSchoolCode ? { schoolCode: normalizedCode } : {}),
         ...(requiresTurnstile ? { turnstileToken } : {}),
       });
-      
+
       const roles = Array.isArray(allowedRole) ? allowedRole : [allowedRole];
       if (!roles.includes(data.user.role)) {
-        const msg = `This portal is for ${roleBadge}s only.`;
-        setError(msg);
+        // Revoke the HttpOnly cookie just issued by /api/auth/login so wrong-portal login leaves no active session
+        await api.post('/api/auth/logout').catch(() => {});
+        const msg = `This portal is for ${roleBadge} accounts only.`;
+        setServerError(msg);
         showToast(msg, 'warning');
         return;
       }
@@ -94,127 +148,242 @@ export default function PortalLoginPage({ portalName, portalIcon, roleBadge, all
 
       finalizeLogin(data);
     } catch (err: unknown) {
-      console.error('Login detailed error:', err);
-      const axiosErr = err as { response?: { data?: { error?: string; requiresTurnstile?: boolean } } };
+      const axiosErr = err as {
+        response?: { data?: { error?: string; requiresTurnstile?: boolean } };
+      };
       if (axiosErr.response?.data?.requiresTurnstile) {
         setRequiresTurnstile(true);
         setTurnstileToken('');
-        setTurnstileResetKey(k => k + 1);
+        setTurnstileResetKey((k) => k + 1);
       } else if (requiresTurnstile) {
         setTurnstileToken('');
-        setTurnstileResetKey(k => k + 1);
+        setTurnstileResetKey((k) => k + 1);
       }
-      const msg = axiosErr.response?.data?.error || 'Login failed. Connection error or invalid credentials.';
-      setError(msg);
+      const msg = getFriendlyApiError(
+        err,
+        'Sign-in failed. Check your credentials and connection.'
+      );
+      setServerError(msg);
       showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
   };
 
-  const finalizeLogin = (data: { token: string; user: Record<string, unknown> }) => {
-    login(data.token, { ...data.user } as never);
-    showToast('Login successful! Welcome back.', 'success');
-    navigate(dashboardPath);
-  };
+  const schoolCodeField = register('schoolCode', {
+    onChange: (e) => {
+      if (isSchoolLocked) return;
+      const val = String(e.target.value || '');
+      if (val.trim()) {
+        localStorage.setItem('last_school_code', val.trim().toUpperCase());
+      }
+    },
+  });
 
   return (
     <div className="portal-login-bg">
       <div className="portal-login-card">
         <div className="portal-login-header">
           <div className="portal-login-header-icon">
-            <i className={portalIcon}></i>
+            <i className={portalIcon} aria-hidden="true"></i>
           </div>
           <h1>{portalName}</h1>
           <p>Sign in to access your portal</p>
           <div className="portal-login-badge">
-            <i className={portalIcon}></i> {roleBadge} Access
+            <i className={portalIcon} aria-hidden="true"></i> {roleBadge} access
           </div>
         </div>
 
         <div className="portal-login-body">
-          {error && (
+          {serverError && (
             <div className="portal-alert error" role="alert" aria-live="assertive">
-              <i className="fas fa-exclamation-circle" aria-hidden="true"></i> {error}
+              <AlertCircle size={16} strokeWidth={1.75} aria-hidden="true" style={{ flexShrink: 0 }} />
+              <span>{serverError}</span>
             </div>
           )}
-          <form onSubmit={handleSubmit}>
-            {allowedRole !== 'SUPER_ADMIN' && allowedRole !== 'PARENT' && allowedRole !== 'SUPPLIER' && (
-              <div className="portal-form-group">
-                <label htmlFor="schoolCode" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span>School Access Code</span>
+
+          <form onSubmit={handleSubmit(onSubmit)} noValidate>
+            {needsSchoolCode && (
+              <div style={{ marginBottom: 14 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 4,
+                  }}
+                >
+                  <label className="ax-label" htmlFor="schoolCode" style={{ margin: 0 }}>
+                    School access code
+                    <span className="ax-required" aria-hidden="true">
+                      *
+                    </span>
+                  </label>
                   {isSchoolLocked && (
-                    <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#059669', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      <i className="fas fa-lock"></i> Verified Link
+                    <span
+                      style={{
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        color: 'var(--status-success-fg, #047857)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      <Lock size={12} strokeWidth={2} aria-hidden="true" />
+                      Verified link
                     </span>
                   )}
-                </label>
-                <div className="portal-input-wrap">
-                  <input
-                    id="schoolCode"
-                    type="text"
-                    placeholder="e.g. AX-EMBAKWE"
-                    value={form.schoolCode}
-                    onChange={e => handleSchoolCodeChange(e.target.value)}
-                    readOnly={isSchoolLocked}
-                    disabled={isSchoolLocked}
-                    required
-                    style={{
-                      textTransform: 'uppercase',
-                      ...(isSchoolLocked ? { background: '#f1f5f9', color: '#475569', cursor: 'not-allowed', fontWeight: 700 } : {})
-                    }}
-                  />
-                  <i className={`fas ${isSchoolLocked ? 'fa-lock' : 'fa-school'}`}></i>
                 </div>
+                <Input
+                  id="schoolCode"
+                  type="text"
+                  placeholder="e.g. AX-EMBAKWE"
+                  maxLength={32}
+                  autoComplete="organization"
+                  readOnly={isSchoolLocked}
+                  disabled={isSchoolLocked}
+                  hasError={Boolean(errors.schoolCode)}
+                  style={{
+                    textTransform: 'uppercase',
+                    ...(isSchoolLocked
+                      ? {
+                          background: 'var(--bg-subtle, #F8FAFC)',
+                          color: 'var(--text-secondary, #475569)',
+                          cursor: 'not-allowed',
+                          fontWeight: 600,
+                        }
+                      : {}),
+                  }}
+                  {...schoolCodeField}
+                />
+                {errors.schoolCode?.message && (
+                  <span role="alert" className="ax-error-text" style={{ display: 'block', marginTop: 4 }}>
+                    {errors.schoolCode.message}
+                  </span>
+                )}
               </div>
             )}
-            <div className="portal-form-group">
-              <label htmlFor="email">Email Address</label>
-              <div className="portal-input-wrap">
-                <input id="email" type="email" placeholder={emailPlaceholder || 'your@email.com'}
-                  value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} required />
-                <i className="fas fa-envelope"></i>
-              </div>
+
+            <div style={{ marginBottom: 14 }}>
+              <FormField
+                label="Email address"
+                htmlFor="email"
+                required
+                error={errors.email?.message}
+              >
+                <Input
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  maxLength={254}
+                  placeholder={emailPlaceholder || 'name@school.ac.zw'}
+                  hasError={Boolean(errors.email)}
+                  {...register('email')}
+                />
+              </FormField>
             </div>
-            <div className="portal-form-group">
-              <label htmlFor="password">Password</label>
-              <div className="portal-input-wrap">
-                <input id="password" type="password" placeholder="••••••••"
-                  value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} required />
-                <i className="fas fa-lock"></i>
-              </div>
+
+            <div style={{ marginBottom: 16 }}>
+              <FormField
+                label="Password"
+                htmlFor="password"
+                required
+                error={errors.password?.message}
+              >
+                <div style={{ position: 'relative' }}>
+                  <Input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    maxLength={128}
+                    placeholder="Enter your password"
+                    hasError={Boolean(errors.password)}
+                    style={{ paddingRight: 40 }}
+                    {...register('password')}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    style={{
+                      position: 'absolute',
+                      right: 6,
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      background: 'transparent',
+                      border: 'none',
+                      padding: 6,
+                      cursor: 'pointer',
+                      color: 'var(--text-muted, #64748B)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: 4,
+                    }}
+                  >
+                    {showPassword ? (
+                      <EyeOff size={16} strokeWidth={1.75} aria-hidden="true" />
+                    ) : (
+                      <Eye size={16} strokeWidth={1.75} aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </FormField>
             </div>
+
             {requiresTurnstile && (
-              <TurnstileWidget
-                onVerify={setTurnstileToken}
-                resetKey={turnstileResetKey}
-              />
+              <div style={{ marginBottom: 14 }}>
+                <TurnstileWidget
+                  onVerify={setTurnstileToken}
+                  resetKey={turnstileResetKey}
+                />
+              </div>
             )}
-            <button type="submit" className="portal-login-btn" disabled={loading}>
-              {loading ? <><i className="fas fa-spinner fa-spin"></i> Signing in...</> : <><i className="fas fa-sign-in-alt"></i> Sign In</>}
-            </button>
+
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              loading={loading}
+              loadingText="Signing in..."
+              leftIcon={<LogIn size={16} strokeWidth={1.75} aria-hidden="true" />}
+              style={{ width: '100%' }}
+            >
+              Sign in
+            </Button>
           </form>
         </div>
 
         <div className="portal-login-footer">
           {registrationPath && (
-            <p style={{ marginBottom: 12, fontSize: '0.88rem' }}>
-              Don't have an account?{' '}
+            <p style={{ marginBottom: 12, fontSize: '0.85rem' }}>
+              Need an account?{' '}
               <Link
                 to={`${registrationPath}${backCode ? `?school=${backCode}` : ''}`}
-                style={{ color: 'var(--portal-primary)', fontWeight: 700, whiteSpace: 'nowrap' }}
+                style={{
+                  color: 'var(--brand, var(--portal-primary))',
+                  fontWeight: 600,
+                  whiteSpace: 'nowrap',
+                }}
               >
-                Register Now
+                Register
               </Link>
             </p>
           )}
-          <Link to={backPath}><i className="fas fa-arrow-left"></i> Back to School Website</Link>
+          <Link
+            to={backPath}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+          >
+            <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+            Back to school website
+          </Link>
         </div>
       </div>
 
-      <PasswordChangeModal 
+      <PasswordChangeModal
         isOpen={showPasswordModal}
-        userEmail={form.email}
+        userEmail={watchedEmail}
         token={pendingAuth?.token}
         onCancel={() => {
           setShowPasswordModal(false);
@@ -223,9 +392,9 @@ export default function PortalLoginPage({ portalName, portalIcon, roleBadge, all
         onSuccess={() => {
           setShowPasswordModal(false);
           setPendingAuth(null);
-          setForm(f => ({ ...f, password: '' }));
-          setError('');
-          showToast('Password updated successfully. Please sign in with your new password.', 'success');
+          setValue('password', '');
+          setServerError('');
+          showToast('Password updated. Sign in with your new password.', 'success');
         }}
       />
     </div>

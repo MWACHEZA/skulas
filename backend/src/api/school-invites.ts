@@ -8,7 +8,7 @@ import { NotificationService } from '../services/notifications';
 
 const router = express.Router();
 
-const ALLOWED_STAFF_ROLES = ['TEACHER', 'BURSAR', 'SECRETARY'];
+const ALLOWED_STAFF_ROLES = ['TEACHER', 'BURSAR', 'SECRETARY', 'LIBRARIAN', 'CLINIC', 'ANCILLARY', 'DRIVER'];
 
 /**
  * @route   GET /api/school-invites
@@ -25,7 +25,7 @@ router.get('/', requireAuth, requireRole('SCHOOL_ADMIN'), async (req: AuthReques
       prisma.user.count({ where: { schoolId, role: 'TEACHER', status: { not: 'Deactivated' } } }),
       prisma.student.findMany({
         where: { schoolId },
-        select: { id: true, studentId: true, name: true, class: { select: { name: true } } },
+        select: { id: true, studentId: true, name: true, email: true, userId: true, class: { select: { name: true } } },
         orderBy: { name: 'asc' },
         take: 300
       })
@@ -113,6 +113,9 @@ router.post('/staff', requireAuth, requireRole('SCHOOL_ADMIN'), async (req: Auth
     const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000); // 48 hours
 
     const result = await prisma.$transaction(async (tx) => {
+      const staffSeq = await tx.teacher.count({ where: { schoolId } });
+      const staffCode = `STF-${String(staffSeq + 1).padStart(4, '0')}`;
+
       const user = await tx.user.create({
         data: {
           email: normalizedEmail,
@@ -121,11 +124,23 @@ router.post('/staff', requireAuth, requireRole('SCHOOL_ADMIN'), async (req: Auth
           phone: phone ? String(phone).trim() : null,
           role: normalizedRole,
           status: 'Invited',
+          staffId: normalizedRole === 'TEACHER' ? staffCode : null,
           schoolId,
           createdBy: req.user!.id,
           metadata: { classes: classes || null, subjects: subjects || null }
         }
       });
+
+      let teacherProfile = null;
+      if (normalizedRole === 'TEACHER') {
+        teacherProfile = await tx.teacher.create({
+          data: {
+            staffId: staffCode,
+            userId: user.id,
+            schoolId
+          }
+        });
+      }
 
       const invite = await tx.invite.create({
         data: {
@@ -139,7 +154,7 @@ router.post('/staff', requireAuth, requireRole('SCHOOL_ADMIN'), async (req: Auth
         }
       });
 
-      return { user, invite };
+      return { user, teacherProfile, invite };
     });
 
     const frontendBase = process.env.FRONTEND_URL || 'http://localhost:5173';
@@ -180,6 +195,233 @@ router.post('/staff', requireAuth, requireRole('SCHOOL_ADMIN'), async (req: Auth
 });
 
 /**
+ * @route   POST /api/school-invites/student
+ * @desc    [SCHOOL_ADMIN, SECRETARY] Invite an already-enrolled Student to activate their Student Portal (72h expiry, synced to Student record)
+ */
+router.post('/student', requireAuth, requireRole('SCHOOL_ADMIN', 'SECRETARY'), async (req: AuthRequest, res: Response) => {
+  try {
+    const schoolId = req.user!.schoolId;
+    if (!schoolId) return res.status(403).json({ error: 'School context required' });
+
+    const { studentId, email, phone } = req.body || {};
+    if (!studentId || !email?.trim()) {
+      return res.status(400).json({ error: 'Enrolled student and email are required.' });
+    }
+
+    const student = await prisma.student.findFirst({ where: { id: String(studentId), schoolId } });
+    if (!student) {
+      return res.status(404).json({ error: 'Student not found in your school. Enrol the student first.' });
+    }
+    if (student.userId) {
+      return res.status(409).json({ error: `${student.name} already has a Student Portal user account.` });
+    }
+
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const existingUser = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+    if (existingUser) {
+      return res.status(409).json({ error: 'A user with this email already exists.' });
+    }
+
+    const school = await prisma.school.findUnique({ where: { id: schoolId } });
+    const token = crypto.randomBytes(16).toString('hex');
+    const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+
+    const result = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          email: normalizedEmail,
+          password: `INVITED_PENDING_${crypto.randomBytes(24).toString('hex')}`,
+          name: student.name,
+          phone: phone ? String(phone).trim() : student.phone,
+          role: 'STUDENT',
+          status: 'Invited',
+          schoolId,
+          linkedStudentId: student.id,
+          createdBy: req.user!.id
+        }
+      });
+
+      await tx.student.update({
+        where: { id: student.id },
+        data: {
+          userId: user.id,
+          email: normalizedEmail,
+          ...(phone ? { phone: String(phone).trim() } : {})
+        }
+      });
+
+      const invite = await tx.invite.create({
+        data: {
+          schoolId,
+          email: normalizedEmail,
+          role: 'STUDENT',
+          token,
+          status: 'Pending',
+          expiresAt,
+          createdBy: req.user!.id,
+          linkedStudentId: student.id
+        }
+      });
+
+      return { user, invite };
+    });
+
+    const frontendBase = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const inviteUrl = `${frontendBase}/accept-invite?token=${token}${school?.subdomain ? `&subdomain=${school.subdomain}` : ''}`;
+
+    void NotificationService.enqueue({
+      type: 'Email',
+      schoolId,
+      senderId: req.user!.id,
+      recipientEmail: normalizedEmail,
+      payload: {
+        subject: `Activate Your Student Portal — ${school?.name || 'ACADEX'}`,
+        body: `Hello ${student.name},\n\nYour student portal at ${school?.name || 'ACADEX'} is ready (Admission No: ${student.studentId}). Activate within 72 hours:\n${inviteUrl}`
+      }
+    }).catch(() => {});
+
+    await logAction(req, 'INVITED_STUDENT', 'Invite', result.invite.id, { email: normalizedEmail, studentId: student.id, admissionNo: student.studentId }, 'SUCCESS', schoolId);
+
+    res.status(201).json({
+      success: true,
+      message: `Student invite sent to ${normalizedEmail}`,
+      invite: result.invite,
+      inviteUrl
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to send student invite' });
+  }
+});
+
+/**
+ * @route   POST /api/school-invites/supplier
+ * @desc    [SCHOOL_ADMIN, BURSAR] Invite a Supplier (72h expiry, creates/links Supplier + APPROVED SchoolSupplier in one transaction)
+ */
+router.post('/supplier', requireAuth, requireRole('SCHOOL_ADMIN', 'BURSAR'), async (req: AuthRequest, res: Response) => {
+  try {
+    const schoolId = req.user!.schoolId;
+    if (!schoolId) return res.status(403).json({ error: 'School context required' });
+
+    const { companyName, contactName, email, phone, address } = req.body || {};
+    if (!companyName?.trim() || !contactName?.trim() || !email?.trim()) {
+      return res.status(400).json({ error: 'Company name, contact name, and email are required.' });
+    }
+
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { id: true, name: true, code: true, subdomain: true } });
+    if (!school) return res.status(404).json({ error: 'School not found' });
+
+    // If supplier already exists globally by email, link them to this school as APPROVED without duplicating
+    const existingSupplier = await prisma.supplier.findUnique({ where: { email: normalizedEmail } });
+    if (existingSupplier) {
+      const existingLink = await prisma.schoolSupplier.findUnique({
+        where: { schoolId_supplierId: { schoolId, supplierId: existingSupplier.id } }
+      });
+      if (existingLink) {
+        return res.status(409).json({ error: `${existingSupplier.companyName} is already linked to your school.` });
+      }
+      await prisma.schoolSupplier.create({
+        data: {
+          schoolId,
+          supplierId: existingSupplier.id,
+          status: 'APPROVED',
+          schoolSpecificId: `SUP-${school.code}-${Math.floor(1000 + Math.random() * 8999)}`
+        }
+      });
+      await logAction(req, 'LINKED_EXISTING_SUPPLIER', 'Supplier', existingSupplier.id, { email: normalizedEmail, companyName: existingSupplier.companyName }, 'SUCCESS', schoolId);
+      return res.status(201).json({
+        success: true,
+        message: `${existingSupplier.companyName} already has an ACADEX Supplier account and has been linked & approved for your school.`
+      });
+    }
+
+    const existingUser = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+    if (existingUser) {
+      return res.status(409).json({ error: 'A user with this email already exists.' });
+    }
+
+    const token = crypto.randomBytes(16).toString('hex');
+    const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+
+    const result = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          email: normalizedEmail,
+          password: `INVITED_PENDING_${crypto.randomBytes(24).toString('hex')}`,
+          name: String(contactName).trim(),
+          phone: phone ? String(phone).trim() : null,
+          role: 'SUPPLIER',
+          status: 'Invited',
+          schoolId,
+          createdBy: req.user!.id
+        }
+      });
+
+      const supplier = await tx.supplier.create({
+        data: {
+          globalId: `SUP-GLB-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+          companyName: String(companyName).trim(),
+          contactName: String(contactName).trim(),
+          email: normalizedEmail,
+          phone: phone ? String(phone).trim() : null,
+          address: address ? String(address).trim() : null,
+          status: 'active',
+          userId: user.id
+        }
+      });
+
+      await tx.schoolSupplier.create({
+        data: {
+          schoolId,
+          supplierId: supplier.id,
+          status: 'APPROVED',
+          schoolSpecificId: `SUP-${school.code}-${Math.floor(1000 + Math.random() * 8999)}`
+        }
+      });
+
+      const invite = await tx.invite.create({
+        data: {
+          schoolId,
+          email: normalizedEmail,
+          role: 'SUPPLIER',
+          token,
+          status: 'Pending',
+          expiresAt,
+          createdBy: req.user!.id
+        }
+      });
+
+      return { user, supplier, invite };
+    });
+
+    const frontendBase = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const inviteUrl = `${frontendBase}/accept-invite?token=${token}${school.subdomain ? `&subdomain=${school.subdomain}` : ''}`;
+
+    void NotificationService.enqueue({
+      type: 'Email',
+      schoolId,
+      senderId: req.user!.id,
+      recipientEmail: normalizedEmail,
+      payload: {
+        subject: `Supplier Portal Invite — ${school.name}`,
+        body: `Hello ${contactName} (${companyName}),\n\nYou have been invited as an approved supplier for ${school.name} on ACADEX. Activate your Supplier Portal within 72 hours:\n${inviteUrl}`
+      }
+    }).catch(() => {});
+
+    await logAction(req, 'INVITED_SUPPLIER', 'Invite', result.invite.id, { email: normalizedEmail, companyName }, 'SUCCESS', schoolId);
+
+    res.status(201).json({
+      success: true,
+      message: `Supplier invite sent to ${companyName}`,
+      invite: result.invite,
+      inviteUrl
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to invite supplier' });
+  }
+});
+
+/**
  * @route   POST /api/school-invites/parent
  * @desc    [SCHOOL_ADMIN] Invite Parent linked strictly to one student in this school (72h expiry)
  */
@@ -188,15 +430,22 @@ router.post('/parent', requireAuth, requireRole('SCHOOL_ADMIN'), async (req: Aut
     const schoolId = req.user!.schoolId;
     if (!schoolId) return res.status(403).json({ error: 'School context required' });
 
-    const { studentId, fullName, email, phone } = req.body || {};
-    if (!studentId || !fullName?.trim() || !email?.trim()) {
-      return res.status(400).json({ error: 'Student, parent full name, and email are required.' });
+    const { studentId, studentIds, fullName, email, phone } = req.body || {};
+    const requestedStudentIds: string[] = Array.isArray(studentIds) && studentIds.length > 0
+      ? studentIds.map((id: any) => String(id)).filter(Boolean)
+      : (studentId ? [String(studentId)] : []);
+
+    if (requestedStudentIds.length === 0 || !fullName?.trim() || !email?.trim()) {
+      return res.status(400).json({ error: 'At least one student, parent full name, and email are required.' });
     }
 
-    const student = await prisma.student.findFirst({ where: { id: String(studentId), schoolId } });
-    if (!student) {
+    const matchedStudents = await prisma.student.findMany({
+      where: { id: { in: requestedStudentIds }, schoolId }
+    });
+    if (matchedStudents.length === 0) {
       return res.status(404).json({ error: 'Student not found in your school. Add the student first.' });
     }
+    const student = matchedStudents[0];
 
     const normalizedEmail = String(email).trim().toLowerCase();
     const existingUser = await prisma.user.findUnique({ where: { email: normalizedEmail } });
@@ -230,12 +479,14 @@ router.post('/parent', requireAuth, requireRole('SCHOOL_ADMIN'), async (req: Aut
         }
       });
 
-      await tx.parentStudent.create({
-        data: {
-          parentId: parent.id,
-          studentId: student.id
-        }
-      });
+      for (const st of matchedStudents) {
+        await tx.parentStudent.create({
+          data: {
+            parentId: parent.id,
+            studentId: st.id
+          }
+        });
+      }
 
       const invite = await tx.invite.create({
         data: {

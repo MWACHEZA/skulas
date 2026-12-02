@@ -1,14 +1,17 @@
 import { Router } from 'express';
-import { requireAuth, AuthRequest } from '../middleware/auth';
+import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
 import { ComplianceService } from '../services/compliance.service';
 
 const router = Router();
 router.use(requireAuth);
 
+const FINANCE_COMPLIANCE_ROLES = ['SUPER_ADMIN', 'SCHOOL_ADMIN', 'BURSAR', 'ACCOUNTANT'];
+const CLEARANCE_ROLES = ['SUPER_ADMIN', 'SCHOOL_ADMIN', 'BURSAR', 'LIBRARIAN', 'BOARDING_MASTER', 'SECRETARY'];
+
 /**
  * GET /api/compliance/zimra/vat2 — ZIMRA Form VAT2 Return
  */
-router.get('/zimra/vat2', async (req: AuthRequest, res) => {
+router.get('/zimra/vat2', requireRole(...FINANCE_COMPLIANCE_ROLES), async (req: AuthRequest, res) => {
   try {
     const schoolId = req.user?.schoolId;
     if (!schoolId) return res.status(400).json({ error: 'Missing schoolId' });
@@ -32,7 +35,7 @@ router.get('/zimra/vat2', async (req: AuthRequest, res) => {
 /**
  * GET /api/compliance/zimra/p2 — ZIMRA Form P2 & NSSA Schedule
  */
-router.get('/zimra/p2', async (req: AuthRequest, res) => {
+router.get('/zimra/p2', requireRole(...FINANCE_COMPLIANCE_ROLES), async (req: AuthRequest, res) => {
   try {
     const schoolId = req.user?.schoolId;
     if (!schoolId) return res.status(400).json({ error: 'Missing schoolId' });
@@ -56,7 +59,7 @@ router.get('/zimra/p2', async (req: AuthRequest, res) => {
 /**
  * GET /api/compliance/emis — Ministry of Primary and Secondary Education EMIS extract
  */
-router.get('/emis', async (req: AuthRequest, res) => {
+router.get('/emis', requireRole('SUPER_ADMIN', 'SCHOOL_ADMIN', 'SECRETARY'), async (req: AuthRequest, res) => {
   try {
     const schoolId = req.user?.schoolId;
     if (!schoolId) return res.status(400).json({ error: 'Missing schoolId' });
@@ -73,7 +76,7 @@ router.get('/emis', async (req: AuthRequest, res) => {
 /**
  * GET /api/compliance/clearance/:studentId — Student clearance checklist
  */
-router.get('/clearance/:studentId', async (req: AuthRequest, res) => {
+router.get('/clearance/:studentId', requireRole(...CLEARANCE_ROLES), async (req: AuthRequest, res) => {
   try {
     const schoolId = req.user?.schoolId;
     if (!schoolId) return res.status(400).json({ error: 'Missing schoolId' });
@@ -90,7 +93,7 @@ router.get('/clearance/:studentId', async (req: AuthRequest, res) => {
 /**
  * POST /api/compliance/clearance/:studentId/signoff — Department sign-off
  */
-router.post('/clearance/:studentId/signoff', async (req: AuthRequest, res) => {
+router.post('/clearance/:studentId/signoff', requireRole(...CLEARANCE_ROLES), async (req: AuthRequest, res) => {
   try {
     const schoolId = req.user?.schoolId;
     if (!schoolId) return res.status(400).json({ error: 'Missing schoolId' });

@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { PaginatedTable } from '../../../components/shared/Pagination';
 import api from '../../../lib/api';
 import { useToast } from '../../../context/ToastContext';
 import { useAuth } from '../../../contexts/AuthContext';
-import { useTerminology } from '../../../hooks/useTerminology';
 import SkeletonLoader from '../../../components/shared/SkeletonLoader';
 
 export interface ClassSection {
@@ -96,11 +96,7 @@ export default function AdminClasses() {
   const [assignData, setAssignData] = useState({ subjectId: '', teacherId: '' });
   const [assigning, setAssigning] = useState(false);
 
-  const [isMigrateModalOpen, setIsMigrateModalOpen] = useState(false);
-  const [migratingClass, setMigratingClass] = useState<SchoolClass | null>(null);
-  const [migrateData, setMigrateData] = useState({ targetClassId: '', targetPart: '1' });
-  const [isMigrating, setIsMigrating] = useState(false);
-
+  const navigate = useNavigate();
   const [uploading, setUploading] = useState(false);
 
   const [isSectionModalOpen, setIsSectionModalOpen] = useState(false);
@@ -113,7 +109,6 @@ export default function AdminClasses() {
   const [sectionFilter, setSectionFilter] = useState('ALL');
 
   const { showToast, toastConfirm } = useToast();
-  const { t } = useTerminology();
 
   const fetchData = useCallback(async () => {
     try {
@@ -224,43 +219,8 @@ export default function AdminClasses() {
     }
   };
 
-  const handleOpenMigrateModal = (cls: SchoolClass) => {
-    setMigratingClass(cls);
-    setMigrateData({ targetClassId: '', targetPart: '1' });
-    setIsMigrateModalOpen(true);
-  };
-
-  const handleMigrate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!migratingClass) return showToast('No class selected for migration', 'warning');
-    if (!migrateData.targetClassId) return showToast('Please select a target class', 'warning');
-    
-    setIsMigrating(true);
-    try {
-      const { data: students } = await api.get(`/api/students/by-class/${migratingClass.id}`);
-      const studentIds = students.map((s: ClassStudent) => s.id);
-      
-      if (studentIds.length === 0) {
-        setIsMigrating(false);
-        return showToast('No students in this class to migrate.', 'warning');
-      }
-
-      await api.post('/api/students/migrate', {
-        studentIds,
-        targetClassId: migrateData.targetClassId,
-        targetPart: migrateData.targetPart
-      });
-
-      showToast(`Successfully migrated ${studentIds.length} students to the new class!`, 'success');
-      setIsMigrateModalOpen(false);
-      fetchData();
-    } catch (err: unknown) {
-      console.error('Migration failed:', err);
-      const apiError = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
-      showToast(apiError || 'Migration failed', 'error');
-    } finally {
-      setIsMigrating(false);
-    }
+  const handleOpenMigrateModal = () => {
+    navigate('/admin/academics/setup?tab=lifecycle');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -567,8 +527,8 @@ export default function AdminClasses() {
                         <button 
                           className="portal-btn-ghost" 
                           style={{ width: 32, height: 32, padding: 0, color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8, border: '1px solid #d1fae5', background: '#ecfdf5' }} 
-                          onClick={() => handleOpenMigrateModal(c)} 
-                          title="Migrate Cohort Students"
+                          onClick={handleOpenMigrateModal} 
+                          title="Transfer, Promote or Graduate Students"
                         >
                           <i className="fas fa-random" style={{ fontSize: '0.8rem' }} />
                         </button>
@@ -1110,54 +1070,6 @@ export default function AdminClasses() {
                   Create Class
                 </button>
               )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {isMigrateModalOpen && (
-        <div className="portal-modal-overlay">
-          <div className="portal-modal-card" style={{ maxWidth: '500px' }}>
-            <div className="portal-modal-header">
-              <div className="header-titles">
-                <h2>{t('migration')}</h2>
-                <span>Move all students from {migratingClass?.name} to a new class</span>
-              </div>
-              <button className="portal-modal-close" onClick={() => setIsMigrateModalOpen(false)}>&times;</button>
-            </div>
-            <div className="portal-modal-body" style={{ padding: '32px' }}>
-              <form onSubmit={handleMigrate}>
-                <div className="form-group" style={{ marginBottom: '20px' }}>
-                  <label className="portal-label">Target Class</label>
-                  <select 
-                    className="portal-input"
-                    value={migrateData.targetClassId} 
-                    onChange={e => setMigrateData({...migrateData, targetClassId: e.target.value})}
-                    required
-                  >
-                    <option value="">-- Select Target Class --</option>
-                    {classes.filter(c => c.id !== migratingClass?.id).map(c => (
-                      <option key={c.id} value={c.id}>{c.name} ({c.level})</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="form-group" style={{ marginBottom: '24px' }}>
-                  <label className="portal-label">Academic Part/Term (Optional)</label>
-                  <input 
-                    type="text" 
-                    className="portal-input"
-                    value={migrateData.targetPart} 
-                    onChange={e => setMigrateData({...migrateData, targetPart: e.target.value})} 
-                    placeholder="e.g. 1" 
-                  />
-                </div>
-                <div style={{ display: 'flex', gap: '10px' }}>
-                  <button type="button" className="portal-btn-ghost" style={{ flex: 1 }} onClick={() => setIsMigrateModalOpen(false)}>Cancel</button>
-                  <button type="submit" className="portal-btn-primary" style={{ flex: 1, background: '#10b981' }} disabled={isMigrating}>
-                    {isMigrating ? <><i className="fas fa-spinner fa-spin" style={{ marginRight: '8px' }}></i> Migrating...</> : <><i className="fas fa-random" style={{ marginRight: '8px' }}></i> {t('migration')}</>}
-                  </button>
-                </div>
-              </form>
             </div>
           </div>
         </div>

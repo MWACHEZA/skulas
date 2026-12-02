@@ -1,28 +1,55 @@
-import React, { useState, useEffect } from 'react';
-import { useAuth } from '../../../../contexts/AuthContext';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useToast } from '../../../../context/ToastContext';
-import api from '../../../../lib/api';
+import api, { getFriendlyApiError } from '../../../../lib/api';
 import { SkeletonLoader, PaginatedTable } from '../../../../components/shared';
+import { ConfirmDialog } from '../../../../components/ui';
 import { useAcademicConfig } from '../../../../hooks/useAcademicConfig';
+import { printSafeTable } from '../../../../utils/printDocument';
+
+interface LessonClass {
+  id: string;
+  name: string;
+}
+
+interface LessonSubject {
+  id: string;
+  name: string;
+}
+
+interface LessonSyllabus {
+  id: string;
+  topic: string;
+  week?: string;
+}
+
+interface LessonPlanItem {
+  id: string;
+  classId: string;
+  subjectId: string;
+  syllabusId: string;
+  content: string;
+  week: string;
+  session?: string;
+  syllabus?: LessonSyllabus;
+}
 
 export default function TeacherLessonPlan() {
-  const { user } = useAuth();
   const { showToast } = useToast();
-  const { 
-    t, 
-    isTertiary, 
-    classLabel, 
-    subjectLabel, 
-    syllabusLabel 
+  const {
+    classLabel,
+    subjectLabel,
+    syllabusLabel,
   } = useAcademicConfig();
 
-  const [classes, setClasses] = useState<any[]>([]);
-  const [subjects, setSubjects] = useState<any[]>([]);
-  const [syllabuses, setSyllabuses] = useState<any[]>([]); // Schemes for the selected class/subject
+  const [classes, setClasses] = useState<LessonClass[]>([]);
+  const [subjects, setSubjects] = useState<LessonSubject[]>([]);
+  const [syllabuses, setSyllabuses] = useState<LessonSyllabus[]>([]); // Schemes for the selected class/subject
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState<any>(null);
+  const [selectedPlan, setSelectedPlan] = useState<LessonPlanItem | null>(null);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   
   // Create Form Data
   const [formData, setFormData] = useState({
@@ -50,45 +77,45 @@ export default function TeacherLessonPlan() {
   const [filterWeek, setFilterWeek] = useState('Week 1');
   const [filterSession, setFilterSession] = useState('2026-2027');
   
-  const [lessonPlans, setLessonPlans] = useState<any[]>([]);
+  const [lessonPlans, setLessonPlans] = useState<LessonPlanItem[]>([]);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    fetchInitialData();
-  }, []);
-
-  const fetchInitialData = async () => {
+  const fetchInitialData = useCallback(async () => {
     try {
       const [classRes, subjRes] = await Promise.all([
         api.get('/api/classes'),
         api.get('/api/subjects')
       ]);
-      setClasses(classRes.data);
-      setSubjects(subjRes.data);
-    } catch (error) {
+      setClasses(Array.isArray(classRes.data) ? classRes.data : []);
+      setSubjects(Array.isArray(subjRes.data) ? subjRes.data : []);
+    } catch {
       showToast('Failed to load initial data', 'error');
     }
-  };
+  }, [showToast]);
+
+  useEffect(() => {
+    fetchInitialData();
+  }, [fetchInitialData]);
 
   // Fetch schemes (Syllabus) when class and subject are selected in create form
   useEffect(() => {
     if (formData.classId && formData.subjectId) {
       api.get(`/api/syllabus?classId=${formData.classId}&subjectId=${formData.subjectId}`)
-        .then(res => setSyllabuses(res.data))
+        .then(res => setSyllabuses(Array.isArray(res.data) ? res.data : []))
         .catch(() => showToast(`Failed to load ${syllabusLabel.toLowerCase()} schemes`, 'error'));
     } else {
       setSyllabuses([]);
     }
-  }, [formData.classId, formData.subjectId, syllabusLabel]);
+  }, [formData.classId, formData.subjectId, syllabusLabel, showToast]);
 
   // Fetch schemes when editing
   useEffect(() => {
     if (editFormData.classId && editFormData.subjectId && isEditModalOpen) {
       api.get(`/api/syllabus?classId=${editFormData.classId}&subjectId=${editFormData.subjectId}`)
-        .then(res => setSyllabuses(res.data))
+        .then(res => setSyllabuses(Array.isArray(res.data) ? res.data : []))
         .catch(() => showToast(`Failed to load ${syllabusLabel.toLowerCase()} schemes`, 'error'));
     }
-  }, [editFormData.classId, editFormData.subjectId, isEditModalOpen, syllabusLabel]);
+  }, [editFormData.classId, editFormData.subjectId, isEditModalOpen, syllabusLabel, showToast]);
 
   const loadLessonPlans = async () => {
     if (!filterClass || !filterSubject) {
@@ -98,8 +125,8 @@ export default function TeacherLessonPlan() {
     setLoading(true);
     try {
       const res = await api.get(`/api/lesson-plan?classId=${filterClass}&subjectId=${filterSubject}&week=${filterWeek}&session=${filterSession}`);
-      setLessonPlans(res.data);
-    } catch (error) {
+      setLessonPlans(Array.isArray(res.data) ? res.data : []);
+    } catch {
       showToast('Failed to load lesson plans', 'error');
     } finally {
       setLoading(false);
@@ -118,7 +145,7 @@ export default function TeacherLessonPlan() {
         ...formData,
         content: formData.topicContent
       });
-      showToast('Lesson breakdown added successfully', 'success');
+      showToast('Lesson breakdown added.', 'success');
       
       // Clear form content
       setFormData({ ...formData, topicContent: '' });
@@ -128,12 +155,12 @@ export default function TeacherLessonPlan() {
       if (filterClass === formData.classId && filterSubject === formData.subjectId && filterWeek === formData.week) {
         loadLessonPlans();
       }
-    } catch (error: any) {
-      showToast(error.response?.data?.error || 'Failed to save lesson plan', 'error');
+    } catch (error: unknown) {
+      showToast(getFriendlyApiError(error, 'Failed to save lesson plan'), 'error');
     }
   };
 
-  const handleOpenEdit = (lp: any) => {
+  const handleOpenEdit = (lp: LessonPlanItem) => {
     setEditFormData({
       id: lp.id,
       classId: lp.classId,
@@ -162,90 +189,51 @@ export default function TeacherLessonPlan() {
         session: editFormData.session,
         content: editFormData.topicContent
       });
-      showToast('Lesson breakdown updated successfully!', 'success');
+      showToast('Lesson breakdown updated.', 'success');
       setIsEditModalOpen(false);
       loadLessonPlans();
-    } catch (error: any) {
-      showToast(error.response?.data?.error || 'Failed to update lesson plan', 'error');
+    } catch (error: unknown) {
+      showToast(getFriendlyApiError(error, 'Failed to update lesson plan'), 'error');
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this lesson breakdown entry?')) return;
+  const handleDelete = (id: string) => {
+    setDeleteTargetId(id);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTargetId) return;
+    setDeleting(true);
     try {
-      await api.delete(`/api/lesson-plan/${id}`);
-      showToast('Lesson breakdown deleted', 'success');
+      await api.delete(`/api/lesson-plan/${deleteTargetId}`);
+      setDeleteTargetId(null);
+      showToast('Lesson breakdown deleted.', 'success');
       loadLessonPlans();
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to delete lesson plan', 'error');
+    } catch (err: unknown) {
+      showToast(getFriendlyApiError(err, 'Failed to delete lesson plan'), 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
-  const handleView = (lp: any) => {
+  const handleView = (lp: LessonPlanItem) => {
     setSelectedPlan(lp);
     setIsViewModalOpen(true);
   };
 
   const handlePrint = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
     const selectedClass = classes.find(c => c.id === filterClass);
     const selectedSubject = subjects.find(s => s.id === filterSubject);
-    
-    const rows = lessonPlans.map(lp => `
-      <tr>
-        <td style="border: 1px solid #e2e8f0; padding: 12px; font-weight: bold; width: 100px; text-align: center; vertical-align: top;">
-          ${lp.week}
-        </td>
-        <td style="border: 1px solid #e2e8f0; padding: 12px; vertical-align: top;">
-          <div style="font-weight: bold; margin-bottom: 6px; color: #0f172a;">${lp.syllabus?.topic || 'N/A'}</div>
-          <div style="font-size: 0.9rem; color: #475569; white-space: pre-wrap;">${lp.content}</div>
-        </td>
-      </tr>
-    `).join('');
-    
-    printWindow.document.write(`
-      <html>
-        <head>
-          <title>Teacher Lesson Breakdown</title>
-          <style>
-            body { font-family: 'Inter', system-ui, -apple-system, sans-serif; padding: 40px; color: #1e293b; background: #fff; }
-            h1 { font-size: 1.8rem; font-weight: 900; margin-bottom: 4px; color: #0f172a; }
-            p { font-size: 1rem; color: #64748b; margin-bottom: 24px; }
-            table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-            th { background-color: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; text-align: left; font-weight: 700; font-size: 0.85rem; text-transform: uppercase; color: #475569; }
-            td { font-size: 0.95rem; color: #334155; }
-          </style>
-        </head>
-        <body>
-          <h1>Teacher Lesson Breakdown</h1>
-          <p>
-            <strong>${classLabel}:</strong> ${selectedClass ? selectedClass.name : 'N/A'} &nbsp;&nbsp;&nbsp;&nbsp;
-            <strong>${subjectLabel}:</strong> ${selectedSubject ? selectedSubject.name : 'N/A'} &nbsp;&nbsp;&nbsp;&nbsp;
-            <strong>Week:</strong> ${filterWeek} &nbsp;&nbsp;&nbsp;&nbsp;
-            <strong>Session:</strong> ${filterSession}
-          </p>
-          <table>
-            <thead>
-              <tr>
-                <th>Week</th>
-                <th>Topic & Content Breakdown</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${rows}
-            </tbody>
-          </table>
-          <script>
-            window.onload = function() {
-              window.print();
-              window.close();
-            }
-          </script>
-        </body>
-      </html>
-    `);
-    printWindow.document.close();
+    printSafeTable({
+      title: 'Teacher Lesson Breakdown',
+      subtitle: `${classLabel}: ${selectedClass ? selectedClass.name : 'N/A'} | ${subjectLabel}: ${selectedSubject ? selectedSubject.name : 'N/A'} | Week: ${filterWeek} | Session: ${filterSession}`,
+      columns: [
+        { header: 'Week' },
+        { header: 'Topic' },
+        { header: 'Content Breakdown' },
+      ],
+      rows: lessonPlans.map(lp => [lp.week, lp.syllabus?.topic || 'N/A', lp.content]),
+    });
   };
 
   const handleExportExcel = () => {
@@ -720,6 +708,18 @@ export default function TeacherLessonPlan() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTargetId)}
+        onClose={() => setDeleteTargetId(null)}
+        onConfirm={confirmDelete}
+        title="Delete lesson breakdown"
+        recordName="Selected lesson breakdown entry"
+        consequence="This lesson breakdown entry will be permanently removed from the syllabus schedule."
+        confirmLabel="Delete entry"
+        variant="danger"
+        loading={deleting}
+      />
     </>
   );
 }

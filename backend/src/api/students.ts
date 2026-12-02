@@ -593,6 +593,22 @@ router.get('/my-children', requireAuth, requireRole('PARENT'), async (req: AuthR
   }
 });
 
+const SAFE_USER_SELECT = {
+  id: true,
+  email: true,
+  name: true,
+  role: true,
+  avatar: true,
+  phone: true,
+  status: true,
+  isLocked: true,
+  secondaryRoles: true,
+  staffId: true,
+  schoolId: true,
+  createdAt: true,
+  updatedAt: true,
+};
+
 /**
  * @route   GET /api/students/:id
  * @desc    Get a single student's full profile including grades, fees, attendance summary
@@ -600,34 +616,56 @@ router.get('/my-children', requireAuth, requireRole('PARENT'), async (req: AuthR
 router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
   const user = req.user!;
+  const role = (user.role || '').toUpperCase();
+  const secRoles = (user.secondaryRoles || []).map(r => r.toUpperCase());
+  const allRoles = new Set([role, ...secRoles]);
 
-  // Ownership check for students
-  if (user.role === 'STUDENT') {
-    // A student can only view their own record by student.userId
-    const student = await prisma.student.findFirst({ 
-      where: { id: String(id), schoolId: user.schoolId } 
+  const STAFF_READ_ROLES = ['SUPER_ADMIN', 'SCHOOL_ADMIN', 'TEACHER', 'BURSAR', 'SECRETARY', 'CLINIC', 'NURSE', 'LIBRARIAN', 'BOARDING_MASTER', 'HEAD_OF_DEPARTMENT', 'DEAN'];
+  const isStaff = STAFF_READ_ROLES.some(r => allRoles.has(r));
+
+  if (!isStaff && role !== 'STUDENT' && role !== 'PARENT') {
+    return res.status(403).json({ error: 'Access denied: Insufficient permissions to view student profile' });
+  }
+
+  if (role === 'STUDENT') {
+    const ownStudent = await prisma.student.findFirst({
+      where: { id: String(id), schoolId: user.schoolId }
     });
-    if (!student || student.userId !== user.id) {
+    if (!ownStudent || ownStudent.userId !== user.id) {
       return res.status(403).json({ error: 'Access denied: You can only view your own records' });
     }
+  } else if (role === 'PARENT' && !isStaff) {
+    const approvedLink = await prisma.parentStudent.findFirst({
+      where: {
+        studentId: String(id),
+        status: 'APPROVED',
+        parent: { userId: user.id },
+        student: { schoolId: user.schoolId! }
+      }
+    });
+    if (!approvedLink) {
+      return res.status(403).json({ error: 'Access denied: You are not an approved guardian for this student' });
+    }
   }
+
+  const canViewHealth = allRoles.has('SUPER_ADMIN') || allRoles.has('SCHOOL_ADMIN') || allRoles.has('CLINIC') || allRoles.has('NURSE') || role === 'PARENT';
 
   try {
     const student = await prisma.student.findFirst({
       where: { id: String(id), schoolId: req.user!.schoolId! },
       include: {
-        user: true,
+        user: { select: SAFE_USER_SELECT },
         class: true,
         house: true,
         club: true,
         hostel: true,
         room: true,
-        healthProfile: true,
+        healthProfile: canViewHealth,
         grades: { include: { subject: { select: { name: true, code: true } } }, orderBy: { createdAt: 'desc' } },
         fees: { include: { feeGroup: { select: { name: true } }, lineItems: true, payments: true }, orderBy: { createdAt: 'desc' } },
         attendance: { orderBy: { date: 'desc' }, take: 30 },
         bookLoans: { include: { book: { select: { title: true, author: true } } }, orderBy: { borrowedAt: 'desc' } },
-        parents: { include: { parent: { include: { user: true } } } },
+        parents: { include: { parent: { include: { user: { select: SAFE_USER_SELECT } } } } },
       },
     }) as any;
 

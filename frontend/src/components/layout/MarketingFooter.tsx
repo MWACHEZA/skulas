@@ -17,11 +17,6 @@ export default function MarketingFooter() {
             <p style={{ maxWidth: '320px', color: 'var(--gray-400)', fontSize: '0.9rem', lineHeight: 1.6 }}>
               The continental-scale education operating system. Hardened multi-tenant vaulting, role-based workflows, and automated financial compliance.
             </p>
-            <div className="social-links" style={{ display: 'flex', gap: '12px', marginTop: '1rem' }}>
-              <a href="#" className="social-icon" aria-label="Twitter"><i className="fab fa-twitter"></i></a>
-              <a href="#" className="social-icon" aria-label="LinkedIn"><i className="fab fa-linkedin-in"></i></a>
-              <a href="#" className="social-icon" aria-label="Facebook"><i className="fab fa-facebook-f"></i></a>
-            </div>
           </div>
           <div className="footer-col">
             <h4 style={{ color: '#fff', fontSize: '1rem', marginBottom: '1rem', fontWeight: 700 }}>Core Portals</h4>

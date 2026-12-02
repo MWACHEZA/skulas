@@ -1317,11 +1317,14 @@ router.get('/analytics/:engine', requireAuth, async (req: AuthRequest, res: Resp
           ? await prisma.teacherSubject.findMany({ where: { teacherId: teacher.id }, select: { subjectId: true } })
           : [];
         const subjectIds = teacherSubjects.map(ts => ts.subjectId);
+        if (subjectIds.length === 0) {
+          return res.json({ engine: 'academics', role, rows: [] });
+        }
 
         const rows: any[] = await prisma.$queryRaw`
           SELECT * FROM analytics_academics
           WHERE tenant_id = ${schoolId}
-            AND ("subjectId" = ANY(${subjectIds}) OR ${subjectIds.length === 0})
+            AND "subjectId" = ANY(${subjectIds})
           ORDER BY year DESC, term DESC, subject_name ASC
         `;
 

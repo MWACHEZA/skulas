@@ -64,9 +64,13 @@ export default function Contact() {
   };
 
   const code = (schoolCode || school?.code || '').toUpperCase();
-  const settings = (school as any)?.websiteSettings;
+  const schoolWithSettings = school as {
+    websiteSettings?: { contactBanner?: string; bannerImage?: string; updatedAt?: string };
+    schoolSetting?: { mapLocation?: string; mapLatitude?: number | string; mapLongitude?: number | string };
+  } | null;
+  const settings = schoolWithSettings?.websiteSettings;
   const bannerImage = settings?.contactBanner || settings?.bannerImage;
-  const bannerUrl = getPublicMediaUrl(bannerImage, (schoolCode || (school as any)?.code || '').toUpperCase(), settings?.updatedAt);
+  const bannerUrl = getPublicMediaUrl(bannerImage, code, settings?.updatedAt);
   const bannerStyle = bannerUrl 
     ? { backgroundImage: `linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6)), url(${bannerUrl})`, backgroundSize: 'cover', backgroundPosition: 'center', padding: '80px 0', color: 'white', textAlign: 'center' as const }
     : { background: 'linear-gradient(135deg, var(--school-primary, #1e3a8a) 0%, var(--school-accent, #3b82f6) 100%)', padding: '80px 0', color: 'white', textAlign: 'center' as const };
@@ -134,27 +138,19 @@ export default function Contact() {
             </div>
 
             {/* Social Links */}
-            <div style={{ borderTop: '1px solid rgba(255,255,255,0.15)', paddingTop: '25px' }}>
-              <p style={{ margin: '0 0 15px 0', fontSize: '0.85rem', fontWeight: 700, opacity: 0.7, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Follow Us</p>
-              <div style={{ display: 'flex', gap: '12px' }}>
-                {hasSocial ? (
-                  <>
-                    {facebook  && <a href={facebook}  target="_blank" rel="noopener noreferrer" style={{ width: '38px', height: '38px', borderRadius: '50%', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', textDecoration: 'none' }}><i className="fab fa-facebook-f"></i></a>}
-                    {twitter   && <a href={twitter}   target="_blank" rel="noopener noreferrer" style={{ width: '38px', height: '38px', borderRadius: '50%', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', textDecoration: 'none' }}><i className="fab fa-twitter"></i></a>}
-                    {instagram && <a href={instagram} target="_blank" rel="noopener noreferrer" style={{ width: '38px', height: '38px', borderRadius: '50%', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', textDecoration: 'none' }}><i className="fab fa-instagram"></i></a>}
-                    {linkedin  && <a href={linkedin}  target="_blank" rel="noopener noreferrer" style={{ width: '38px', height: '38px', borderRadius: '50%', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', textDecoration: 'none' }}><i className="fab fa-linkedin-in"></i></a>}
-                    {youtube   && <a href={youtube}   target="_blank" rel="noopener noreferrer" style={{ width: '38px', height: '38px', borderRadius: '50%', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', textDecoration: 'none' }}><i className="fab fa-youtube"></i></a>}
-                    {tiktok    && <a href={tiktok}    target="_blank" rel="noopener noreferrer" style={{ width: '38px', height: '38px', borderRadius: '50%', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', textDecoration: 'none' }}><i className="fab fa-tiktok"></i></a>}
-                  </>
-                ) : (
-                  <>
-                    {['fa-facebook-f', 'fa-twitter', 'fa-instagram'].map(ic => (
-                      <a key={ic} href="#" style={{ width: '38px', height: '38px', borderRadius: '50%', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', textDecoration: 'none' }}><i className={`fab ${ic}`}></i></a>
-                    ))}
-                  </>
-                )}
+            {hasSocial && (
+              <div style={{ borderTop: '1px solid rgba(255,255,255,0.15)', paddingTop: '25px' }}>
+                <p style={{ margin: '0 0 15px 0', fontSize: '0.85rem', fontWeight: 700, opacity: 0.7, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Follow Us</p>
+                <div style={{ display: 'flex', gap: '12px' }}>
+                  {facebook  && <a href={facebook}  target="_blank" rel="noopener noreferrer" aria-label="Facebook" style={{ width: '38px', height: '38px', borderRadius: '50%', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', textDecoration: 'none' }}><i className="fab fa-facebook-f" aria-hidden="true"></i></a>}
+                  {twitter   && <a href={twitter}   target="_blank" rel="noopener noreferrer" aria-label="Twitter" style={{ width: '38px', height: '38px', borderRadius: '50%', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', textDecoration: 'none' }}><i className="fab fa-twitter" aria-hidden="true"></i></a>}
+                  {instagram && <a href={instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram" style={{ width: '38px', height: '38px', borderRadius: '50%', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', textDecoration: 'none' }}><i className="fab fa-instagram" aria-hidden="true"></i></a>}
+                  {linkedin  && <a href={linkedin}  target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" style={{ width: '38px', height: '38px', borderRadius: '50%', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', textDecoration: 'none' }}><i className="fab fa-linkedin-in" aria-hidden="true"></i></a>}
+                  {youtube   && <a href={youtube}   target="_blank" rel="noopener noreferrer" aria-label="YouTube" style={{ width: '38px', height: '38px', borderRadius: '50%', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', textDecoration: 'none' }}><i className="fab fa-youtube" aria-hidden="true"></i></a>}
+                  {tiktok    && <a href={tiktok}    target="_blank" rel="noopener noreferrer" aria-label="TikTok" style={{ width: '38px', height: '38px', borderRadius: '50%', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', textDecoration: 'none' }}><i className="fab fa-tiktok" aria-hidden="true"></i></a>}
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* Right: Contact Form */}
@@ -239,9 +235,9 @@ export default function Contact() {
 
       {/* Tenant-Configurable Map Section with Marker */}
       {(() => {
-        const mapLocation = (school?.schoolSetting as any)?.mapLocation || address;
-        const lat = (school?.schoolSetting as any)?.mapLatitude;
-        const lng = (school?.schoolSetting as any)?.mapLongitude;
+        const mapLocation = schoolWithSettings?.schoolSetting?.mapLocation || address;
+        const lat = schoolWithSettings?.schoolSetting?.mapLatitude;
+        const lng = schoolWithSettings?.schoolSetting?.mapLongitude;
 
         const mapQuery = (lat && lng) 
           ? `${lat},${lng}` 
@@ -276,6 +272,7 @@ export default function Contact() {
             <div style={{ height: '420px', width: '100%', position: 'relative' }}>
               <iframe
                 src={`https://maps.google.com/maps?q=${mapQuery}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
+                sandbox="allow-scripts allow-same-origin"
                 allowFullScreen
                 loading="lazy"
                 title="School Campus Map Location"

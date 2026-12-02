@@ -1,43 +1,62 @@
 services:
   db:
     image: postgres:15-alpine
-    restart: always
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: acadex
-    ports:
-      - "5432:5432"
+      POSTGRES_USER: ${POSTGRES_USER:-acadex}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-acadex}
+    # Security: Postgres is NOT published to the host network; internal compose network only.
     volumes:
       - acadex_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-acadex} -d ${POSTGRES_DB:-acadex}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   redis:
     image: redis:7-alpine
-    restart: always
-    ports:
-      - "6379:6379"
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}", "--appendonly", "yes"]
+    # Security: Redis is NOT published to the host network and requires authentication.
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a $${REDIS_PASSWORD} ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
 
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    command: sh -c "npx prisma db push --accept-data-loss && node dist/src/index.js"
+    command: sh -c "npx prisma migrate deploy && node dist/src/index.js"
     restart: unless-stopped
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://postgres:password@db:5432/acadex
-      REDIS_URL: redis://redis:6379
-      JWT_SECRET: dev_jwt_secret_do_not_use_in_prod_12345678
-      FRONTEND_URL: "http://localhost"
-      TRUST_PROXY: "nginx"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-acadex}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-acadex}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      QR_SIGNING_SECRET: ${QR_SIGNING_SECRET:?Set QR_SIGNING_SECRET in .env}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
+      TRUST_PROXY: ${TRUST_PROXY:-nginx}
       PORT: 5000
-    ports:
-      - "5000:5000"
+    # Security: Backend is only reachable through the Nginx reverse proxy.
     volumes:
       - local_storage:/app/storage
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   frontend:
     build:
@@ -45,7 +64,8 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     ports:
       - "80:80"
 

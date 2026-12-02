@@ -2,13 +2,13 @@ import { Router, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import prisma from '../lib/prisma';
-import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
+import { requireAuth, requireRole, AuthRequest, setAuthCookie } from '../middleware/auth';
 import { syncModuleEventToCalendar } from '../services/calendar.service';
 import { LedgerService } from '../services/ledger.service';
 import { getAccountId } from '../../prisma/seeders/coa.seeder';
 
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret-key';
+const JWT_SECRET = process.env.JWT_SECRET as string;
 
 // ════════════════════════════════════════════════════════════════════════════
 // 1. ACCOUNT CLAIM & VERIFICATION (Strict - Never allow open sign-up)
@@ -222,8 +222,10 @@ router.post('/claim-account', async (req: AuthRequest, res: Response) => {
         alumniId: updatedAlumni.id
       },
       JWT_SECRET,
-      { expiresIn: '7d' }
+      { algorithm: 'HS256', expiresIn: '7d' }
     );
+
+    setAuthCookie(res, token, 7 * 24 * 60 * 60 * 1000);
 
     res.json({
       success: true,

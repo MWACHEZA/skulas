@@ -17,6 +17,9 @@ export interface SchoolBranding {
   primaryColor?: string;
   accentColor?: string;
   logo?: string;
+  sidebarTheme?: 'dark' | 'primary' | 'light' | 'slate' | string;
+  headerTheme?: 'white' | 'slate' | 'primary-tint' | string;
+  mode?: 'light' | 'dark' | string;
 }
 
 export interface AuthSchool {
@@ -165,11 +168,47 @@ const AuthContext: React.Context<AuthContextType | null> =
   (globalWithAuth.__ACADEX_AUTH_CONTEXT__ = createContext<AuthContextType | null>(null));
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(localStorage.getItem('acadex_token'));
+  // Clear any legacy localStorage tokens on boot & sync logouts across open browser tabs
+  useEffect(() => {
+    localStorage.removeItem('acadex_token');
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('gate_auth_token');
+    localStorage.removeItem('gate_daily_allow_list');
+
+    const handleCrossTabLogout = () => {
+      setUser(null);
+      setActiveEntityState(null);
+      if (!window.location.pathname.includes('/login')) {
+        window.location.href = '/';
+      }
+    };
+
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      channel = new BroadcastChannel('acadex_auth');
+      channel.onmessage = (event) => {
+        if (event.data?.type === 'LOGOUT') handleCrossTabLogout();
+      };
+    }
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'acadex_logout_ts' && e.newValue) {
+        handleCrossTabLogout();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+
+    return () => {
+      channel?.close();
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
   const [user, setUser] = useState<AuthUser | null>(() => {
     const stored = localStorage.getItem('acadex_user');
     return stored ? JSON.parse(stored) : null;
   });
+  const token = user ? 'cookie' : null;
 
   const [isLeader, setIsLeader] = useState<boolean>(false);
   const [leadershipAssignment, setLeadershipAssignment] = useState<LeadershipAssignment | null>(null);
@@ -218,7 +257,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   const logout = useCallback(async () => {
-    if (token) {
+    if (user) {
       try {
         const { default: api } = await import('../lib/api');
         await api.post('/api/auth/logout');
@@ -227,12 +266,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
     localStorage.removeItem('acadex_token');
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('gate_auth_token');
+    localStorage.removeItem('gate_daily_allow_list');
+    localStorage.removeItem('user');
     localStorage.removeItem('acadex_user');
     localStorage.removeItem('acadex_active_entity');
-    setToken(null);
+    localStorage.setItem('acadex_logout_ts', String(Date.now()));
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        const ch = new BroadcastChannel('acadex_auth');
+        ch.postMessage({ type: 'LOGOUT' });
+        ch.close();
+      } catch {
+        // ignore broadcast errors
+      }
+    }
     setUser(null);
     setActiveEntityState(null);
-  }, [token]);
+  }, [user]);
 
   // Session Inactivity Idle Timeout Listener (Applies to all users/portals)
   useEffect(() => {
@@ -294,7 +346,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       iconContainer.style.justifyContent = 'center';
       iconContainer.style.fontSize = '28px';
       iconContainer.style.margin = '0 auto 24px';
-      iconContainer.innerHTML = '<i class="fas fa-exclamation-triangle"></i>';
+      const iconEl = document.createElement('i');
+      iconEl.className = 'fas fa-exclamation-triangle';
+      iconContainer.replaceChildren(iconEl);
 
       const title = document.createElement('h3');
       title.innerText = 'Session Expiry Warning';
@@ -401,16 +455,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // Storage event listener for multi-tab sync
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'acadex_token' && e.newValue === null) {
+      if ((e.key === 'acadex_token' || e.key === 'acadex_user') && e.newValue === null) {
         // Logged out in another tab
-        setToken(null);
         setUser(null);
         setActiveEntityState(null);
         window.location.reload();
       }
       if (e.key === 'acadex_active_entity' && e.newValue) {
         // Active entity changed in another tab
-        setActiveEntityState(JSON.parse(e.newValue));
+        try {
+          setActiveEntityState(JSON.parse(e.newValue));
+        } catch {
+          setActiveEntityState(null);
+        }
       }
     };
     window.addEventListener('storage', handleStorageChange);
@@ -441,19 +498,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const updatedUser = { ...user, linkedEntities: entities };
     setUser(updatedUser);
     localStorage.setItem('acadex_user', JSON.stringify(updatedUser));
-    
+
     // If we just added the first entity, set it as active
     if (entities.length > 0 && !activeEntity) {
       setActiveEntity(entities[0]);
     }
   };
 
-  const login = (newToken: string, newUser: AuthUser) => {
-    localStorage.setItem('acadex_token', newToken);
+  const login = (_newToken: string, newUser: AuthUser) => {
+    // JWT is stored in HttpOnly cookie set by backend; never persist raw JWT in localStorage
+    localStorage.removeItem('acadex_token');
     localStorage.setItem('acadex_user', JSON.stringify(newUser));
-    setToken(newToken);
     setUser(newUser);
-    
+
     // Auto-set the first linked entity as active if available
     if (newUser.linkedEntities && newUser.linkedEntities.length > 0) {
       setActiveEntity(newUser.linkedEntities[0]);
@@ -477,11 +534,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Map nested school fields to top-level AuthUser fields
         const enriched: AuthUser = {
           ...data,
-          schoolName:     data.school?.name     || data.schoolName,
-          schoolCode:     data.school?.code     || data.schoolCode,
+          schoolName: data.school?.name || data.schoolName,
+          schoolCode: data.school?.code || data.schoolCode,
           schoolBranding: data.school?.branding || data.schoolBranding,
-          schoolPlan:     data.schoolPlan       || data.school?.plan?.name || null,
-          schoolType:     data.school?.type       || data.schoolType || 'Secondary',
+          schoolPlan: data.schoolPlan || data.school?.plan?.name || null,
+          schoolType: data.school?.type || data.schoolType || 'Secondary',
         };
         setUser(enriched);
         localStorage.setItem('acadex_user', JSON.stringify(enriched));
@@ -533,15 +590,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user?.id, user?.role, token, refreshLeadership]);
 
   return (
-    <AuthContext.Provider value={{ 
-      user, 
-      token, 
+    <AuthContext.Provider value={{
+      user,
+      token,
       activeEntity,
-      login, 
-      logout, 
+      login,
+      logout,
       setActiveEntity,
       updateLinkedEntities,
-      isAuthenticated: !!token && !!user, 
+      isAuthenticated: !!token && !!user,
       hasRole,
       refreshUser,
       updateUser,
@@ -568,22 +625,22 @@ export function useAuth() {
     } catch {
       // ignore
     }
-    const storedToken = localStorage.getItem('acadex_token');
+    const storedToken = storedUser ? 'cookie' : null;
     return {
       user: storedUser,
       token: storedToken,
       activeEntity: storedEntity,
-      login: () => {},
-      logout: () => {},
-      setActiveEntity: () => {},
-      updateLinkedEntities: () => {},
-      isAuthenticated: !!storedToken && !!storedUser,
+      login: () => { },
+      logout: () => { },
+      setActiveEntity: () => { },
+      updateLinkedEntities: () => { },
+      isAuthenticated: !!storedUser,
       hasRole: (...roles: string[]) => (storedUser ? roles.includes(storedUser.role) : false),
-      refreshUser: async () => {},
-      updateUser: () => {},
+      refreshUser: async () => { },
+      updateUser: () => { },
       isLeader: false,
       leadershipAssignment: null,
-      refreshLeadership: async () => {},
+      refreshLeadership: async () => { },
     };
   }
   return ctx;

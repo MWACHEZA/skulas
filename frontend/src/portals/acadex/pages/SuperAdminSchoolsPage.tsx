@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../../../lib/api';
+import api, { getFriendlyApiError } from '../../../lib/api';
 import { useToast } from '../../../context/ToastContext';
+import { ConfirmDialog } from '../../../components/ui';
 
 interface SchoolRow {
   id: string;
@@ -105,41 +106,58 @@ export default function SuperAdminSchoolsPage() {
     }
   };
 
-  const handleExtendTrial = async (school: SchoolRow) => {
-    if (!window.confirm(`Extend trial for "${school.name}" by +7 days? (One-time only)`)) return;
-    try {
-      await api.post(`/api/super-admin/schools/${school.id}/extend-trial`);
-      showToast('Trial extended by +7 days', 'success');
-      fetchSchools();
-    } catch (err: unknown) {
-      const apiErr = err as { response?: { data?: { error?: string } } };
-      showToast(apiErr.response?.data?.error || 'Failed to extend trial', 'error');
-    }
+  const [confirmAction, setConfirmAction] = useState<{
+    type: 'extend-trial' | 'impersonate' | 'delete';
+    school: SchoolRow;
+  } | null>(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
+
+  const handleExtendTrial = (school: SchoolRow) => {
+    setConfirmAction({ type: 'extend-trial', school });
   };
 
-  const handleLoginAsSchool = async (school: SchoolRow) => {
-    if (!window.confirm(`Login as School Admin for "${school.name}"? This action is recorded in the audit log.`)) return;
-    try {
-      const { data } = await api.post(`/api/super-admin/schools/${school.id}/impersonate`);
-      localStorage.setItem('acadex_token', data.token);
-      localStorage.setItem('acadex_user', JSON.stringify(data.user));
-      window.open('/admin/dashboard', '_blank');
-      showToast(`Opened impersonation session for ${school.name}`, 'info');
-    } catch (err: unknown) {
-      const apiErr = err as { response?: { data?: { error?: string } } };
-      showToast(apiErr.response?.data?.error || 'Failed to impersonate school', 'error');
-    }
+  const handleLoginAsSchool = (school: SchoolRow) => {
+    setConfirmAction({ type: 'impersonate', school });
   };
 
-  const handleDelete = async (school: SchoolRow) => {
-    if (!window.confirm(`Cancel/Delete "${school.name}"? (Owner only — data is preserved.)`)) return;
+  const handleDelete = (school: SchoolRow) => {
+    setConfirmAction({ type: 'delete', school });
+  };
+
+  const executeConfirmAction = async (reason?: string) => {
+    if (!confirmAction) return;
+    const { type, school } = confirmAction;
+    setConfirmLoading(true);
     try {
-      await api.delete(`/api/super-admin/schools/${school.id}`);
-      showToast('School cancelled', 'warning');
-      fetchSchools();
+      if (type === 'extend-trial') {
+        await api.post(`/api/super-admin/schools/${school.id}/extend-trial`);
+        showToast('Trial extended by 7 days.', 'success');
+        fetchSchools();
+      } else if (type === 'impersonate') {
+        const { data } = await api.post(`/api/super-admin/schools/${school.id}/impersonate`);
+        // Impersonation JWT is carried via HttpOnly cookie set by the backend
+        localStorage.removeItem('acadex_token');
+        localStorage.setItem('acadex_user', JSON.stringify(data.user));
+        window.open('/admin/dashboard', '_blank', 'noopener,noreferrer');
+        showToast(`Opened impersonation session for ${school.name}.`, 'info');
+      } else if (type === 'delete') {
+        await api.delete(`/api/super-admin/schools/${school.id}`, {
+          data: reason ? { reason } : undefined,
+        });
+        showToast('School cancelled.', 'warning');
+        fetchSchools();
+      }
+      setConfirmAction(null);
     } catch (err: unknown) {
-      const apiErr = err as { response?: { data?: { error?: string } } };
-      showToast(apiErr.response?.data?.error || 'Only Platform Owners can delete schools', 'error');
+      const fallback =
+        type === 'extend-trial'
+          ? 'Failed to extend trial.'
+          : type === 'impersonate'
+            ? 'Failed to start impersonation session.'
+            : 'Only Platform Owners can delete schools.';
+      showToast(getFriendlyApiError(err, fallback), 'error');
+    } finally {
+      setConfirmLoading(false);
     }
   };
 
@@ -338,6 +356,41 @@ export default function SuperAdminSchoolsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={executeConfirmAction}
+        title={
+          confirmAction?.type === 'delete'
+            ? 'Cancel school tenant'
+            : confirmAction?.type === 'impersonate'
+              ? 'Sign in as school admin'
+              : 'Extend trial period'
+        }
+        recordName={
+          confirmAction ? `${confirmAction.school.name} (${confirmAction.school.code})` : ''
+        }
+        consequence={
+          confirmAction?.type === 'delete'
+            ? 'This school subscription will be cancelled (Platform Owner only). Existing data is preserved in archive.'
+            : confirmAction?.type === 'impersonate'
+              ? 'Opens an audited School Admin session in a new tab. All actions are logged under your super-admin account.'
+              : 'Extends the trial window by 7 days. This one-time extension cannot be repeated.'
+        }
+        confirmLabel={
+          confirmAction?.type === 'delete'
+            ? 'Cancel school'
+            : confirmAction?.type === 'impersonate'
+              ? 'Open admin session'
+              : 'Extend 7 days'
+        }
+        variant={confirmAction?.type === 'delete' ? 'danger' : 'primary'}
+        requireReason={confirmAction?.type === 'delete'}
+        reasonLabel="Audit reason for cancellation"
+        reasonPlaceholder="Enter the reason for cancelling this school..."
+        loading={confirmLoading}
+      />
     </div>
   );
 }

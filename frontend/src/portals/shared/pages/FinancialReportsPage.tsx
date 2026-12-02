@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { PaginatedTable } from '../../../components/shared/Pagination';
 import api from '../../../lib/api';
 import { useAccountingQuery } from '../../../hooks/useAccountingQuery';
@@ -19,6 +20,9 @@ import {
 import { toast } from '../../../context/ToastContext';
 
 export default function FinancialReportsPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const isAdminPortal = location.pathname.startsWith('/admin');
   const [activeReport, setActiveReport] = useState<
     'TRIAL_BALANCE' | 'INCOME_STATEMENT' | 'BALANCE_SHEET' | 'AR_AGING' | 'VAT_REPORT' | 'CASH_FLOW' | 'BUDGET_VS_ACTUAL' | 'GENERAL_LEDGER' | 'DAILY_COLLECTION' | 'TERM_FINANCIAL' | 'PAYROLL_SUMMARY' | 'BURSARY_REPORT'
   >('TRIAL_BALANCE');
@@ -425,8 +429,8 @@ export default function FinancialReportsPage() {
             </button>
 
             <button
-              onClick={handleSendSmsReminders}
-              disabled={sendingSms || arRows.length === 0}
+              type="button"
+              onClick={() => navigate(isAdminPortal ? '/admin/finance?tab=billing' : '/bursar/fees?tab=defaulters')}
               style={{
                 marginLeft: 'auto',
                 display: 'inline-flex',
@@ -439,10 +443,10 @@ export default function FinancialReportsPage() {
                 color: '#fff',
                 fontWeight: 600,
                 fontSize: '13px',
-                cursor: sendingSms ? 'not-allowed' : 'pointer'
+                cursor: 'pointer'
               }}
             >
-              <Send size={15} /> {sendingSms ? 'Dispatching SMS...' : 'Send SMS Reminders to Defaulters'}
+              <ArrowUpRight size={15} /> Manage Collections &amp; Send Reminders
             </button>
           </div>
 

@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { PaginatedTable } from '../../../components/shared/Pagination';
 import { useSearchParams } from 'react-router-dom';
-import { createRoot } from 'react-dom/client';
-import { flushSync } from 'react-dom';
 import { saveAs } from 'file-saver';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../context/ToastContext';
@@ -11,7 +9,6 @@ import api from '../../../lib/api';
 import TabbedPage, { type TabItem } from '../../../components/portals/shared/TabbedPage';
 import ReportDocument from '../../../components/portals/shared/ReportDocument';
 import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
 
 interface AssessmentItem {
   id: string;
@@ -481,90 +478,8 @@ export default function ParentAcademics() {
       }
     }
 
-    // 2. Client-side offscreen ReportDocument -> html2canvas -> jsPDF
-    const tempContainer = document.createElement('div');
-    tempContainer.style.position = 'fixed';
-    tempContainer.style.left = '-9999px';
-    tempContainer.style.top = '0';
-    tempContainer.style.width = '820px';
-    document.body.appendChild(tempContainer);
-
+    // 2. Crisp client-side vector jsPDF generation (no blurry html2canvas screenshots)
     try {
-      const renderDocData = previewReport || {
-        type: 'ACADEMIC',
-        customTitle: isProvisional
-          ? isTertiary
-            ? 'PROVISIONAL ACADEMIC SUMMARY'
-            : 'PROVISIONAL TERM PROGRESS SUMMARY'
-          : undefined,
-        term: data?.activeTerm || (isTertiary ? 'Semester 1' : 'Term 1'),
-        year: String(data?.activeYear || new Date().getFullYear()),
-        name: childName,
-        studentId: data?.student.studentId || '',
-        class: { name: data?.student.className || '' },
-        classPosition: data?.overview.classPosition || undefined,
-        totalStudentsInClass: data?.overview.totalClassStudents || undefined,
-        schoolType: data?.institutionType || template?.school?.type || (isTertiary ? 'tertiary' : 'primary'),
-        grades: (data?.subjectBreakdown || []).map(s => ({
-          subject: s.subjectName,
-          credits: s.credits,
-          score: s.score,
-          grade: s.grade,
-          comment: s.teacherComment || undefined,
-          classAverage: s.classAverage ?? undefined,
-          teacher: s.teacherName ? { name: s.teacherName } : undefined
-        })),
-        principalComment: data?.principalComment?.comment || undefined,
-        classTeacherComment: data?.principalComment?.classTeacherComment || undefined
-      };
-
-      const wrapper = document.createElement('div');
-      tempContainer.appendChild(wrapper);
-      const root = createRoot(wrapper);
-      flushSync(() => {
-        root.render(
-          <ReportDocument
-            data={renderDocData}
-            template={
-              template || {
-                config: { primaryColor: '#1e3a8a', showAttendance: true },
-                school: {
-                  name: data?.student.schoolName || 'Academic Institution',
-                  type: data?.institutionType || (isTertiary ? 'tertiary' : 'primary')
-                }
-              }
-            }
-          />
-        );
-      });
-
-      await new Promise(resolve => setTimeout(resolve, 180));
-
-      const targetEl = (wrapper.firstElementChild as HTMLElement) || wrapper;
-      const canvas = await html2canvas(targetEl, { scale: 2, useCORS: true, logging: false });
-      const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF('p', 'mm', 'a4');
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pageHeight = pdf.internal.pageSize.getHeight();
-      const imgHeight = (canvas.height * pdfWidth) / canvas.width;
-
-      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, imgHeight);
-      if (imgHeight > pageHeight) {
-        let heightLeft = imgHeight - pageHeight;
-        let position = -pageHeight;
-        while (heightLeft > 0) {
-          pdf.addPage();
-          pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
-          heightLeft -= pageHeight;
-          position -= pageHeight;
-        }
-      }
-
-      pdf.save(pdfFilename);
-      root.unmount();
-      showToast('PDF downloaded successfully.', 'success');
-    } catch (err) {
-      console.warn('Offscreen html2canvas PDF render fell back to vector jsPDF:', err);
       buildDirectPdfFallback(
         pdfFilename,
         childName,
@@ -574,10 +489,10 @@ export default function ParentAcademics() {
         isProvisional
       );
       showToast('PDF downloaded successfully.', 'success');
+    } catch (err) {
+      console.error('Vector PDF export error:', err);
+      showToast('Unable to generate PDF. Please try printing instead.', 'error');
     } finally {
-      if (document.body.contains(tempContainer)) {
-        document.body.removeChild(tempContainer);
-      }
       setDownloadingPdf(false);
     }
   };

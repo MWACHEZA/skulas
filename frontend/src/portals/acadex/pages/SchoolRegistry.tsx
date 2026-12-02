@@ -1,28 +1,40 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../../../lib/api';
+import api, { getFriendlyApiError } from '../../../lib/api';
 import { useToast } from '../../../context/ToastContext';
 import { SearchInput, ExportButton, PaginatedTable } from '../../../components/shared';
+import { ConfirmDialog } from '../../../components/ui';
 import '../../../styles/portal.css';
+
+interface RegistrySchool {
+  id: string;
+  code?: string;
+  name?: string;
+  country?: string;
+  type?: string;
+  plan?: string;
+  status?: string;
+  students?: number;
+  adminUserId?: string;
+  [key: string]: unknown;
+}
 
 export default function AcadexSchools() {
   const navigate = useNavigate();
   const { showToast } = useToast();
 
-  const [schools, setSchools] = useState<any[]>([]);
+  const [schools, setSchools] = useState<RegistrySchool[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
 
   // Modal States
-  const [editSchool, setEditSchool] = useState<any>(null);
-  const [planSchool, setPlanSchool] = useState<any>(null);
+  const [editSchool, setEditSchool] = useState<RegistrySchool | null>(null);
+  const [planSchool, setPlanSchool] = useState<RegistrySchool | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ code: string; name: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
-  useEffect(() => {
-    fetchSchools();
-  }, []);
-
-  const fetchSchools = async () => {
+  const fetchSchools = useCallback(async () => {
     try {
       const { data } = await api.get('/api/dashboard/acadex');
       setSchools(Array.isArray(data.schools) ? data.schools : []);
@@ -32,17 +44,21 @@ export default function AcadexSchools() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [showToast]);
 
-  const handleUpdate = async (code: string, updates: any) => {
+  useEffect(() => {
+    fetchSchools();
+  }, [fetchSchools]);
+
+  const handleUpdate = async (code: string, updates: Record<string, unknown>) => {
     try {
       await api.patch(`/api/schools/${code}`, updates);
       showToast('School updated successfully', 'success');
       fetchSchools();
       setEditSchool(null);
       setPlanSchool(null);
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to update school', 'error');
+    } catch (err: unknown) {
+      showToast(getFriendlyApiError(err, 'Failed to update school.'), 'error');
     }
   };
 
@@ -54,26 +70,34 @@ export default function AcadexSchools() {
 
     try {
       const { data } = await api.post(`/api/auth/impersonate/${userId}`);
-      localStorage.setItem('acadex_token', data.token);
+      // Impersonation JWT is carried via HttpOnly cookie set by the backend
+      localStorage.removeItem('acadex_token');
       localStorage.setItem('acadex_user', JSON.stringify(data.user));
       showToast(`Impersonating school administrator...`, 'info');
       window.location.href = '/admin/dashboard';
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to start impersonation session', 'error');
+    } catch (err: unknown) {
+      showToast(getFriendlyApiError(err, 'Failed to start impersonation session.'), 'error');
     }
   };
 
-  const handleDelete = async (code: string, name: string) => {
-    if (!window.confirm(`Are you sure you want to permanently delete school "${name}" (${code})? All associated records will be deactivated.`)) {
-      return;
-    }
+  const handleDelete = (code: string, name: string) => {
+    setDeleteTarget({ code, name });
+  };
 
+  const confirmDelete = async (reason?: string) => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await api.delete(`/api/schools/${code}`);
-      showToast('School deleted successfully', 'success');
+      await api.delete(`/api/schools/${deleteTarget.code}`, {
+        data: reason ? { reason } : undefined,
+      });
+      setDeleteTarget(null);
+      showToast('School deleted.', 'success');
       fetchSchools();
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to delete school', 'error');
+    } catch (err: unknown) {
+      showToast(getFriendlyApiError(err, 'Failed to delete school.'), 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -369,6 +393,21 @@ export default function AcadexSchools() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+        title="Delete school instance"
+        recordName={deleteTarget ? `${deleteTarget.name} (${deleteTarget.code})` : ''}
+        consequence="All associated users and school records will be deactivated immediately."
+        confirmLabel="Delete school"
+        requireReason
+        reasonLabel="Audit reason for deletion"
+        reasonPlaceholder="Enter the reason for deleting this school..."
+        variant="danger"
+        loading={deleting}
+      />
     </>
   );
 }

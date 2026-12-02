@@ -1,4 +1,4 @@
-import type { RoleTutorial, RoleId } from './types';
+import type { RoleTutorial } from './types';
 import { teacherTutorial } from './teacher.tutorial';
 import { bursarTutorial } from './bursar.tutorial';
 import { studentTutorial } from './student.tutorial';
@@ -9,6 +9,7 @@ import { adminTutorial } from './admin.tutorial';
 
 export * from './types';
 export * from './tourTargets';
+export * from './pageGuides';
 
 export const ROLE_TUTORIALS: Record<string, RoleTutorial> = {
   ADMIN: adminTutorial,

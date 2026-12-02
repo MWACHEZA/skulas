@@ -69,6 +69,7 @@ export const Pagination: React.FC<PaginationProps> = ({
 
   return (
     <div
+      className="no-print"
       style={{
         display: 'flex',
         justifyContent: 'space-between',

@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import express, { Response } from 'express';
 import prisma from '../lib/prisma';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
@@ -120,9 +121,15 @@ router.get('/students', requireRole('SCHOOL_ADMIN', 'TEACHER', 'BURSAR', 'SECRET
             { studentId: { contains: search, mode: 'insensitive' } }
           ]
         } : {}),
-        ...(classId ? { enrolments: { some: { classId, status: 'Active' } } } : {})
+        ...(classId ? {
+          OR: [
+            { classId },
+            { enrolments: { some: { classId, status: 'Active' } } }
+          ]
+        } : {})
       },
       include: {
+        class: { select: { id: true, name: true, level: true, formLevel: true, programId: true, academicYearId: true } },
         enrolments: {
           include: {
             schoolClass: { select: { id: true, name: true, formLevel: true, programId: true } },
@@ -132,8 +139,8 @@ router.get('/students', requireRole('SCHOOL_ADMIN', 'TEACHER', 'BURSAR', 'SECRET
         },
         moduleEnrolments: { orderBy: { createdAt: 'desc' } }
       },
-      orderBy: { createdAt: 'desc' },
-      take: 200
+      orderBy: { name: 'asc' },
+      take: 1000
     });
 
     res.json({ students });
@@ -154,9 +161,15 @@ router.post('/students', requireRole('SCHOOL_ADMIN', 'SECRETARY'), async (req: A
     const cal = await requireCalendarConfigured(schoolId);
     if (!cal.ok) return res.status(400).json({ error: cal.error, code: 'CALENDAR_REQUIRED' });
 
-    const { firstName, lastName, dob, gender, classId, programId, admissionNumber } = req.body || {};
+    const { firstName, lastName, dob, gender, classId, programId, admissionNumber, studentEmail } = req.body || {};
     if (!firstName?.trim() || !lastName?.trim() || !classId) {
       return res.status(400).json({ error: 'First name, last name, and class are required.' });
+    }
+
+    const normalizedStudentEmail = studentEmail?.trim() ? String(studentEmail).trim().toLowerCase() : null;
+    if (normalizedStudentEmail) {
+      const dupUser = await prisma.user.findUnique({ where: { email: normalizedStudentEmail } });
+      if (dupUser) return res.status(409).json({ error: 'A user with this student email already exists.' });
     }
 
     const schoolClass = await prisma.schoolClass.findFirst({ where: { id: String(classId), schoolId } });
@@ -170,7 +183,7 @@ router.post('/students', requireRole('SCHOOL_ADMIN', 'SECRETARY'), async (req: A
       }
     }
 
-    const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { code: true } });
+    const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { code: true, subdomain: true } });
     const count = await prisma.student.count({ where: { schoolId } });
     const prefix = (school?.code || 'STU').replace(/[^A-Z0-9]/gi, '').slice(0, 6).toUpperCase();
     const finalAdmissionNo = admissionNumber?.trim()
@@ -183,12 +196,32 @@ router.post('/students', requireRole('SCHOOL_ADMIN', 'SECRETARY'), async (req: A
     const fullName = `${String(firstName).trim()} ${String(lastName).trim()}`;
     const academicYearId = schoolClass.academicYearId || cal.currentYear!.id;
 
+    const inviteToken = normalizedStudentEmail ? crypto.randomBytes(16).toString('hex') : null;
+
     const result = await prisma.$transaction(async (tx) => {
+      let studentUserId: string | null = null;
+      if (normalizedStudentEmail) {
+        const stuUser = await tx.user.create({
+          data: {
+            email: normalizedStudentEmail,
+            password: `INVITED_PENDING_${crypto.randomBytes(24).toString('hex')}`,
+            name: fullName,
+            role: 'STUDENT',
+            status: 'Invited',
+            schoolId,
+            createdBy: req.user!.id
+          }
+        });
+        studentUserId = stuUser.id;
+      }
+
       const student = await tx.student.create({
         data: {
           schoolId,
           studentId: finalAdmissionNo,
           name: fullName,
+          email: normalizedStudentEmail,
+          userId: studentUserId,
           dob: dob ? new Date(dob) : null,
           gender: gender ? String(gender) : null,
           classId: schoolClass.id,
@@ -196,6 +229,22 @@ router.post('/students', requireRole('SCHOOL_ADMIN', 'SECRETARY'), async (req: A
           currentStatus: 'Active Student'
         }
       });
+
+      if (studentUserId && inviteToken && normalizedStudentEmail) {
+        await tx.user.update({ where: { id: studentUserId }, data: { linkedStudentId: student.id } });
+        await tx.invite.create({
+          data: {
+            schoolId,
+            email: normalizedStudentEmail,
+            role: 'STUDENT',
+            token: inviteToken,
+            status: 'Pending',
+            expiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000),
+            createdBy: req.user!.id,
+            linkedStudentId: student.id
+          }
+        });
+      }
 
       const enrolment = await tx.enrolment.create({
         data: {
@@ -217,14 +266,19 @@ router.post('/students', requireRole('SCHOOL_ADMIN', 'SECRETARY'), async (req: A
           actorId: req.user!.id,
           schoolId,
           ipAddress: req.ip || 'unknown',
-          details: { admissionNumber: finalAdmissionNo, name: fullName, classId: schoolClass.id, academicYearId }
+          details: { admissionNumber: finalAdmissionNo, name: fullName, classId: schoolClass.id, academicYearId, invitedEmail: normalizedStudentEmail }
         }
       });
 
       return { student, enrolment };
     });
 
-    res.status(201).json({ success: true, ...result });
+    const frontendBase = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const studentInviteUrl = inviteToken
+      ? `${frontendBase}/accept-invite?token=${inviteToken}${school?.subdomain ? `&subdomain=${school.subdomain}` : ''}`
+      : null;
+
+    res.status(201).json({ success: true, ...result, studentInviteUrl });
   } catch (error: any) {
     res.status(500).json({ error: error.message || 'Failed to enrol student' });
   }

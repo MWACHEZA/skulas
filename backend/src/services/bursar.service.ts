@@ -916,6 +916,10 @@ export class BursarService {
           include: { allocations: true },
           orderBy: { dueDate: 'asc' }
         },
+        fees: {
+          where: { status: { notIn: ['PAID', 'paid', 'WAIVED', 'waived'] } },
+          orderBy: { dueDate: 'asc' }
+        },
         parents: {
           include: { parent: { include: { user: { select: { phone: true } } } } }
         },
@@ -932,14 +936,10 @@ export class BursarService {
       let days61_90 = 0;
       let over90 = 0;
 
-      for (const inv of student.studentInvoices) {
-        const allocated = inv.allocations.reduce((sum, a) => sum + a.allocatedAmount, 0);
-        const unpaid = round2(inv.totalAmount - allocated);
-        if (unpaid <= 0) continue;
-
-        const due = inv.dueDate ? new Date(inv.dueDate).getTime() : new Date(inv.createdAt).getTime();
+      const bucketAmount = (unpaid: number, dueDate?: Date | null, createdAt?: Date) => {
+        if (unpaid <= 0) return;
+        const due = dueDate ? new Date(dueDate).getTime() : createdAt ? new Date(createdAt).getTime() : now;
         const diffDays = Math.max(0, Math.floor((now - due) / (1000 * 60 * 60 * 24)));
-
         if (diffDays <= 30) {
           current += unpaid;
         } else if (diffDays <= 60) {
@@ -948,6 +948,25 @@ export class BursarService {
           days61_90 += unpaid;
         } else {
           over90 += unpaid;
+        }
+      };
+
+      let hasInvoiceArrears = false;
+      for (const inv of student.studentInvoices) {
+        const allocated = inv.allocations.reduce((sum, a) => sum + a.allocatedAmount, 0);
+        const unpaid = round2(inv.totalAmount - allocated);
+        if (unpaid <= 0) continue;
+        hasInvoiceArrears = true;
+        bucketAmount(unpaid, inv.dueDate, inv.createdAt);
+      }
+
+      // Include students billed via the Fee ledger (who don't have duplicate posted StudentInvoices)
+      if (!hasInvoiceArrears && student.fees.length > 0) {
+        for (const fee of student.fees) {
+          const netFee = round2(Math.max(0, (fee.amount || 0) - (fee.discount || 0)));
+          const unpaid = round2(netFee - (fee.paid || 0));
+          if (unpaid <= 0) continue;
+          bucketAmount(unpaid, fee.dueDate, fee.createdAt);
         }
       }
 

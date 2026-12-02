@@ -1170,7 +1170,7 @@ export default function ParentDashboard() {
                   <a
                     href={tripData.blankFormUrl}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     style={{
                       padding: '6px 10px',
                       borderRadius: 6,

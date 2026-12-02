@@ -1,0 +1,113 @@
+/* ==============================================================================
+ * ACADEX Global Print Stylesheet
+ * ==============================================================================
+ * Ensures printed documents contain ONLY document content — never sidebars,
+ * topbars, navigation, filter bars, buttons, toasts, modals, or pagination.
+ * ============================================================================== */
+
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@page a4-landscape {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+@page thermal-80mm {
+  size: 80mm auto;
+  margin: 4mm;
+}
+
+.print-landscape {
+  page: a4-landscape;
+}
+
+.print-thermal-80mm {
+  page: thermal-80mm;
+}
+
+@media print {
+  /* Hide application chrome, interactive controls, and ALL pagination */
+  .no-print,
+  .portal-sidebar,
+  .portal-topbar,
+  .portal-header,
+  .portal-nav,
+  .portal-footer,
+  .toast-container,
+  .acadex-toast-container,
+  .filter-bar,
+  .pagination,
+  nav,
+  aside,
+  button:not(.print-visible) {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-family: var(--font-sans, 'Inter', sans-serif) !important;
+    font-size: 11pt !important;
+    line-height: 1.4 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: economy;
+    print-color-adjust: economy;
+  }
+
+  .portal-main,
+  .portal-content,
+  .portal-container {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  /* Strip ink-wasting shadows and backgrounds */
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+
+  /* Repeat table headers across page breaks & prevent split rows/totals */
+  table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+  }
+
+  thead {
+    display: table-header-group !important;
+  }
+
+  tfoot {
+    display: table-footer-group !important;
+  }
+
+  tr,
+  .print-keep-together,
+  .totals-block {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* Reprint watermark for duplicate fiscal receipts */
+  .print-copy-watermark {
+    display: block !important;
+    text-align: center;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    border: 1px dashed #000000;
+    padding: 2px 6px;
+    margin: 4px 0;
+  }
+}
+

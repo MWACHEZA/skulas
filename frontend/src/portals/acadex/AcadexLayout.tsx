@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import DashboardLayout from '../../components/portals/DashboardLayout';
 import type { NavItem } from '../../components/portals/DashboardLayout';
-import ProtectedRoute from '../../components/portals/ProtectedRoute';
+import ProtectedRoute from '../../components/auth/ProtectedRoute';
+import { useAuth } from '../../contexts/AuthContext';
 import api from '../../lib/api';
 
 interface SuperAdminNavMeta {
@@ -15,12 +16,14 @@ interface SuperAdminNavMeta {
 }
 
 export default function AcadexLayout() {
+  const { isAuthenticated, user } = useAuth();
   const [meta, setMeta] = useState<SuperAdminNavMeta>({
     subRole: 'Owner',
     badges: { trialRequests: 0, paymentsToVerify: 0, supportTickets: 0, attentionCount: 0 }
   });
 
   useEffect(() => {
+    if (!isAuthenticated || user?.role !== 'SUPER_ADMIN') return;
     let active = true;
     api
       .get('/api/super-admin/overview/dashboard')
@@ -40,7 +43,7 @@ export default function AcadexLayout() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isAuthenticated, user?.role]);
 
   const navItems = useMemo<NavItem[]>(() => {
     const role = meta.subRole || 'Owner';
@@ -114,7 +117,7 @@ export default function AcadexLayout() {
   }, [meta]);
 
   return (
-    <ProtectedRoute allowedRoles={['SUPER_ADMIN']} redirectTo="/acadex/login">
+    <ProtectedRoute allowedRoles={['SUPER_ADMIN']} loginPath="/acadex/login">
       <DashboardLayout
         portalName="Acadex Platform"
         portalIcon="fas fa-shield-alt"

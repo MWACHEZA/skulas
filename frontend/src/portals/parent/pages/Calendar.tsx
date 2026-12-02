@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useToast } from '../../../context/ToastContext';
 import api from '../../../lib/api';
-import { SkeletonLoader, PaginatedTable } from '../../../components/shared';
+import { SkeletonLoader } from '../../../components/shared';
+import { printSafeTable } from '../../../utils/printDocument';
 import '../../../styles/portal.css';
 
 interface CalendarEventItem {
@@ -177,64 +178,26 @@ export default function ParentCalendar() {
     showToast('Calendar exported (.ics). Importable to Apple, Google & Outlook calendars.', 'success');
   };
 
-  // Download printable term planner
+  // Download printable term planner (full unpaginated event list, safe escaped HTML)
   const handleDownloadPlanner = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      showToast('Pop-up blocked. Please allow pop-ups to print the term planner.', 'error');
-      return;
-    }
-
-    const html = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Academic Term Planner - Calendar</title>
-        <style>
-          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 40px; color: #1e293b; }
-          h1 { margin: 0 0 4px; font-size: 24px; color: #0f172a; }
-          p { margin: 0 0 24px; color: #64748b; font-size: 14px; }
-          table { width: 100%; border-collapse: collapse; margin-top: 16px; }
-          th { background: #f1f5f9; text-align: left; padding: 10px 14px; font-size: 12px; text-transform: uppercase; border-bottom: 2px solid #cbd5e1; }
-          td { padding: 12px 14px; border-bottom: 1px solid #e2e8f0; font-size: 13px; }
-          .badge { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; background: #e2e8f0; }
-          @media print { button { display: none; } }
-        </style>
-      </head>
-      <body>
-        <h1>Academic Calendar & Term Planner</h1>
-        <p>Generated on ${new Date().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
-        <PaginatedTable>
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Event Title</th>
-              <th>Category</th>
-              <th>Time</th>
-              <th>Location</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${events.map(e => `
-              <tr>
-                <td><strong>${new Date(e.rawDate).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })}</strong></td>
-                <td>${e.title}</td>
-                <td><span class="badge">${e.category}</span></td>
-                <td>${e.time}</td>
-                <td>${e.location}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </PaginatedTable>
-        <script>
-          window.onload = function() { window.print(); };
-        </script>
-      </body>
-      </html>
-    `;
-
-    printWindow.document.write(html);
-    printWindow.document.close();
+    printSafeTable({
+      title: 'Academic Calendar & Term Planner',
+      subtitle: `Generated on ${new Date().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}`,
+      columns: [
+        { header: 'Date' },
+        { header: 'Event Title' },
+        { header: 'Category' },
+        { header: 'Time' },
+        { header: 'Location' },
+      ],
+      rows: events.map((e) => [
+        new Date(e.rawDate).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' }),
+        e.title,
+        e.category,
+        e.time,
+        e.location,
+      ]),
+    });
     showToast('Term planner ready for printing / saving as PDF.', 'success');
   };
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { PaginatedTable } from '../../../components/shared/Pagination';
 import { useSearchParams } from 'react-router-dom';
 import api from '../../../lib/api';
@@ -11,6 +11,10 @@ import { getAvatarUrl } from '../../../utils/formatters';
 import '../../../styles/portal.css';
 
 type ConfigTab = 'branding' | 'colors' | 'public-images' | 'gateways' | 'notifications' | 'backup' | 'modules';
+
+interface ApiErrorShape {
+  response?: { data?: { error?: string } };
+}
 
 export default function AdminSystemConfig() {
   const { user, updateUser } = useAuth();
@@ -38,12 +42,7 @@ export default function AdminSystemConfig() {
   const [modulesLoading, setModulesLoading] = useState(false);
   const [togglingModule, setTogglingModule] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchModules();
-    fetchSchoolSettings();
-  }, []);
-
-  const fetchSchoolSettings = async () => {
+  const fetchSchoolSettings = useCallback(async () => {
     try {
       const { data } = await api.get('/api/schools/settings');
       if (data) {
@@ -75,7 +74,26 @@ export default function AdminSystemConfig() {
     } catch (err) {
       console.warn('Could not load school settings for AdminSystemConfig', err);
     }
-  };
+  }, [user?.schoolName, user?.schoolCode, user?.school?.branding?.logo]);
+
+  const fetchModules = useCallback(async () => {
+    setModulesLoading(true);
+    try {
+      const { data } = await api.get('/api/schools/modules');
+      if (data?.modules) {
+        setModules(data.modules);
+      }
+    } catch (err) {
+      console.error('Failed to load school modules', err);
+    } finally {
+      setModulesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchModules();
+    fetchSchoolSettings();
+  }, [fetchModules, fetchSchoolSettings]);
 
   const handleUploadLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -92,8 +110,8 @@ export default function AdminSystemConfig() {
       window.dispatchEvent(new CustomEvent('school-settings-updated', { detail: { type: 'logo' } }));
       localStorage.setItem('school_settings_updated', Date.now().toString());
       showToast('Official School Crest / Logo updated successfully!', 'success');
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to upload logo', 'error');
+    } catch (err) {
+      showToast((err as ApiErrorShape).response?.data?.error || 'Failed to upload logo', 'error');
     } finally {
       setLogoUploading(false);
       e.target.value = '';
@@ -120,25 +138,11 @@ export default function AdminSystemConfig() {
       window.dispatchEvent(new CustomEvent('school-settings-updated', { detail: { type: 'favicon' } }));
       localStorage.setItem('school_settings_updated', Date.now().toString());
       showToast('Browser tab favicon updated successfully!', 'success');
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to upload favicon', 'error');
+    } catch (err) {
+      showToast((err as ApiErrorShape).response?.data?.error || 'Failed to upload favicon', 'error');
     } finally {
       setFaviconUploading(false);
       e.target.value = '';
-    }
-  };
-
-  const fetchModules = async () => {
-    setModulesLoading(true);
-    try {
-      const { data } = await api.get('/api/schools/modules');
-      if (data?.modules) {
-        setModules(data.modules);
-      }
-    } catch (err) {
-      console.error('Failed to load school modules', err);
-    } finally {
-      setModulesLoading(false);
     }
   };
 
@@ -163,8 +167,8 @@ export default function AdminSystemConfig() {
           }
         });
       }
-    } catch (err: any) {
-      showToast(err.response?.data?.error || `Failed to update ${moduleKey} module`, 'error');
+    } catch (err) {
+      showToast((err as ApiErrorShape).response?.data?.error || `Failed to update ${moduleKey} module`, 'error');
     } finally {
       setTogglingModule(null);
     }
@@ -241,8 +245,8 @@ export default function AdminSystemConfig() {
       window.dispatchEvent(new CustomEvent('school-settings-updated', { detail: { type: 'profile' } }));
       localStorage.setItem('school_settings_updated', Date.now().toString());
       showToast('School profile, branding, and fiscal receipt details updated successfully!', 'success');
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to update settings', 'error');
+    } catch (err) {
+      showToast((err as ApiErrorShape).response?.data?.error || 'Failed to update settings', 'error');
     } finally {
       setSaving(false);
     }
@@ -682,9 +686,27 @@ export default function AdminSystemConfig() {
                     <span>$450.00 USD</span>
                   </div>
 
+                  <div style={{ display: 'flex', justifyContent: 'center', margin: '10px 0 8px' }}>
+                    <img
+                      src={`${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/qr/document-qr?type=RECEIPT&ref=REC-2026-00491&school=${encodeURIComponent(profile.schoolCode || 'ACADEX')}&student=STU-1004&amount=450.00`}
+                      alt="Verify Fiscal Receipt QR"
+                      title="Scannable Cryptographic Verification QR"
+                      style={{ width: 64, height: 64, borderRadius: 4, border: '1px solid #cbd5e1', padding: 2, background: '#fff' }}
+                    />
+                  </div>
+
                   <div style={{ fontSize: '0.72rem', color: '#64748b', textAlign: 'center', borderTop: '1px dashed #cbd5e1', paddingTop: 10 }}>
                     {profile.receiptFooter}
                   </div>
+                </div>
+
+                <div style={{ marginTop: 12, textAlign: 'right' }}>
+                  <a
+                    href="/admin/academics/marks?tab=reports"
+                    style={{ fontSize: '0.74rem', fontWeight: 700, color: '#2563eb', textDecoration: 'none' }}
+                  >
+                    Customize Receipt Layout (Drag &amp; Drop) →
+                  </a>
                 </div>
               </div>
             </div>

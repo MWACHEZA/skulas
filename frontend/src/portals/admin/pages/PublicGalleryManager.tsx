@@ -165,7 +165,7 @@ export default function PublicGalleryManager() {
             <a
               href={`/school/${schoolCode}/gallery`}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="portal-btn-secondary"
               style={{ padding: '9px 14px', borderRadius: 10, textDecoration: 'none', fontSize: '0.84rem' }}
             >

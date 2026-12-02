@@ -383,9 +383,84 @@ export class PaynowService {
   }
 
   /**
-   * For testing & simulated verification
+   * Look up an in-flight Paynow session by reference
+   */
+  static getSession(reference: string): PaynowSession | undefined {
+    return sessionStore.get(reference);
+  }
+
+  /**
+   * Verify a Paynow webhook callback (SHA-512 hash + amount + server-to-server pollUrl)
+   * before completing payment posting.
+   */
+  static async verifyWebhookAndComplete(payload: Record<string, any>): Promise<{ verified: boolean; reference?: string; reason?: string }> {
+    const reference = typeof payload?.reference === 'string' ? payload.reference.trim() : '';
+    const receivedHash = typeof payload?.hash === 'string' ? payload.hash.trim().toUpperCase() : '';
+    if (!reference || !receivedHash) {
+      return { verified: false, reason: 'Missing reference or hash' };
+    }
+
+    const session = sessionStore.get(reference);
+    if (!session) {
+      return { verified: false, reason: 'Unknown payment session' };
+    }
+
+    const { merchantKey, isTest } = await this.getSchoolCredentials(session.schoolId);
+    if (!merchantKey || isTest) {
+      return { verified: false, reason: 'Paynow credentials not configured for institution' };
+    }
+
+    // Paynow SHA-512 verification: concatenate all non-hash payload values + merchantKey
+    let concat = '';
+    for (const [key, val] of Object.entries(payload)) {
+      if (key.toLowerCase() === 'hash') continue;
+      concat += String(val ?? '');
+    }
+    const expectedHash = crypto.createHash('sha512').update(concat + merchantKey).digest('hex').toUpperCase();
+
+    const receivedBuf = Buffer.from(receivedHash, 'utf8');
+    const expectedBuf = Buffer.from(expectedHash, 'utf8');
+    if (receivedBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(receivedBuf, expectedBuf)) {
+      return { verified: false, reason: 'Invalid Paynow webhook signature' };
+    }
+
+    // Verify amount matches the initiated session
+    const reportedAmount = Number(payload.amount);
+    if (Number.isFinite(reportedAmount) && Math.abs(reportedAmount - session.amount) > 0.01) {
+      return { verified: false, reason: 'Amount mismatch' };
+    }
+
+    const status = String(payload.status || '').toLowerCase();
+    if (status === 'paid' || status === 'awaiting delivery' || status === 'delivered') {
+      // Cross-verify server-to-server via pollUrl when available
+      if (session.pollUrl) {
+        const pollResp = await fetch(session.pollUrl);
+        const pollText = await pollResp.text();
+        const pollData = new URLSearchParams(pollText);
+        const pollStatus = (pollData.get('status') || '').toLowerCase();
+        if (pollStatus !== 'paid' && pollStatus !== 'awaiting delivery' && pollStatus !== 'delivered') {
+          return { verified: false, reason: `Paynow poll verification returned ${pollStatus || 'unknown'}` };
+        }
+      }
+      await this.completePayment(reference);
+      return { verified: true, reference };
+    }
+
+    if (status === 'cancelled' || status === 'failed') {
+      session.status = status === 'cancelled' ? 'CANCELLED' : 'FAILED';
+      session.updatedAt = Date.now();
+    }
+
+    return { verified: true, reference };
+  }
+
+  /**
+   * For testing & simulated verification (disabled in production)
    */
   static async simulateApproval(reference: string): Promise<PaynowSession> {
+    if (process.env.NODE_ENV === 'production' || process.env.ALLOW_PAYNOW_SIMULATION !== 'true') {
+      throw new Error('Paynow payment simulation is disabled');
+    }
     return this.completePayment(reference);
   }
 }

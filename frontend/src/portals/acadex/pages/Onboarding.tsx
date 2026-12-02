@@ -144,7 +144,7 @@ export default function AcadexProvisioning() {
           <a
             href={`https://wa.me/${form.adminPhone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(whatsappText)}`}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="portal-btn-secondary"
             style={{ padding: '10px 18px', borderRadius: 10, textDecoration: 'none' }}
           >

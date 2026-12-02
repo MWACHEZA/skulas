@@ -5,8 +5,7 @@ import { useToast } from '../../../context/ToastContext';
 import api from '../../../lib/api';
 import { SkeletonLoader, SearchInput } from '../../../components/shared';
 import '../../../styles/portal.css';
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
+import { exportToPdf } from '../../../utils/exportService';
 
 interface ShiftAssignment {
   id: string;
@@ -180,31 +179,27 @@ export default function AncillarySchedules() {
   };
 
   const handleExportPDF = async () => {
-    const element = document.getElementById('schedules-print-area');
-    if (!element) return;
-
-    const originalStyle = element.getAttribute('style') || '';
-    element.style.padding = '24px';
-    element.style.background = 'white';
-
     try {
-      showToast('Generating PDF, please wait...', 'info');
-      const canvas = await html2canvas(element, {
-        scale: 2,
-        useCORS: true,
-        ignoreElements: (el) => el.classList && el.classList.contains('no-print')
+      showToast('Generating structured schedule PDF...', 'info');
+      await exportToPdf({
+        filename: `Work_Schedules_${new Date().toISOString().split('T')[0]}`,
+        title: 'Staff Duty & Work Schedules',
+        subtitle: dayFilter === 'ALL' ? 'Full Weekly Roster' : `Day: ${DAYS_OF_WEEK[dayFilter]}`,
+        schoolName: user?.schoolName || 'School Institution',
+        columns: [
+          { header: 'Staff Member', formatter: (_, r) => r.user?.name || 'Unassigned' },
+          { header: 'Department', formatter: (_, r) => r.user?.dept?.name || r.user?.role || '—' },
+          { header: 'Day', formatter: (_, r) => DAYS_OF_WEEK[r.dayOfWeek] || '—' },
+          { header: 'Start', key: 'startTime' },
+          { header: 'End', key: 'endTime' },
+          { header: 'Location', key: 'location' },
+          { header: 'Duty / Task', key: 'task' },
+        ],
+        data: shifts,
       });
-      const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF('p', 'mm', 'a4');
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-      pdf.save(`Work_Schedules_${new Date().toISOString().split('T')[0]}.pdf`);
       showToast('PDF downloaded successfully', 'success');
     } catch {
       showToast('Failed to generate PDF', 'error');
-    } finally {
-      element.setAttribute('style', originalStyle);
     }
   };
 

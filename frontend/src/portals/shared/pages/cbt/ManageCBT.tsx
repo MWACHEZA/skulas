@@ -7,6 +7,7 @@ import { useAuth } from '../../../../contexts/AuthContext';
 import { useToast } from '../../../../context/ToastContext';
 import api from '../../../../lib/api';
 import SkeletonLoader from '../../../../components/shared/SkeletonLoader';
+import { printSafeDocument } from '../../../../utils/printDocument';
 
 export default function ManageCBT() {
   const { user } = useAuth();
@@ -220,35 +221,31 @@ export default function ManageCBT() {
   // ─── Print ────────────────────────────────────────────────────────────────
   const handlePrintExam = () => {
     if (!previewData) return;
-    const html = buildExamHtml(true);
-    const printWin = window.open('', '_blank', 'width=900,height=700');
-    if (!printWin) { showToast('Pop-up blocked. Please allow pop-ups for this site.', 'warning'); return; }
-    printWin.document.write(html);
-    printWin.document.close();
-    printWin.focus();
-    printWin.onload = () => setTimeout(() => { printWin.print(); printWin.close(); }, 400);
-    setTimeout(() => { try { printWin.print(); printWin.close(); } catch (_) {} }, 1200);
+    const fullHtml = buildExamHtml(true);
+    const bodyMatch = fullHtml.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+    printSafeDocument({
+      title: previewData.title || 'Exam Paper',
+      bodyHtml: bodyMatch ? bodyMatch[1] : fullHtml,
+      extraCss: 'body { font-family: "Times New Roman", Times, serif; padding: 0; }',
+    });
   };
 
   // ─── Download PDF ─────────────────────────────────────────────────────────
   const [generatingPdf, setGeneratingPdf] = useState(false);
   const handleDownloadPDF = () => {
     if (!previewData || generatingPdf) return;
-    const html = buildExamHtml(false);
-    const printWin = window.open('', '_blank', 'width=900,height=700');
-    if (!printWin) { showToast('Pop-up blocked. Please allow pop-ups for this site.', 'warning'); return; }
     setGeneratingPdf(true);
-    printWin.document.write(html);
-    printWin.document.close();
-    printWin.focus();
-    const cleanup = () => { setGeneratingPdf(false); };
-    const doPrint = () => {
-      // Trigger browser Save as PDF dialog
-      printWin.print();
-      setTimeout(() => { try { printWin.close(); } catch (_) {} cleanup(); }, 1000);
-    };
-    printWin.onload = () => setTimeout(doPrint, 400);
-    setTimeout(doPrint, 1500);
+    try {
+      const fullHtml = buildExamHtml(false);
+      const bodyMatch = fullHtml.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+      printSafeDocument({
+        title: previewData.title || 'Exam Paper',
+        bodyHtml: bodyMatch ? bodyMatch[1] : fullHtml,
+        extraCss: 'body { font-family: "Times New Roman", Times, serif; padding: 0; }',
+      });
+    } finally {
+      window.setTimeout(() => setGeneratingPdf(false), 800);
+    }
   };
 
 

@@ -3,16 +3,12 @@ import { Request } from 'express';
 import { getClientIp } from '../lib/client-ip';
 
 /**
- * Helper to identify client by IP + short token fingerprint so users on shared school Wi-Fi/NAT
- * do not exhaust each other's rate limits. Uses trusted client IP extraction (ignores spoofed XFF).
+ * Helper to identify client by trusted client IP.
+ * Never trust arbitrary Authorization header suffixes for keying, as an attacker can rotate
+ * random Bearer tokens to bypass per-IP rate limits on unauthenticated endpoints.
  */
 const getClientKey = (req: Request): string => {
-  const ip = ipKeyGenerator(getClientIp(req));
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ') && authHeader.length > 24) {
-    return `${ip}:${authHeader.slice(-16)}`;
-  }
-  return ip;
+  return ipKeyGenerator(getClientIp(req));
 };
 
 /**
@@ -98,5 +94,20 @@ export const uploadLimiter = rateLimit({
   validate: { keyGeneratorIpFallback: false },
   message: {
     error: 'Upload limit reached for this hour. Please try again later.'
+  }
+});
+
+/**
+ * AI Limiter: Protects Google Gemini endpoints against prompt-flooding and bill exhaustion
+ */
+export const aiLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: process.env.NODE_ENV === 'production' ? 12 : 60,
+  keyGenerator: (req) => ipKeyGenerator(getClientIp(req)),
+  validate: { keyGeneratorIpFallback: false },
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Too many AI assistant requests. Please wait a minute before sending another message.'
   }
 });

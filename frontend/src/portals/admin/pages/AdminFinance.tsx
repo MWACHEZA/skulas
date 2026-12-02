@@ -1,16 +1,17 @@
 import { useSearchParams } from 'react-router-dom';
 import AdminFees from './Fees';
 import AdminFinanceBilling from './FinanceBilling';
+import FeeGroupsPage from '../../shared/pages/FeeGroupsPage';
 import ManagePaymentPlans from '../../shared/pages/human-resources/ManagePaymentPlans';
 import AdminFinanceWallets from './FinanceWallets';
 
-export type AdminFinanceTab = 'overview' | 'billing' | 'payment-plans' | 'wallets';
+export type AdminFinanceTab = 'overview' | 'billing' | 'fee-groups' | 'payment-plans' | 'wallets';
 
 export default function AdminFinance() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab') as AdminFinanceTab | null;
   const activeTab: AdminFinanceTab =
-    tabParam && ['overview', 'billing', 'payment-plans', 'wallets'].includes(tabParam)
+    tabParam && ['overview', 'billing', 'fee-groups', 'payment-plans', 'wallets'].includes(tabParam)
       ? tabParam
       : 'overview';
 
@@ -59,6 +60,17 @@ export default function AdminFinance() {
 
         <button
           type="button"
+          onClick={() => handleTabChange('fee-groups')}
+          style={{
+            padding: '10px 14px', border: 'none', background: 'none', cursor: 'pointer', fontWeight: activeTab === 'fee-groups' ? 700 : 500, color: activeTab === 'fee-groups' ? '#0284c7' : '#64748b', borderBottom: activeTab === 'fee-groups' ? '3px solid #0284c7' : '3px solid transparent', marginBottom: '-2px', fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', flexShrink: 0
+          }}
+        >
+          <i className="fas fa-layer-group" />
+          Fee Groups &amp; Structure
+        </button>
+
+        <button
+          type="button"
           onClick={() => handleTabChange('payment-plans')}
           style={{
             padding: '10px 14px', border: 'none', background: 'none', cursor: 'pointer', fontWeight: activeTab === 'payment-plans' ? 700 : 500, color: activeTab === 'payment-plans' ? '#0284c7' : '#64748b', borderBottom: activeTab === 'payment-plans' ? '3px solid #0284c7' : '3px solid transparent', marginBottom: '-2px', fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', flexShrink: 0
@@ -84,6 +96,7 @@ export default function AdminFinance() {
       <div>
         {activeTab === 'overview' && <AdminFees />}
         {activeTab === 'billing' && <AdminFinanceBilling />}
+        {activeTab === 'fee-groups' && <FeeGroupsPage />}
         {activeTab === 'payment-plans' && <ManagePaymentPlans />}
         {activeTab === 'wallets' && <AdminFinanceWallets />}
       </div>

@@ -50,9 +50,9 @@ interface OfflineStudent {
 export default function GateScannerApp() {
   const { user: authUser } = useAuth();
 
-  // Auth state
+  // Auth state (HttpOnly cookie for portal users, or standalone gate PIN token)
   const [token, setToken] = useState<string | null>(() => {
-    return localStorage.getItem('gate_auth_token') || localStorage.getItem('acadex_token');
+    return localStorage.getItem('gate_auth_token') || (localStorage.getItem('acadex_user') ? 'cookie' : null);
   });
   const [guardName, setGuardName] = useState<string>(() => {
     try {
@@ -194,11 +194,8 @@ export default function GateScannerApp() {
 
   // Sync auth context with local state
   useEffect(() => {
-    if (!token) {
-      const adminToken = localStorage.getItem('acadex_token');
-      if (adminToken) {
-        setToken(adminToken);
-      }
+    if (!token && authUser) {
+      setToken('cookie');
     }
     if (authUser?.name) {
       setGuardName(authUser.name);
@@ -221,16 +218,14 @@ export default function GateScannerApp() {
 
   const downloadDailyAllowList = useCallback(async () => {
     try {
-      const res = await api.get('/api/gate/daily-allow-list', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (res.data.data) {
-        localStorage.setItem('gate_daily_allow_list', JSON.stringify(res.data.data));
-      }
+      // Wipe any legacy localStorage student PII allow-list (offline roster now lives in IndexedDB via qrOfflineService)
+      localStorage.removeItem('gate_daily_allow_list');
+      localStorage.removeItem('gate_auth_token');
+      await api.get('/api/gate/daily-allow-list');
     } catch (err) {
-      console.warn('Could not refresh offline allow list, using cached version:', err);
+      console.warn('Could not refresh offline allow list:', err);
     }
-  }, [token]);
+  }, []);
 
   const syncOfflineQueue = useCallback(async () => {
     if (!token) return;
@@ -320,11 +315,12 @@ export default function GateScannerApp() {
         schoolCode: schoolCodeInput.trim() || undefined
       });
 
-      if (res.data.token) {
-        setToken(res.data.token);
+      if (res.data.success || res.data.token) {
+        // JWT is stored in HttpOnly cookie set by /api/gate/auth/pin; never persist raw token in localStorage
+        localStorage.removeItem('gate_auth_token');
+        setToken('cookie');
         setGuardName(res.data.user.name || 'Security Guard');
         setSchoolName(res.data.user.schoolName || 'Skulas Academy');
-        localStorage.setItem('gate_auth_token', res.data.token);
         localStorage.setItem('gate_guard_name', res.data.user.name);
         localStorage.setItem('gate_school_name', res.data.user.schoolName);
         setPinInput('');
@@ -337,10 +333,18 @@ export default function GateScannerApp() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     stopCamera();
+    try {
+      await api.post('/api/auth/logout');
+    } catch {
+      // ignore logout error if offline
+    }
     setToken(null);
     localStorage.removeItem('gate_auth_token');
+    localStorage.removeItem('gate_daily_allow_list');
+    localStorage.removeItem('gate_guard_name');
+    localStorage.removeItem('gate_school_name');
   };
 
   const startCamera = async () => {
@@ -915,7 +919,9 @@ export default function GateScannerApp() {
                 onError={(e) => {
                   (e.currentTarget as HTMLElement).style.display = 'none';
                   if (e.currentTarget.parentElement) {
-                    e.currentTarget.parentElement.innerHTML = '<span style="font-size: 20px;">🛡️</span>';
+                    const icon = document.createElement('i');
+                    icon.className = 'fas fa-shield-alt';
+                    e.currentTarget.parentElement.replaceChildren(icon);
                   }
                 }}
               />
@@ -1423,7 +1429,10 @@ export default function GateScannerApp() {
                         (e.target as HTMLElement).style.display = 'none';
                         const parent = (e.target as HTMLElement).parentElement;
                         if (parent) {
-                          parent.innerHTML = `<span style="font-size: 48px">👤</span>`;
+                          const icon = document.createElement('i');
+                          icon.className = 'fas fa-user';
+                          icon.style.fontSize = '36px';
+                          parent.replaceChildren(icon);
                         }
                       }}
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
@@ -1809,7 +1818,11 @@ export default function GateScannerApp() {
                             onError={(e) => {
                               (e.target as HTMLElement).style.display = 'none';
                               const p = (e.target as HTMLElement).parentElement;
-                              if (p) p.innerHTML = '<span style="font-size: 16px">👤</span>';
+                              if (p) {
+                                const icon = document.createElement('i');
+                                icon.className = 'fas fa-user';
+                                p.replaceChildren(icon);
+                              }
                             }}
                             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                           />

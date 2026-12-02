@@ -1,6 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
-import api from '../../lib/api';
+import React, { useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Eye, EyeOff, Info, Shield } from 'lucide-react';
+import api, { getFriendlyApiError } from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
+import { Button, FormField, Input, Modal } from '../ui';
+import { changePasswordSchema, type ChangePasswordFormValues } from '../../schemas/forms';
 
 interface PasswordChangeModalProps {
   isOpen: boolean;
@@ -10,163 +15,244 @@ interface PasswordChangeModalProps {
   token?: string; // Optional token for pre-login password changes
 }
 
-const PasswordChangeModal: React.FC<PasswordChangeModalProps> = ({ isOpen, onSuccess, onCancel, userEmail, token }) => {
-  const [form, setForm] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' });
+const PasswordChangeModal: React.FC<PasswordChangeModalProps> = ({
+  isOpen,
+  onSuccess,
+  onCancel,
+  userEmail,
+  token,
+}) => {
   const [loading, setLoading] = useState(false);
+  const [showOld, setShowOld] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const { showToast } = useToast();
-  const modalRef = useRef<HTMLDivElement>(null);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<ChangePasswordFormValues>({
+    resolver: zodResolver(changePasswordSchema),
+    defaultValues: {
+      oldPassword: '',
+      newPassword: '',
+      confirmPassword: '',
+    },
+  });
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isOpen) return;
-      if (e.key === 'Escape') {
-        onCancel();
-      }
-      
-      // Basic focus trap
-      if (e.key === 'Tab') {
-        const focusableElements = modalRef.current?.querySelectorAll(
-          'a[href], button, textarea, input[type="text"], input[type="radio"], input[type="checkbox"], input[type="password"], select'
-        ) as NodeListOf<HTMLElement>;
-        
-        if (focusableElements && focusableElements.length > 0) {
-          const firstElement = focusableElements[0];
-          const lastElement = focusableElements[focusableElements.length - 1];
-
-          if (e.shiftKey) {
-            if (document.activeElement === firstElement) {
-              lastElement.focus();
-              e.preventDefault();
-            }
-          } else {
-            if (document.activeElement === lastElement) {
-              firstElement.focus();
-              e.preventDefault();
-            }
-          }
-        }
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener('keydown', handleKeyDown);
-      // Auto-focus first element
-      setTimeout(() => {
-        const firstInput = modalRef.current?.querySelector('input');
-        if (firstInput) firstInput.focus();
-      }, 50);
+    if (!isOpen) {
+      reset();
+      setShowOld(false);
+      setShowNew(false);
+      setShowConfirm(false);
     }
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onCancel]);
+  }, [isOpen, reset]);
 
-  if (!isOpen) return null;
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (form.newPassword !== form.confirmPassword) {
-      return showToast('New passwords do not match', 'error');
-    }
-
+  const onSubmit = async (values: ChangePasswordFormValues) => {
     setLoading(true);
     try {
-      await api.post('/api/auth/change-password', {
-        oldPassword: form.oldPassword,
-        newPassword: form.newPassword
-      }, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      });
+      await api.post(
+        '/api/auth/change-password',
+        {
+          oldPassword: values.oldPassword,
+          newPassword: values.newPassword,
+        },
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        }
+      );
+      reset();
       onSuccess();
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to update password', 'error');
+    } catch (err: unknown) {
+      showToast(getFriendlyApiError(err, 'Unable to update password.'), 'error');
     } finally {
       setLoading(false);
     }
   };
 
+  const toggleBtnStyle: React.CSSProperties = {
+    position: 'absolute',
+    right: 6,
+    top: '50%',
+    transform: 'translateY(-50%)',
+    background: 'transparent',
+    border: 'none',
+    padding: 6,
+    cursor: 'pointer',
+    color: 'var(--text-muted, #64748B)',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 4,
+  };
+
   return (
-    <div className="portal-modal-overlay" style={{ zIndex: 3000 }} role="dialog" aria-modal="true" aria-labelledby="pwd-modal-title">
-      <div className="portal-modal" style={{ maxWidth: '450px' }} ref={modalRef}>
-        <div className="portal-modal-header" style={{ background: 'var(--portal-primary)', color: 'white' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-            <i className="fas fa-shield-alt" style={{ fontSize: '1.5rem' }} aria-hidden="true"></i>
-            <div>
-              <h2 id="pwd-modal-title" style={{ margin: 0, fontSize: '1.2rem', color: 'white' }}>Secure Your Account</h2>
-              <p style={{ margin: 0, fontSize: '0.8rem', opacity: 0.9 }}>Mandatory password update required</p>
-            </div>
-          </div>
+    <Modal
+      isOpen={isOpen}
+      onClose={onCancel}
+      title="Update your password"
+      description="Mandatory password change required before continuing"
+      maxWidth={460}
+      closeOnBackdrop={false}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onCancel} disabled={loading}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="acadex-password-change-form"
+            variant="primary"
+            loading={loading}
+            loadingText="Updating..."
+          >
+            Save password
+          </Button>
+        </>
+      }
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          padding: '10px 12px',
+          background: 'var(--bg-subtle, #F8FAFC)',
+          border: '1px solid var(--border-default, #E2E8F0)',
+          borderRadius: 'var(--radius-md, 6px)',
+          marginBottom: 14,
+          fontSize: '0.85rem',
+        }}
+      >
+        <Shield size={16} strokeWidth={1.75} style={{ color: 'var(--brand, #0056B3)', flexShrink: 0 }} aria-hidden="true" />
+        <div style={{ minWidth: 0 }}>
+          <span style={{ color: 'var(--text-secondary, #475569)' }}>Account: </span>
+          <strong style={{ color: 'var(--text-primary, #0F172A)', wordBreak: 'break-all' }}>
+            {userEmail}
+          </strong>
         </div>
-        <form onSubmit={handleSubmit}>
-          <div className="portal-modal-body" style={{ padding: '25px' }}>
-            <p style={{ marginTop: 0, marginBottom: 15, fontSize: '0.9rem', color: '#4a5568', lineHeight: 1.5 }}>
-              Account: <span style={{ color: 'var(--portal-primary)', fontWeight: 600 }}>{userEmail}</span>
-            </p>
-            <p style={{ marginTop: 0, marginBottom: 20, fontSize: '0.9rem', color: '#718096', lineHeight: 1.5 }}>
-              For your protection, you must change your password. This happens if you are using a default password or your current password has expired (90 days).
-            </p>
-            
-            <div className="portal-form-group">
-              <label htmlFor="oldPassword">Current Password</label>
-              <div className="portal-input-wrap">
-                <input 
-                  id="oldPassword"
-                  type="password" 
-                  className="portal-input" 
-                  placeholder="Enter current password"
-                  value={form.oldPassword}
-                  onChange={e => setForm({...form, oldPassword: e.target.value})}
-                  required 
-                />
-                <i className="fas fa-lock" aria-hidden="true"></i>
-              </div>
-            </div>
+      </div>
 
-            <div className="portal-form-group">
-              <label htmlFor="newPassword">New Secure Password</label>
-              <div className="portal-input-wrap">
-                <input 
-                  id="newPassword"
-                  type="password" 
-                  className="portal-input" 
-                  placeholder="Min 8 chars, numbers & symbols"
-                  value={form.newPassword}
-                  onChange={e => setForm({...form, newPassword: e.target.value})}
-                  aria-describedby="pwd-info"
-                  required 
-                />
-                <i className="fas fa-key" aria-hidden="true"></i>
-              </div>
-            </div>
+      <p style={{ margin: '0 0 16px', fontSize: '0.85rem', color: 'var(--text-secondary, #475569)', lineHeight: 1.5 }}>
+        Your account requires a new password because you are using a temporary password or your password has expired.
+      </p>
 
-            <div className="portal-form-group">
-              <label htmlFor="confirmPassword">Confirm New Password</label>
-              <div className="portal-input-wrap">
-                <input 
-                  id="confirmPassword"
-                  type="password" 
-                  className="portal-input" 
-                  placeholder="Re-enter new password"
-                  value={form.confirmPassword}
-                  onChange={e => setForm({...form, confirmPassword: e.target.value})}
-                  required 
-                />
-                <i className="fas fa-check-double" aria-hidden="true"></i>
-              </div>
-            </div>
-
-            <div id="pwd-info" style={{ background: '#f8faff', padding: '12px', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '0.75rem', color: '#64748b' }}>
-              <i className="fas fa-info-circle" style={{ marginRight: '6px', color: 'var(--portal-primary)' }} aria-hidden="true"></i>
-              Password must be at least 8 characters long and include uppercase, lowercase, numbers, and symbols.
-            </div>
-          </div>
-          <div className="portal-modal-footer">
-            <button type="button" className="portal-btn-secondary" onClick={onCancel} disabled={loading}>Cancel</button>
-            <button type="submit" className="portal-btn-primary" disabled={loading}>
-              {loading ? <><i className="fas fa-spinner fa-spin"></i> Updating...</> : 'Save & Continue'}
+      <form
+        id="acadex-password-change-form"
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+      >
+        <FormField
+          label="Current password"
+          htmlFor="oldPassword"
+          required
+          error={errors.oldPassword?.message}
+        >
+          <div style={{ position: 'relative' }}>
+            <Input
+              id="oldPassword"
+              type={showOld ? 'text' : 'password'}
+              autoComplete="current-password"
+              maxLength={128}
+              placeholder="Enter current password"
+              hasError={Boolean(errors.oldPassword)}
+              style={{ paddingRight: 40 }}
+              {...register('oldPassword')}
+            />
+            <button
+              type="button"
+              onClick={() => setShowOld((p) => !p)}
+              aria-label={showOld ? 'Hide current password' : 'Show current password'}
+              style={toggleBtnStyle}
+            >
+              {showOld ? <EyeOff size={16} strokeWidth={1.75} /> : <Eye size={16} strokeWidth={1.75} />}
             </button>
           </div>
-        </form>
-      </div>
-    </div>
+        </FormField>
+
+        <FormField
+          label="New password"
+          htmlFor="newPassword"
+          required
+          error={errors.newPassword?.message}
+        >
+          <div style={{ position: 'relative' }}>
+            <Input
+              id="newPassword"
+              type={showNew ? 'text' : 'password'}
+              autoComplete="new-password"
+              maxLength={128}
+              placeholder="At least 8 characters with letters, numbers & symbol"
+              hasError={Boolean(errors.newPassword)}
+              aria-describedby="pwd-requirements-info"
+              style={{ paddingRight: 40 }}
+              {...register('newPassword')}
+            />
+            <button
+              type="button"
+              onClick={() => setShowNew((p) => !p)}
+              aria-label={showNew ? 'Hide new password' : 'Show new password'}
+              style={toggleBtnStyle}
+            >
+              {showNew ? <EyeOff size={16} strokeWidth={1.75} /> : <Eye size={16} strokeWidth={1.75} />}
+            </button>
+          </div>
+        </FormField>
+
+        <FormField
+          label="Confirm new password"
+          htmlFor="confirmPassword"
+          required
+          error={errors.confirmPassword?.message}
+        >
+          <div style={{ position: 'relative' }}>
+            <Input
+              id="confirmPassword"
+              type={showConfirm ? 'text' : 'password'}
+              autoComplete="new-password"
+              maxLength={128}
+              placeholder="Re-enter new password"
+              hasError={Boolean(errors.confirmPassword)}
+              style={{ paddingRight: 40 }}
+              {...register('confirmPassword')}
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirm((p) => !p)}
+              aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'}
+              style={toggleBtnStyle}
+            >
+              {showConfirm ? <EyeOff size={16} strokeWidth={1.75} /> : <Eye size={16} strokeWidth={1.75} />}
+            </button>
+          </div>
+        </FormField>
+
+        <div
+          id="pwd-requirements-info"
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 8,
+            background: 'var(--status-info-bg, #EFF6FF)',
+            color: 'var(--status-info-fg, #1D4ED8)',
+            border: '1px solid var(--status-info-border, #BFDBFE)',
+            padding: '10px 12px',
+            borderRadius: 'var(--radius-md, 6px)',
+            fontSize: '0.78rem',
+            lineHeight: 1.45,
+          }}
+        >
+          <Info size={14} strokeWidth={1.75} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+          <span>
+            Must be at least 8 characters and include uppercase, lowercase, a number, and a symbol.
+          </span>
+        </div>
+      </form>
+    </Modal>
   );
 };
 

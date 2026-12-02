@@ -4,6 +4,7 @@ import { useToast } from '../../../../context/ToastContext';
 import api from '../../../../lib/api';
 import { SkeletonLoader, PaginatedTable } from '../../../../components/shared';
 import { useAcademicConfig } from '../../../../hooks/useAcademicConfig';
+import { printSafeTable } from '../../../../utils/printDocument';
 
 interface WeekItem {
   week: string;
@@ -218,62 +219,18 @@ export default function CreateSyllabus() {
   };
 
   const handlePrint = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
     const selectedClass = classes.find(c => c.id === filterClass);
     const selectedSubject = subjects.find(s => s.id === filterSubject);
-    
-    const rows = syllabuses.map(s => `
-      <tr>
-        <td style="border: 1px solid #e2e8f0; padding: 12px; font-weight: bold; width: 140px; vertical-align: top;">${s.week}</td>
-        <td style="border: 1px solid #e2e8f0; padding: 12px; vertical-align: top;">
-          <div style="font-weight: bold; margin-bottom: 6px; color: #0f172a;">${s.topic}</div>
-          <div style="font-size: 0.9rem; color: #475569; white-space: pre-wrap;">${s.content}</div>
-        </td>
-      </tr>
-    `).join('');
-    
-    printWindow.document.write(`
-      <html>
-        <head>
-          <title>${isTertiary ? 'Course Outline & Curriculum' : 'Academic Syllabus / Scheme of Work'}</title>
-          <style>
-            body { font-family: 'Inter', system-ui, -apple-system, sans-serif; padding: 40px; color: #1e293b; background: #fff; }
-            h1 { font-size: 1.8rem; font-weight: 900; margin-bottom: 4px; color: #0f172a; }
-            p { font-size: 1rem; color: #64748b; margin-bottom: 24px; }
-            table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-            th { background-color: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; text-align: left; font-weight: 700; font-size: 0.85rem; text-transform: uppercase; color: #475569; }
-            td { font-size: 0.95rem; color: #334155; }
-          </style>
-        </head>
-        <body>
-          <h1>${isTertiary ? 'Official Course Outline' : 'Academic Syllabus / Scheme of Work'}</h1>
-          <p>
-            <strong>${classLabel}:</strong> ${selectedClass ? selectedClass.name : 'N/A'} &nbsp;&nbsp;&nbsp;&nbsp;
-            <strong>${subjectLabel}:</strong> ${selectedSubject ? selectedSubject.name : 'N/A'} &nbsp;&nbsp;&nbsp;&nbsp;
-            <strong>Session:</strong> ${filterSession}
-          </p>
-          <table>
-            <thead>
-              <tr>
-                <th>${isTertiary ? 'Week / Unit' : 'Week'}</th>
-                <th>Topic & Content Breakdown</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${rows}
-            </tbody>
-          </table>
-          <script>
-            window.onload = function() {
-              window.print();
-              window.close();
-            }
-          </script>
-        </body>
-      </html>
-    `);
-    printWindow.document.close();
+    printSafeTable({
+      title: isTertiary ? 'Official Course Outline' : 'Academic Syllabus / Scheme of Work',
+      subtitle: `${classLabel}: ${selectedClass ? selectedClass.name : 'N/A'} | ${subjectLabel}: ${selectedSubject ? selectedSubject.name : 'N/A'} | Session: ${filterSession}`,
+      columns: [
+        { header: isTertiary ? 'Week / Unit' : 'Week' },
+        { header: 'Topic' },
+        { header: 'Content Breakdown' },
+      ],
+      rows: syllabuses.map(s => [s.week, s.topic, s.content]),
+    });
   };
 
   const handleExportExcel = () => {
